@@ -225,7 +225,8 @@ const PerkEditor: React.FC<PerkEditorProps> = ({ rb, perk, preset }) => {
             <div className="md:col-span-2">
               <ImageField
                 target="perks"
-                square
+                // Icons are padded to a square; an aspect's picture fills its card
+                square={row.kind !== "aspect"}
                 value={row.image_url}
                 onChange={(image_url) => set({ image_url })}
               />
