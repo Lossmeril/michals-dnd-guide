@@ -333,7 +333,7 @@ Each costs **1 point** of the pool in use, unless something makes it free.
 |---|---|---|
 | **Precise** | Advantage on the action's roll | Before the roll |
 | **Mighty** | Harder to avert, or more damage (table below) | Before the roll |
-| **Cunning** | Once the attack lands, a triggered bonus action: knock prone, or in close combat grapple or push | After the attack lands |
+| **Cunning** | Once the attack lands, a triggered bonus action: knock prone, or in close combat grapple or push; or disengage | After the attack lands |
 | **Quick** | Advantage on initiative; always 1 Soul | Before initiative |
 | **Defense** | Defend without spending your action; as often as you can pay | When targeted |
 | **Widespread** | The action affects several targets instead of one | When describing the action |
@@ -885,7 +885,7 @@ Unlocked when **its two parent classes total 6 levels**, any split. **Aspects** 
 | **Shaman** | Hunter + Medic | Latent | Warg / Seer / Herbalist | Narcotic substances (S, unique), Foresight (S, unique), Animal healing (S), Animal magic (C, unique). Core spells: Spirit walk, Beast mind (read, nudge and talk with one ordinary animal in sight) |
 | **Druid** | Hunter + Incantor | Awakened | Wildheart / Stoneshaper / Tidecaller | Stone, Water, Plant magic (S, unique). Core: Earth bending, Water bending, Manipulate plants |
 | **Rogue** | Juggler + Medic | Dormant | Thief / Assassin / Poisoner | Aerial acrobatics (B), Mechanisms (S), Forgery (S), Contact poisons (S, unique) |
-| **Alchemist** | Medic + Incantor | Awakened | Mixer / Transmuter / Life Moulder | Alchemy knowledge (S), Explosives, corrosives and gases (S, unique), Elixirs (S, unique), Artificial life (C, unique) |
+| **Alchemist** | Medic + Incantor | Awakened | Bombardier / Transmuter / Life Moulder | Alchemy knowledge (S), Explosives, corrosives and gases (S, unique), Elixirs (S, unique), Artificial life (C, unique) |
 | **Warlock** | Fighter + Incantor | Awakened | Paladin / Battlemage / Abjurer | Fire, Wind, Evocation, Abjuration magic (S, unique). Core: Fire bending, Air bending, Evoke, Ward |
 | **Mage** | Juggler + Incantor | Awakened | Illusionist / Puppetmaster / Conjurer | Illusion, Enchantment, Conjuration magic (S, unique). Core: Illusion, Mind touch, Conjure |
 
@@ -966,7 +966,7 @@ A basic class the story grants (a bite, a curse); it doesn't combine into advanc
 ### Schools
 
 - Every spell has one **school**, a tag that adds nothing to the roll (you still roll the casting class's skill). It's what *Detect magic* names, what a ward or resistance can name, and what a sigil binds.
-- Divination, Abjuration, Conjuration, Enchantment, Evocation (force, lightning, thunder, light), Illusion, Necromancy, Transmutation, Pyromancy, Aeromancy (air, weather), Hydromancy, Geomancy, Plant magic, Animal magic. Blessing and Curse are Divination. Alchemist substances have none.
+- Divination, Scrying (the spirit world), Abjuration, Conjuration, Enchantment, Evocation (force, lightning, thunder, light), Illusion, Necromancy, Transmutation, Pyromancy, Aeromancy (air, weather), Hydromancy, Geomancy, Plant magic, Animal magic. Blessing and Curse are Divination. Alchemist substances have none.
 
 ### Sigils
 

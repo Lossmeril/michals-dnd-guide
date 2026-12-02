@@ -8,6 +8,7 @@
 
 import { Fragment } from "react";
 import { twMerge } from "tailwind-merge";
+import RuleText from "@/components/game/ruleText";
 import { type Pool, RESOURCE_STYLES } from "@/components/game/resources";
 import RitualCharging from "@/components/game/ritualCharging";
 import type { Dict } from "@/lib/i18n/dictionaries";
@@ -459,7 +460,7 @@ const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string; dict: Dict }> =
       </h4>
       {perk.flavour && <p className="font-bold italic">{perk.flavour}</p>}
       {perk.kind === "spell" && <SpellLine perk={perk} dict={dict} />}
-      {perk.description && <p className="whitespace-pre-line">{perk.description}</p>}
+      {perk.description && <RuleText text={perk.description} className="gap-[1mm]" />}
     </article>
   );
 };

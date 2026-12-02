@@ -30,7 +30,7 @@ import {
 } from "../../_components";
 
 const CATEGORIES: Partial<Record<Tables<"items">["kind"], string[]>> = {
-  weapon: ["simple", "martial"],
+  weapon: ["simple", "martial", "firearm"],
   tool: ["instrument", "kit"],
 };
 

@@ -13,10 +13,7 @@ import {
 import type { Tables } from "@/lib/types/database.types";
 import { Flavour } from "@/components/ui/typography";
 import { RESOURCE_STYLES } from "./resources";
-
-/** Markdown emphasis and line breaks removed, for clamped previews */
-const plainText = (text: string) =>
-  text.replace(/\*\*|\*|__/g, "").replace(/\s*\n+\s*/g, " ");
+import RuleText from "./ruleText";
 
 const DEFAULT_IMAGE = "/img/perks/default.webp";
 
@@ -187,9 +184,11 @@ const PerkCard: React.FC<PerkCardProps> = ({
           </div>
           <Flavour text={perk.flavour} className="text-xs line-clamp-2" />
           {perk.description && (
-            <p className="text-xs text-dnd-ink/80 line-clamp-3">
-              {plainText(perk.description)}
-            </p>
+            <RuleText
+              inline
+              text={perk.description}
+              className="text-xs text-dnd-ink/80 line-clamp-3"
+            />
           )}
           {note && (
             <div className="mt-auto pt-1">
@@ -208,9 +207,7 @@ const PerkCard: React.FC<PerkCardProps> = ({
           </div>
           <Flavour text={perk.flavour} className="text-xs mb-2" />
           {perk.description && (
-            <p className="text-xs whitespace-pre-line mb-3">
-              {perk.description}
-            </p>
+            <RuleText text={perk.description} className="text-xs mb-3" />
           )}
           <SpellDetails perk={perk} />
           {requires && (
@@ -287,14 +284,14 @@ const AspectCard: React.FC<Omit<PerkCardProps, "core">> = ({
         </p>
         <PerkCost perk={perk} />
         {perk.description && (
-          <p
+          <RuleText
+            inline={compact}
+            text={perk.description}
             className={twMerge(
               "text-xs",
-              compact ? "text-dnd-ink/80 line-clamp-6" : "whitespace-pre-line",
+              compact && "text-dnd-ink/80 line-clamp-6",
             )}
-          >
-            {compact ? plainText(perk.description) : perk.description}
-          </p>
+          />
         )}
         {!compact && requires && (
           <p className="text-xs">
