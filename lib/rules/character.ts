@@ -180,7 +180,7 @@ export const choosablePerks = (rb: Rulebook, classId: string) =>
     .filter((cp) => !cp.is_core && findPerk(rb, cp.perk_id)?.kind !== "aspect")
     .map((cp) => findPerk(rb, cp.perk_id)!);
 
-/** Core spells come free with the class */
+/** Core spells and core perks come free with the class */
 export const coreSpells = (rb: Rulebook, classId: string) =>
   linksOf(rb, classId)
     .filter((cp) => cp.is_core)
@@ -637,11 +637,37 @@ export const validateBuild = (
   const diff = level - characterLevel(build);
   if (diff > 0) err("classes", e.pointsLeft(diff));
   if (diff < 0) err("classes", e.pointsOver(-diff, level));
+  const balanceMessages = [e.pointsLeft(diff), e.pointsOver(-diff, level)];
 
   return {
     errors: issues.map((i) => i.message),
     warnings: softIssues.map((i) => i.message),
     issues,
     softIssues,
+    /** Errors other than unspent or overspent level-up points */
+    problems: issues
+      .map((i) => i.message)
+      .filter((m) => !balanceMessages.includes(m)),
   };
 };
+
+/**
+ * Whether a saved character is ready for play: level-up points still to
+ * spend (fine), points spent over its level, and any other build problem
+ * (an unfinished character, or a perk that was removed from the rules).
+ */
+export const buildStatus = (
+  rb: Rulebook,
+  build: Build,
+  level: number,
+  startLevel: number,
+  lang: Lang = "en",
+) => {
+  const balance = level - characterLevel(build);
+  return {
+    unspent: Math.max(0, balance),
+    over: Math.max(0, -balance),
+    problems: validateBuild(rb, build, level, startLevel, lang).problems,
+  };
+};
+export type BuildStatus = ReturnType<typeof buildStatus>;

@@ -176,7 +176,7 @@ const ClassEditor: React.FC<{ rb: Rulebook; cls: Tables<"classes"> | null }> = (
                     New perk
                   </Link>
                   <Link href={`/admin/perks/new?class=${row.id}&kind=spell&core=1`} className="button button-secondary text-sm">
-                    New core spell
+                    New core spell or perk
                   </Link>
                   {row.rank !== "basic" && (
                     <Link href={`/admin/perks/new?class=${row.id}&kind=aspect`} className="button button-secondary text-sm">

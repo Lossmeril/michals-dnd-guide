@@ -493,7 +493,10 @@ const PerkPages: React.FC<Props> = ({ rb, build, dict }) => {
             ...aspectsOf(rb, cls.id)
               .filter((a) => aspects.has(a.id))
               .map((perk) => ({ perk, tag: p.tags.aspect })),
-            ...coreSpells(rb, cls.id).map((perk) => ({ perk, tag: p.tags.core })),
+            ...coreSpells(rb, cls.id).map((perk) => ({
+              perk,
+              tag: perk.kind === "spell" ? p.tags.core : p.tags.corePerk,
+            })),
             ...chosenIn(build, cls.id)
               .map((c) => findPerk(rb, c.perkId))
               .filter((perk) => perk !== undefined)

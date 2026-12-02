@@ -7,7 +7,7 @@ import { useDict } from "@/lib/i18n/client";
 import type { Result } from "@/lib/result";
 
 /**
- * Deletes something for good, after the user types its name: a campaign, a
+ * Deletes something, after the user types its name: a campaign, a
  * character. On success it says so and moves to `then`.
  */
 const DeleteButton: React.FC<{

@@ -47,6 +47,21 @@ The class level added is that of the class the skill belongs to.
 
 **No retrying** *(from the web rulebook, 2026-11-17)*: a failed roll can't be tried again for the same action (scaling the same wall) **unless the situation changes**: a friend comes to help, a distraction lowers the Danger Level. The rulebook's Dice rolls page calls it *No cheesing*.
 
+**Helping and group checks** *(confirmed, 2026-12-01, after the alpha test)*:
+- **Helping:** anyone with **the same skill** can help, and the roll is **Precise** (the action's one manoeuvre). When the help only **complements** the skill (lifting a log with a gust of wind for a Fighter's Strength), the helper first needs a successful skill check of their own. Help counts as the situation changing, so a failed roll can be tried again.
+- **Group checks:** when everyone does it together and each can fail alone (hunting, gathering wood, sneaking past a camp), everyone rolls and **the group succeeds if at least half succeed**. A failure averted by exhausting counts as a success.
+
+**How big a bonus** *(confirmed, 2026-12-01; on the rulebook's Bonuses page)*: one scale for every help and hindrance, in resource points.
+
+| Tier | Help | Hindrance | Worth |
+|---|---|---|---|
+| **1. One roll** | A free manoeuvre, or a d4 bonus die | A penalty on one roll, or a free manoeuvre against them | Under 1 point |
+| **2. A point to keep** | A resource point (a merit) | Exhaust 1, or a cost to attempt of 1 | 1 point |
+| **3. The whole scene** | Danger Level −1 | Danger Level +1 | 1 point per failure averted in the scene, usually 2–4 |
+| **4. Strong** | A strong manoeuvre, a d6–d8 bonus die, Danger Level −2 | A level-1 Scar, Danger Level +2 | Several points |
+
+Rule of thumb: tier 1 for something clever, tier 2 for something great, tier 3 when the story changes the situation. The instant Blessing can reach tier 3 (Danger Level −1) for an action and a roll; watch it in play.
+
 **Hidden rolls** *(confirmed, 2026-11-08; written by Michal on the rulebook's Dice rolls page)*
 - **What:** a roll the DM makes **behind the screen**, usually a saving throw or a skill check, so the player doesn't know whether the outcome came from the roll.
   - *Example:* Michal searches a missing girl's room. The DM rolls in secret and says he finds nothing. Is there nothing to find, or did he just roll badly?
@@ -226,10 +241,10 @@ When a character is targeted by an attack, spell or other hostile effect, they c
 - **Undefended attacks:** if the target doesn't or can't defend, the attack goes unchallenged. The attacker makes a **skill check** (2d6 + class level ≥ 9) to see if it lands. A landed hit **can't be averted** with Exhaustion, because there was no roll of the target's to save. The attacker rolls damage, and the target takes a Scar:
 
   ```
-  scar level = damage roll − armour rating
+  scar level = (damage roll − armour rating) ÷ 2, rounded up
   ```
 
-  For example, a normal enemy (d6) rolls 5 against armour rating 2, giving a level-3 Scar.
+  *(Halved since 2026-12-01, after the alpha test: a level is worth 2 points both ways, as a Scar taken to avert gives 2.)* As a table: after armour, 0 or less absorbed, 1–2 → level 1, 3–4 → 2, 5–6 → 3, 7–8 → 4, 9–10 → 5. A normal enemy (d6) rolls 5 against armour rating 2: 3 gets through, a level-2 Scar. *Fury* and other perks that give 3 points per Scar still work only when averting.
 - **Old 5E texts:** against an attacker or caster, read "saving throw" as **defense roll**. "Automatically fails saving throws" means the target automatically loses defense rolls. Against the environment it's our own [saving throw](#saving-throws-confirmed), a skill check.
 
 ### Cover *(confirmed, 2026-11-15; from 5E and Fateforge)*
@@ -285,7 +300,7 @@ Advanced classes can answer too when their skills fit: *Mechanisms* (Rogue) for 
 
 Armour helps player characters in two ways, and NPCs in one:
 
-- **Scars from hits:** scar level = damage roll − armour rating.
+- **Scars from hits:** scar level = (damage roll − armour rating) ÷ 2, rounded up.
 - **Body exhaustion** *(confirmed)*: when a character exhausts Body to avert being hit, the armour rating lowers the cost, like a resistance bonus. **Averting always costs at least 1.** At Danger Level 3: no armour 3, light 2, medium 1, heavy 1. A long fight still wears down a knight.
 - **NPCs** *(confirmed, 2026-11-08)*: every hit's damage loses the armour rating, the same subtraction as a player character's Scar level. 0 or less is **absorbed**. *A longsword hit of 7 against a knight in plate (rating 3) deals 4.*
   - The stat block's `armour:` line sets the rating, from the pieces worn like a player character's, or natural armour (a bear's hide).
@@ -357,7 +372,7 @@ Each costs **1 point of the governing resource**, unless an ability makes it fre
 | Manoeuvre | Effect |
 |---|---|
 | **Precise** | Advantaged roll on the action. |
-| **Mighty** | Against an NPC: an extra damage die (or +1 at stake on Soul and Charisma). Against a player character: averting costs +1, or on top of the Scar they exhaust d4 more from the same pool. See [The Mighty versions](#the-mighty-versions-confirmed). |
+| **Mighty** | Against an NPC: an extra damage die, on any track. Against a player character: averting costs +1, or on top of the Scar they exhaust d4 more from the same pool. See [The Mighty versions](#the-mighty-versions-confirmed). |
 | **Cunning** | Once the attack lands, the manoeuvre buys a triggered bonus action *(confirmed)*: the target is knocked prone, or **in close combat** grappled or pushed in any direction *(confirmed, 2026-11-11: a thrown or shot weapon can't grapple or push)*. No perk-granted bonus action is needed. |
 | **Quick** | Advantaged initiative roll. Always costs **1 Soul** *(confirmed, 2026-11-15)*: the action isn't chosen yet, so there's no governing resource. |
 
@@ -410,12 +425,11 @@ Each costs **1 point of the governing resource**, unless an ability makes it fre
 |---|---|---|---|
 | **Player character averting** | Costs +1 | Costs +2 | Must first take a **level-1 Scar** (a blank payment, no temporary points), then pay the cost |
 | **Player character not averting** | On top of the Scar, exhausts **d4** more points of the Scar's pool; if the pool runs out, it stops at 0 | Scar level +1 | Scar level +2 |
-| **NPC, Body** | +1 damage die | +2 damage dice | If it **defends**, it first takes one damage die before the challenge roll; then, either way, +2 damage dice |
-| **NPC, Soul or Charisma** | +1 at stake | +2 at stake | If it **defends**, it first takes damage equal to the attacker's class level; then, either way, +2 at stake |
+| **NPC, any track** | +1 damage die | +2 damage dice | If it **defends**, it first takes one damage die before the challenge roll; then, either way, +2 damage dice |
 | **Who gets it** | Anyone (1 point), or free from a perk | Class perks; NPC stat blocks | Mighty class perks; NPC stat blocks |
 
 - *(Confirmed, 2026-11-12.)* A player character who doesn't avert plain Mighty keeps the Scar's level but exhausts d4 more points from the pool the Scar hit. It stops at 0: running out costs no extra Scar. Very mighty raises the Scar by 1, Cruelly mighty by 2. Against an NPC, Cruelly mighty is Very mighty plus the damage before defending.
-- **Damage before defending** against Cruelly mighty: **one die** of the attack's damage on Body (no class level; 1d8 against a longsword), or the **attacker's class level** on Soul and Charisma. An important NPC's Fate saves it from the blow, not from this.
+- **Damage before defending** against Cruelly mighty: **one die** of the attack's damage (no class level; 1d8 against a longsword, d6 on Soul and Charisma). An important NPC's Fate saves it from the blow, not from this.
 | **Defense** | Defend yourself without spending your action. Usable as many times per round as the character can pay *(confirmed)*; a shield makes one per round free. |
 | **Widespread** | The action affects multiple targets instead of one. |
 
@@ -493,7 +507,7 @@ Penalties are **another form of condition** and belong with them. Compared with 
 |---|---|---|
 | **Imprecise** | Precise | The character's rolls with that skill are disadvantaged |
 | **Slow** | Quick | The character's initiative is disadvantaged |
-| **Feeble** | Mighty | Against an NPC: one damage die fewer (minimum 1), or 1 less at stake for Soul and Charisma damage. Against a player character: averting the feeble character's action costs 1 less (minimum 1) |
+| **Feeble** | Mighty | *(Changed 2026-12-01: one die fewer did nothing to one-die weapons.)* No class level added to damage, on any track: only the dice count. Against a player character: averting the feeble character's action costs 1 less (minimum 1), and a Scar from a feeble NPC's hit is 1 level lower |
 | **Foolish** | Cunning | The character can't knock prone, grapple or push. **Opponents who land a hit on them get a free Cunning** (the bonus action: prone, or in close combat a grapple or push). Like a condition's free Precise, it's that action's one manoeuvre |
 
 **Scope:** set by the source. A penalty can name a skill or skill group (*Imprecise: ranged weapons* from a curse of trembling hands) or apply to everything the character does (*Slow* from a numbing poison).
@@ -828,10 +842,11 @@ From 5E's DMG (a d20 check, encounter on 18–20, rolled every few hours or once
   - Spending 1 Fate turns a lost roll into a win. No Danger Level is involved.
   - Spent Fate comes back **once a day** (at the next sunrise), like Legendary Resistance's "3/day". It never refills during a fight, so players can wear it down.
   - Ordinary NPCs (guards, bandits, wolves) have none; their failures just land.
-- **Soul and Charisma damage = a temporary Danger Level + class level.** When a character wins a Soul or Charisma roll against an NPC, the DM sets the Danger Level the NPC faces **as it stands** in that moment, and the NPC's track drops by that much. It isn't tracked afterwards.
-  - It mirrors player characters: they pay the Danger Level to avert a failure; an NPC simply loses it.
-  - Leverage sets it, as with any Danger Level: an empty threat 1–2, a blade at the throat 4, their family held hostage 5+. Players raise it by preparing (digging up dirt, bringing the army); the NPC's situation can lower it (guards nearby, a powerful patron).
-  - **The winner's class level adds** to it, as with weapon damage (like 5E's ability modifier). *A Juggler 3 holding a blade to a guard's throat (Danger Level 4) takes 7 off the guard's Charisma.*
+- **Soul and Charisma damage = d6 + class level** *(confirmed, 2026-12-01, after the alpha test; replaces "a temporary Danger Level + class level")*. Every social or mental attack rolls the same d6, whatever the approach; the winner adds the level of the class that rolled, as with weapon damage.
+  - **Why:** NPCs have no Danger Level, so setting a temporary one on the spot was the hardest thing to run at the table.
+  - **Mighty** adds a die, as on Body; the "+1 at stake" versions go. **Leverage** (a blade at the throat, blackmail, hostages) is a free **Precise** or **Mighty**, not a higher number.
+  - *A Juggler 3 who wins against a guard rolls d6 + 3, about 6.5: one win for an ordinary NPC, as the budgets count.*
+  - **Done** (2026-12-01): Mighty and Feeble updated; the unit rules that dealt "Charisma damage at Danger Level 2 or 3" now roll **1d6** (was Danger Level 2) or **2d6** (was 3).
 
 ### Player characters and NPCs side by side
 
@@ -899,14 +914,14 @@ Five levers decide how hard an NPC is:
 **What NPC wins cost player characters.** A player character has no hit points; their pools are their hit points. A starting character has about 5–7 points in their main pool and 15 in all.
 
 - **When they defend and lose,** averting costs the Danger Level minus their armour (minimum 1): about 2 at Danger Level 3 in light armour. Mighty adds 1, Very mighty 2.
-- **When they can't or don't defend,** the NPC rolls 2d6 + bonus against 9 to land. A landed hit can't be averted, and becomes a Scar of the threat die minus armour.
+- **When they can't or don't defend,** the NPC rolls 2d6 + bonus against 9 to land. A landed hit can't be averted, and becomes a Scar of (threat die − armour) ÷ 2, rounded up.
 
 | Threat die | Average Scar against armour 0 | 1 | 2 | 3 | Feels like |
 |---|---|---|---|---|---|
-| d4 | 2.5 | 1.5 | 0.75 | 0.25 | Rarely gets through armour |
-| d6 | 3.5 | 2.5 | 1.7 | 1 | A real wound |
-| d8 | 4.5 | 3.5 | 2.6 | 1.9 | Can overflow a small pool in one hit |
-| d10 | 5.5 | 4.5 | 3.6 | 2.8 | Lethal to anyone who doesn't defend |
+| d4 | 1.5 | 1 | 0.5 | 0.25 | Rarely gets through armour |
+| d6 | 2 | 1.5 | 1 | 0.7 | A real wound |
+| d8 | 2.5 | 2 | 1.5 | 1.1 | Can overflow a small pool on a high roll |
+| d10 | 3 | 2.5 | 2 | 1.6 | Dangerous to anyone who doesn't defend |
 
 - **The scene's Danger Level isn't part of the stat block,** but it's the biggest lever on cost. A boss fight is usually Danger Level 4–5, which makes every lost roll cost twice what a brawl does.
 
@@ -1416,7 +1431,7 @@ Many rules already name kinds of creatures. Read them against the categories:
 | **Heavy cavalry** | Knights, mounted men-at-arms | **Charge:** after moving 2+ squares straight into contact, a free **Mighty** against light infantry and light cavalry | Spears and pikes get **Precise** and **Defense** against its front | Half-speed ground (mud, a ploughed field, a slope): **Slow** and no charge |
 | **Scouts** | Foresters, skirmishers | A free **Quick** in the first round; unseen in forest or hills until it acts or is found | Heavy infantry and heavy cavalry get a free **Mighty** in melee | — |
 | **Sappers** | Miners, engineers | Their work against structures is **Precise**; stakes and ditches make ground half-speed for cavalry | As levies | — |
-| **Supply train** | Wagons, sutlers, the herd | Doesn't attack | Everyone gets a free **Mighty**. Destroyed or captured: every unit of the army takes Charisma damage at Danger Level 2, and the army starts starving | — |
+| **Supply train** | Wagons, sutlers, the herd | Doesn't attack | Everyone gets a free **Mighty**. Destroyed or captured: every unit of the army takes **1d6** Charisma damage, and the army starts starving | — |
 
 - **The loop:** heavy cavalry beats light troops; spears and pikes beat cavalry; missiles beat spears, pikes and levies; heavy infantry shrugs off missiles and beats levies; light cavalry beats missiles and the rear.
 
@@ -1731,7 +1746,7 @@ In the rulebook as *Battles* (Companions and power). From the old book's armies,
 | **Body** | Been destroyed | Gone for good |
 | **Soul** | Broken: panicked, frozen, or under someone else's control | As scattered, unless magic still holds it |
 
-**Panic:** when a unit breaks (any track at 0), every friendly unit **touching it** takes Charisma damage at Danger Level 2, as if from a threat.
+**Panic:** when a unit breaks (any track at 0), every friendly unit **touching it** takes **1d6** Charisma damage, as if from a threat.
 
 **An army breaks** when a quarter of its units have broken. The units still standing withdraw, and the battle ends in a rout unless someone stops it (a commander's speech: a Widespread Charisma action at the scene's Danger Level).
 
@@ -1742,8 +1757,8 @@ In the rulebook as *Battles* (Companions and power). From the old book's armies,
 **The commander's duel:**
 - **Anyone can challenge** an enemy commander within earshot. If accepted, the battle around them **pauses** (the units watch) and the two fight it out as an ordinary fight, to the first Scar not averted, or until one yields.
 - **The winner's units** get a **free Precise for 3 rounds**.
-- **The loser's units** take Charisma damage at **Danger Level 3**.
-- **Refusing without a good reason** costs the commander their units' trust: companion units lose **1 Bond**, others take Charisma damage at Danger Level 2.
+- **The loser's units** take **2d6** Charisma damage.
+- **Refusing without a good reason** costs the commander their units' trust: companion units lose **1 Bond**, others take **1d6** Charisma damage.
 - A natural **Warlord perk** later (better odds, a cruel version), but anyone can challenge.
 
 ### What to leave
@@ -1851,7 +1866,7 @@ In the rulebook as *Sieges* (World).
 | A walled town | The burghers and 200 soldiers | 8 weeks | Wells |
 
 - **Double the people, half the weeks.** Refugees let in at the gate cut the siege short.
-- **Starving:** each week with no food, the garrison takes Charisma damage at Danger Level 3, and the defending unit drops a size (desertion and death).
+- **Starving:** each week with no food, the garrison takes **2d6** Charisma damage, and the defending unit drops a size (desertion and death).
 
 **The storm:**
 - **On the wall,** defenders have **three-quarters [cover](#cover-confirmed-2026-11-15-from-5e-and-fateforge)**: attacks at them are disadvantaged, +1 armour rating against the hit *(2026-11-15; replaces a free Defense once per round)*.
@@ -1916,7 +1931,7 @@ Classes are **bundles of skills**, not a whole identity. Characters are expected
 | **Hunter** | None | Foot ranged combat vs humans and beasts (B), Wilderness movement (B), Wilderness survival (S), Hunting (S), Animal handling (C), Animal training (C) |
 | **Juggler** | None | Foot throwing vs humans and beasts (B), Acrobatics (B), Tricks and sleight of hand (B), Urban survival (S), Influence and deception (C) |
 | **Medic** | None | Endurance (B), Healing the human body (S), Potions and poisons (S), Negotiation (C) |
-| **Incantor** | Full | Scholarship (S), Healing of the soul (S), Willpower (S), Ritual items (S, unique), Dealing with supernatural beings (C, unique except with intelligent beings that speak). Core spells: Blessings and Curses, Eye Sigil |
+| **Incantor** | Full | Scholarship (S), Healing of the soul (S), Willpower (S), Ritual items (S, unique), Dealing with supernatural beings (C, unique except with intelligent beings that speak). Core spells: Blessing, Curse, Eye Sigil |
 
 ### Advanced classes
 
@@ -2254,6 +2269,13 @@ Each level-up gives the player **one point to invest**, in one of four ways:
 3. **Take an extra perk** in a class already at level 5, if the perk's prerequisites are met.
 4. **Add +1 to Body, Soul or Charisma.**
 
+### Unfinished characters *(2026-12-01)*
+
+- **A character saves with only a name.** The editor's button reads *Save unfinished* while the checklist has problems; the server no longer refuses an invalid build.
+- **Not ready for play:** the character cards show a red warning circle and the sheet lists the problems, for any build error except unspent levels. It also catches characters broken by a rules change, such as a perk removed from the database.
+- **Unspent levels** are shown separately on the cards ("2 new levels to spend"); they don't make a character unready.
+- *Not enforced yet:* an unready character can still be put forward in a campaign.
+
 ### Granting levels *(2026-11-17)*
 
 - **The DM grants a level-up point**, from a campaign the character is currently put forward in. Any such DM can, including the DM of a campaign the character only visits as a guest. **The level stays** when the character leaves the campaign, or the campaign is deleted.
@@ -2294,7 +2316,7 @@ The first two terms cancel, so this simplifies to:
 level = number of class perks + (Body + Soul + Charisma − 15)
 ```
 
-Resource points are counted **without perk bonuses**: a perk that raises a stat already counts as the perk. Only **chosen** class perks count. The racial perk, **core spells** (unlocked for free when gaining the class) and **aspects** (granted automatically) don't. Each class level grants one chosen class perk, so chosen class perks never fall below Σ class levels.
+Resource points are counted **without perk bonuses**: a perk that raises a stat already counts as the perk. Only **chosen** class perks count. The racial perk, **core spells and core perks** (unlocked for free when gaining the class) and **aspects** (granted automatically) don't. Each class level grants one chosen class perk, so chosen class perks never fall below Σ class levels.
 ## Magic
 
 > **Status: being designed (Q14).** This section records what the old rulebook and `perks.tsx` (git commit `60a40a6`) actually contain. The rules for casting are still mostly missing. The old spells are in the database since 2026-11-08, carried over as they were.
@@ -2313,13 +2335,19 @@ Resource points are counted **without perk bonuses**: a perk that raises a stat 
 - **Casting is an action** in combat. The old Danger Level page has a caster on a hill "facing Danger Level 2 to cast a spell", which suggests a failed cast is averted with exhaustion like any other failure. Nothing says what roll casting uses.
 - **Core spells** are open-ended tools rather than fixed effects:
   - *Bending* (Druid: earth, water, plants; Warlock: fire, air) works "in a limited manner" on what already exists, and does no direct damage. The exception is Fire Bending, which deals 1d6.
-  - *Blessings and Curses* (Incantor) gives a target advantage, disadvantage or a bonus d4 on one kind of roll.
+  - *Blessing* and *Curse* (Incantor, two core spells since 2026-12-01) work on one named skill and are **instant** (changed 2026-12-01, so casters have something to do every round). A Blessing gives a free manoeuvre, lowers the Danger Level, or gives a d4 bonus die; a Curse gives a penalty, or raises a player character's Danger Level.
   - *Eye Sigil* (Incantor) is an area that other Incantor spells can be cast through, costing Material per "sigil strength".
   - *Isa Sign* (Witcher) deals 1d6 radiant to monsters and supernatural beings.
 - **Prices vary widely.** Spells cost nothing, 1–3 Soul (Burning Hands, Kenaz and Sowilo 1 Soul since 2026-11-09), 1 Charisma, 2 Body (Skinchanger), or 1–2 Material (Fireball, Fire Shield). Some perks make spells cheaper: free Widespread for bending (Marching Forest, Rock and Stone, Tsunami), and free amulet charging (Mighty Amulets).
 - **Spell fields:** components (Verbal, Somatic, Material and/or Ritual, sometimes naming the item: "a feather of any bird"), range, area, duration, damage and damage type.
 - **Damage is 5E-sized:** Burning Hands 2d6, Fire Shield 2d8, Kenaz *Witcher level × d6*, Fireball *(3 + Warlock level)d6*. Area spells give each target a defense roll: an NPC who wins takes half damage, a player character who wins takes none.
-- **Schools of magic** (Arcane, Divine, Eldritch) exist in the old data. Only Detect Magic uses them ("identify its school"), and the database has no field for them. **Unused for now** *(confirmed)*: the magic skills (Fire magic, Illusion magic, …) act as schools, so Detect Magic identifies the skill. Arcane, Divine and Eldritch are kept aside and may go to another class later.
+- **Schools of magic** *(confirmed, 2026-12-01; replaces "the magic skills act as schools")*: the eight 5E schools, with the elements and nature split out. In the rulebook under *Schools* on Casting magic.
+  - **A tag, not a skill:** the roll still uses the casting class's skill and level (the Witcher's *Kenaz sign* is Pyromancy, rolled with *Witcher signs*). The school is what *Detect magic* and *Identify* name, what a resistance or a ward can name, and what a sigil binds.
+  - **The fourteen:** Divination (Věštění), Abjuration (Vymítání), Conjuration (Vyvolávání), Enchantment (Očarování), Evocation (Zaklínání: raw force, lightning, thunder, light), Illusion (Iluze), Necromancy (Nekromancie), Transmutation (Přeměna), Pyromancy (Pyromancie), Aeromancy (Aeromancie: air, wind, weather), Hydromancy (Hydromancie: water, ice, fog), Geomancy (Geomancie), Plant magic (Magie rostlin), Animal magic (Magie zvířat).
+  - **Choices made:** *Blessing* and *Curse* are Divination (5E would say Enchantment), so the Incantor's whole core kit goes through a sigil free. Lightning stays in Evocation (*Perun's arrow*).
+  - **Alchemist substances** have no school: they're made, not cast.
+  - **In the app:** `perks.school` (enum `magic_school`), set on all 104 spells. Not shown on the cards or in the perk editor yet.
+  - Arcane, Divine and Eldritch from the old data stay unused.
 
 ### Proposed base: Dračí Doupě 2
 
@@ -2450,7 +2478,7 @@ Reusable focus objects (a staff, a holy symbol) aren't components; they're [ritu
 - **A roll** each cast. Failures cost exhaustion at the Danger Level, and that adds up: by turn three a novice mage can be worn out.
 - **Scale:** one target and hut-sized (more targets or a larger amount with a paid Widespread), human strength, no killing. Hard circumstances add a cost to attempt.
 - **NPC immunity:** stronger NPCs can be immune to simple curses, as a stat-block ability.
-- **Blessings and Curses stays free.** It's a buff that costs an action and risks exhaustion. In play, players use buffs less once they have more active options.
+- **Blessing and Curse stay free.** It's a buff that costs an action and risks exhaustion. In play, players use buffs less once they have more active options.
 
 **Magic can't kill on its own.** Basic magic can't kill or knock out a living creature without a perk. The Warlock's fire has the strength of a torch: it scares, dazzles, burns and raises the target's Danger Level, but won't set their clothes alight.
 - **Circumstances can kill:** douse the target in oil first and the same spark makes a living torch.
@@ -2478,10 +2506,12 @@ Reusable focus objects (a staff, a holy symbol) aren't components; they're [ritu
 
 **Sigils** (DrD2 *magické obrazce*, "glyphs")
 
-DrD2's glyphs **are our sigils**, the same thing as Eye Sigil and Salamander Sigil already in the rules. We call them sigils.
+DrD2's glyphs **are our sigils**, the same thing as Eye Sigil already in the rules. We call them sigils.
 
-- **Incantor** gets **Eye Sigil** as a **core spell**, free with the class. It's the only class whose sigil comes free.
-- **Every other magic class buys a sigil perk** for its own school, like any other perk: Salamander Sigil for Warlock fire, and one each for the rest.
+- **Eye Sigil carries everything** *(confirmed, 2026-12-01; replaces a sigil perk per school)*. It's an Incantor core spell, and every awakened class has the Incantor as a parent, so every awakened caster has it. Any spell the caster knows, from any class, can be cast through it.
+  - **Schools cost Material:** divination comes with it; each **other school** bound into the sigil costs **+1 Material** on top of the pool (a fire trap costs more than a listening post). The schools are under *Schools of magic* above. **Animal magic** reaches a sigil only through Incantor levels; the Shaman has none, so a Shaman can't work on animals at a distance.
+  - **Removed:** the school sigils (*Salamander*, *Melusine*, *Perun's*, *Domovoi*, *Vodyanoy*, *Stone spirit*, *Leshy*, *Will-o'-wisp*, *Fairy*, *Fiend*) and the Shaman's *Werewolf sigil*. Their extras (a Domovoi ward covering everything inside, illusions anywhere inside, conjuring inside from afar) went with them.
+  - **Kept:** the Witcher's *Algiz sign* (no Incantor levels), the Shaman's spirit-world *Nightmare sigil* and *Veil sigil*, and *Sigil Guardian*.
 - **Sigil Guardian** is a speciality perk. It lets the caster set a **trigger condition**, such as a password or one specific person touching the sigil. Without it, the sigil reacts to anyone who steps in or touches it.
 
 Most magic classes can draw sigils that guard a place or an item, binding a force of their school to it. A Warlock's wind sigil can move things inside it, hold a door shut or knock intruders down.
@@ -2494,7 +2524,7 @@ Most magic classes can draw sigils that guard a place or an item, binding a forc
   - The ingredients become the **guardian's resource pool**. It works like a companion's Bond, but can't take Scars. It's never returned, even if unused.
   - **Cap:** no more than the caster's Soul pool size.
   - Sigils are consumables, so field-gathered emergency ingredients won't do: such a sigil might scare someone, but it has no effect in the rules.
-- **One sigil at a time:** drawing a new one breaks the link to the old one. A caster with several schools, and sigil perks for each, can bind several guardians into **one** sigil and use its pool for any of them.
+- **One sigil at a time:** drawing a new one breaks the link to the old one. Every school the caster wants goes into it when it's drawn, at +1 Material each.
 - **Noticing an intruder:** a caster who is on guard notices at once. One who is busy or asleep must roll to notice.
 - **Acting through it:**
   - It uses the caster's initiative and **their action** for the round, even if they're standing right there.
@@ -2742,11 +2772,11 @@ When a spell is stopped, all resources put into it are lost.
 4. ~~**Saving throws.**~~ Answered: a won defense roll halves area damage for NPCs and avoids it for player characters. Spell texts say "make a saving throw to halve the damage". DrD2 resolves it by whether the target resists: a skill check if not, a challenge if so. That fits our defense rolls; halving doesn't. → **Q14e**
 5. ~~**Charm.**~~ Answered: Charmed and control stay separate. The old Charm spell uses 5E's charmed condition. DrD2 control turns the target into a companion paid for with the caster's Charisma. We have no companion rules yet. → **Q14l**
 6. ~~**Components.**~~ Answered: Verbal, Somatic, Material (spent Material, named by the spell) and Ritual (a long ceremony, not in combat). The old set is Verbal, Somatic and "Material and/or Ritual". "Material" clashes with the Material resource, and "Ritual" means something else in 5E (a slow cast without a slot). DrD2 has four kinds: words, gestures, sigils, substances. → **Q14h**
-7. ~~**Unique Incantor skills.**~~ Answered: *Ritual items* stays unique; *Dealing with supernatural beings* is open to anyone with intelligent, speaking beings, and Incantor-only with the rest. Our class table marks *Ritual items* and *Dealing with supernatural beings* as unique. In DrD2, anyone can attempt Incantor magic. Blessings and Curses would also be a skill anyone can try, not a core spell. → **Q14m**
+7. ~~**Unique Incantor skills.**~~ Answered: *Ritual items* stays unique; *Dealing with supernatural beings* is open to anyone with intelligent, speaking beings, and Incantor-only with the rest. Our class table marks *Ritual items* and *Dealing with supernatural beings* as unique. In DrD2, anyone can attempt Incantor magic. Blessing and Curse would also be a skill anyone can try, not a core spell. → **Q14m**
 8. ~~**Price.**~~ Answered: spells are priced like perks (core spells only unlocked free), hard circumstances add a cost to attempt, and latent magic needs a Scar to enter magic mode for the conflict. → **Q14b**, **Q14c**
 9. **Hard-circumstance cost.** DrD2's "costs 1 to attempt" for ice on a hot day has no general rule in ours. The closest is the armour encumbrance cost paid before acting. → **Q14b**
 10. ~~**Scale.**~~ Answered with conflict 2. Base magic is one target, hut-sized and human-strength. Our Widespread manoeuvre already covers more targets. Earthquake (30 m radius) and Fly (10 m per turn) go beyond the base scale and would need to be perks. → **Q14k**
-11. ~~**Schools.**~~ Answered: Arcane/Divine/Eldritch are unused for now; the magic skills act as schools. DrD2 has no Arcane/Divine/Eldritch. It groups magic by class domain, like our skill names. → **Q14i**
+11. ~~**Schools.**~~ Answered (2026-12-01): fourteen schools as tags on spells (5E's eight plus Pyromancy, Aeromancy, Hydromancy, Geomancy, Plant and Animal magic); Arcane/Divine/Eldritch unused. DrD2 has no Arcane/Divine/Eldritch. It groups magic by class domain, like our skill names. → **Q14i**
 12. ~~**Rolls.**~~ Answered: a *výzva* (like a 5E saving throw against an environmental effect) is a plain skill check. Which class level applies is **Q7c**. DrD2 mentions a third roll type (*výzva*), used e.g. for noticing a sigil being triggered while asleep. We only have skill checks and challenges. → **Q14p**
 13. **Sigils.** ~~DrD2 glyphs vs our sigils~~: answered, they're the same thing. Incantor gets Eye Sigil as a core spell; every other magic class buys a sigil perk. *Sigil Guardian* adds a trigger condition. 5E's *Glyph of Warding* stores one spell until triggered; here the caster acts live through the sigil. → **Q14n**
 14. ~~**Counterspells.**~~ Answered: DrD2's counterspells and breaking are adopted; *Berkano Sign* stays as a Witcher exception. 5E's *Counterspell* is a reaction with a slot-level check. DrD2's is a won challenge with any fitting school. Our *Berkano Sign* (1 Soul, break one spell targeting you, usable with the Defense manoeuvre) breaks spells without knowing what they are, which DrD2 requires. → **Q14o**
@@ -2907,7 +2937,7 @@ The same for hazards, potions, elixirs and plain gear.
 **Artificial life** (Alchemist's *Artificial life*, unique; DrD2's *umělý život*):
 - **A shem** (a clay ball, a gem, a scroll with runes) set into a body up to human size brings it to life. **One at a time.**
 - **The ritual** takes a day and a night. It costs **5 Material per point of Bond**.
-- **It lasts** until the next solstice or equinox, and can be renewed then.
+- **It lasts** until the next solstice or equinox. Renewing it then costs **1 Material per point of its Bond** *(confirmed, 2026-12-02)*.
 - **The creature** is a companion with an NPC stat block in the *Undead and reanimated* category: mute, literal-minded, good at simple tasks.
 
 **Lasting magic items** *(confirmed, 2026-11-08)*: only the **Necromancer** makes them, through its mighty class perks. Everyone else, Alchemists included, makes things that run out. Other lasting artefacts (a dwarven runesmith's axe, a fairy's circlet) come from masters and the DM, as loot and story rewards.
@@ -2989,7 +3019,7 @@ The same for hazards, potions, elixirs and plain gear.
     - *Scrappy* (Halfling) and *Garden of Eden* (Medic) give **proper** Material, not improvised.
     - **Spell fields tidied:** areas moved out of the range field (*Burning hands*, *Kenaz*), *Pied piper* priced per animal, *Salamander sigil* lasts until sunset or sunrise, and Material notes for the sigils, *Fireball* and *Fire shield* (5E's components).
     - *Fireball* (Warlock): a **4 m radius** (5E's 20 ft).
-    - *Blessings and curses* (Incantor): lasts **until sunset or sunrise**, on every roll of the named kind; **one blessing or curse per target**, a new one replaces the old. The d4 bonus die is used once, as any bonus die.
+    - *Blessing* and *Curse* (Incantor) *(split into two core spells, 2026-12-01, after the alpha test)*: each names **one skill** and is **instant** *(changed the same day, so casters have something to do every round)*: it affects the target's **next roll** with that skill, and a Danger Level change happens at once. Range touch, symbolic touch or sight. **Blessing:** any one manoeuvre free, a lower Danger Level, or a d4 bonus die (used once, as any bonus die). **Curse:** any one penalty (Imprecise, Slow, Feeble, Foolish), or a higher Danger Level for a player character (NPCs don't track one).
     - **Ids cleaned:** 24 perks, the *Bard* background and the *Druidic* language had the Czech name in their id (`fury-cs-zbesilost` → `fury`); also `connosieur` → `connoisseur`, and the aspects `brute` → `hire-sword` and `enchanter` → `puppetmaster`. The admin editors now make a new id from the **English** name only.
     - **Aspect gating** *(in progress, 2026-11-11)*: assigned class by class. Each class keeps one or two perks ungated, so every build has something to pick at level 1. Michal is writing more perks for the thin classes (Rogue, Shaman, Scout, Mage, Alchemist).
       - **Warrior** *(confirmed)*: **Hire-Sword**: *Mountain that rides*, *Double trouble*, *Bastion*. **Knight**: *Rider*, *Herald*, *Well known*, *Defender of people*. **Monk**: *Parry*, *War dancer*, plus the unarmed perks still to write. **Ungated:** *Jockey*; *Legendary warrior* needs **Warrior 3**.
@@ -2998,12 +3028,12 @@ The same for hazards, potions, elixirs and plain gear.
       - *Lay of the land* (Ranger, 1 Soul): *City guide* for the wild (a gorge, a stream, a thicket, a ford, a ruin). Ungated for now.
       - ~~*Animal tracks* (Shaman, 1 Soul)~~: dropped 2026-11-15 for the Hunter's *Fresh tracks*.
       - *Philtres* (Shaman): the *First one met* property for narcotics, +1 Material per strength.
-      - **Sigils for every school**, priced like *Salamander sigil*: *Werewolf sigil* (Shaman, Animal magic; needs magic mode), *Vodyanoy sigil* (Druid, water), *Stone spirit sigil* (Druid, stone), *Leshy sigil* (Druid, plants).
+      - *(Removed 2026-12-01: Eye Sigil carries every school; only Nightmare and Veil stay.)* **Sigils for every school**, priced like *Salamander sigil*: *Werewolf sigil* (Shaman, Animal magic; needs magic mode), *Vodyanoy sigil* (Druid, water), *Stone spirit sigil* (Druid, stone), *Leshy sigil* (Druid, plants).
       - *Voice of the dead*, *Dream runes*, *Nightmare sigil*, *Veil sigil*, *Soul base* (Shaman) and *Soultrap* (Zhrets): see [The spirit world](#magic).
     - **Advantage perks for the basic classes** *(2026-11-12)*: *Know your steel* (Fighter, Weapon knowledge), *Marksman* and *Light foot* (Hunter), *Learned*, *Comforter* and *Iron will* (Incantor), *Gutter wise*, *Smooth talker* and *Showman* (Juggler), *Tough as old boots* and *Apothecary* (Medic). Ritual items gets none: charging needs no roll unless rushed.
     - **Advantage perks for Warrior, Ranger, Witcher, Scout and Shaman** *(2026-11-12)*: *Anvil-born*, *Old campaigner* (Knight), *Captain* (Hire-Sword); *Beast-breaker* (Monster Slayer), *Monster lore* (knowledge and trophies), *Trailblazer* (Barbarian); *Silver for monsters* (Berserk), *Practised signs* (Hexer), *Old school* (Exorcist; knowledge and trophies); *Horse archer* and *Ringleader* (Outrider), *Cryptographer* (Ghost), *Friend of the guild* (Spymaster), *Fixer*; *Brewer of visions* (Herbalist), *Spiral walker* (Seer), *Beast mender* (the Shaman's ungated level-1 pick), *One of the pack* (Warg). The combat unlocks: *Up close* (Barbarian), *Crossbow and silver* (Hexer).
     - **Advantage perks for Rogue, Alchemist, Druid, Warlock and Mage** *(2026-11-12)*: *Spider* and *Second hand* (Thief), *Lockbreaker*, *Venom-touched* (Poisoner); *Philosopher*, *Powder monkey* (Mixer), *Distiller* (Transmuter), *Clay father* (Life Moulder); *Stone-sworn* (Stoneshaper), *River-born* (Tidecaller), *Green hand* (Wildheart); *Ember heart* (Battlemage), *Stormcaller*, *Raw power* (Paladin), *Warden* (Abjurer); *Master of mirrors* (Illusionist), *Honeyed mind* (Puppetmaster), *Summoner* (Conjurer). Every basic and advanced class now has an advantage perk for every skill, except the Incantor's *Ritual items*.
-    - **The last sigils** *(2026-11-12)*: every school of every magic class now has one. *Melusine sigil* (Warlock, wind; ungated), *Perun's sigil* (evocation; Paladin), *Domovoi sigil* (abjuration; Abjurer: a ward cast through it covers everything inside, no Widespread), *Will-o'-wisp sigil* (Mage, illusion; Illusionist: illusions anywhere inside), *Fairy sigil* (enchantment; Puppetmaster), *Fiend sigil* (conjuration; Conjurer: what's conjured can appear inside, however far away the Mage is), *Algiz sign* (Witcher signs; Hexer; needs magic mode: sign traps at a distance). *Salamander sigil* now covers all Fire magic, like the Druid sigils. **The Alchemist gets no sigil:** its skills are crafting, not casting.
+    - *(Removed 2026-12-01, except Algiz sign.)* **The last sigils** *(2026-11-12)*: every school of every magic class now has one. *Melusine sigil* (Warlock, wind; ungated), *Perun's sigil* (evocation; Paladin), *Domovoi sigil* (abjuration; Abjurer: a ward cast through it covers everything inside, no Widespread), *Will-o'-wisp sigil* (Mage, illusion; Illusionist: illusions anywhere inside), *Fairy sigil* (enchantment; Puppetmaster), *Fiend sigil* (conjuration; Conjurer: what's conjured can appear inside, however far away the Mage is), *Algiz sign* (Witcher signs; Hexer; needs magic mode: sign traps at a distance). *Salamander sigil* now covers all Fire magic, like the Druid sigils. **The Alchemist gets no sigil:** its skills are crafting, not casting.
     - **Mage spells and perks** *(2026-11-12; from DrD2's mind and illusion magic, and 5E)*. The Mage had no core spells until now.
       - **Core spells:** *Illusion* (one illusion, one sense, up to a witch's hut, gone in moments, doesn't react; can also hide one sense of something; a suspicious onlooker rolls a challenge against the Mage level, testing it by hand settles it) and *Mind touch* (read and nudge feelings unnoticed; telepathy and visions the target knows come from outside; reading memory and borrowing senses the target senses; a willing target stays linked, a resisting one gives one answer per cast; no knocking out, killing, madness or control).
       - **Illusion spells** (5E): *Borrowed face* (1 Soul, ungated: face and voice until sunset or sunrise), *Fetch* (1 Soul: two copies take the next two hits), *Unnoticed* (2 Soul, concentration: Invisible to anyone not looking; the only lasting way to hide a living creature), *Marsh lights* (3 Soul, farmstead, concentration: the charmed follow the lights). All but Borrowed face need Illusionist.
@@ -3090,17 +3120,18 @@ The same for hazards, potions, elixirs and plain gear.
   - Narrative "you can determine that…" abilities, e.g. I Know a Guy or Hidden Pocket.
 - **Perk archetypes** *(confirmed, 2026-11-12)*: every class should have these, besides its own flavour perks.
   - **Advantage ("boring") perks** covering **all** the class's skills, unique and non-unique, so every build has the basic option.
-  - **A sigil for every school of magic** the class has, for casting at a distance.
+  - ~~**A sigil for every school of magic** the class has~~: dropped 2026-12-01; Eye Sigil carries every school.
   - **A mastery perk at class level 5** for strong manoeuvres, in every basic and advanced class.
   - **Trophies** get no advantage perk of their own: the Ranger's and Witcher's knowledge perks cover them.
   - **Skill fixes** *(2026-11-12, against DrD2's lists)*: Witcher close combat is Body (it was Soul, with a knowledge description); Warrior's *High society influence* is Charisma; Ranger and Witcher knowledge lose the intimidation line (that's Fighter's).
   - **Shared skills:** *Dealing with supernatural beings* gets **one perk for all three** classes that have it (*Old pacts*: Incantor, Ranger, Witcher). Fighter's and Warrior's knowledge are different skills, each with its own perk: Fighter's ***Weapon knowledge*** (renamed from *Warrior knowledge*, 2026-11-12) is weapons and fighting; Warrior's ***Warrior knowledge*** is tactics, how arms and armour are made, and leading soldiers.
   - **In the app:** perks carry an `archetype` (advantage, sigil, mastery) for tracking gaps. The cards no longer show it (removed 2026-11-14).
+- **Core perks** *(confirmed, 2026-12-02)*: like core spells, free with the class and outside its perk slots. They put what a class can *make* among the cards, where players look for things to do; the skills and rules don't change. Alchemist: *Artificial life*, *Explosives, corrosives and gases*, *Elixirs*. Medic: *Potions*, *Swallowed poisons* (anyone can still try both). Rogue: *Contact poisons*, *Mechanical traps*. Shaman: *Narcotics*. Hunter: *Wild traps*. The ribbon reads "Core perk".
 - **Spells are perks** *(confirmed)*: every non-core spell takes one of the class's perk slots, on purpose, so casters get no more abilities than anyone else.
 - **Spells** add components, damage, damage type, range, area of effect and duration.
   - **Components:** Verbal, Somatic, Material and/or Ritual (see *Components* under Magic).
   - **Durations:** instantaneous; until concentration breaks; until the end of combat; *short* (until the next sunset or sunrise); *long* (until the next solstice or equinox); *will* (until dismissed).
-  - **Schools of magic** (old data): Arcane, Divine, Eldritch. Unused for now.
+  - **School:** one of the fourteen (see [Magic](#magic)); a tag, not a skill.
 - Perks can require an **aspect** of an advanced class (see [Aspects](#aspects)). This matches the database's `has_aspect` requirement.
 
 ## Backgrounds
@@ -3882,6 +3913,8 @@ The database's user roles are **player**, **dm** and **admin**.
 - Only the **owner** can edit their character's build: classes, perks, resource split, backstory.
 - The **DM of a campaign the character is in** can add **Scars**, manage **resources** (exhaustion, healing, coins, Material) and **grant levels**. Levels are granted and undone as in [Granting levels](#granting-levels-2026-11-17).
 
+**Deleting a character** *(2026-12-02)* only unassigns it: it disappears from the player and from every campaign (they keep their place and merit points), but the build, inventory and portrait stay in the database. Admins see it under *Deleted characters* and can restore it to its former owner; its place in campaigns isn't restored.
+
 **Same character in several campaigns:** a character can appear in more than one campaign as a shared **ghost**.
 - The **build is shared**: classes, levels, perks and resource split. A level granted by any campaign's DM applies everywhere.
 - **In-play state is per campaign**: Scars and exhaustion are tracked separately in each campaign.
@@ -3979,7 +4012,7 @@ The magic, NPC, manoeuvre and poison Q&A resumed on **2026-10-28** (Q14o, Q14p, 
 2. ~~Damage to player characters~~: answered (no hit points; unaverted harm becomes a DM-chosen Scar).
    - ~~Q2a~~: answered.
      - A level-N scar blocks N points.
-     - Combat scar level = damage roll − armour rating; 0 or less is absorbed.
+     - Combat scar level = (damage roll − armour rating) ÷ 2, rounded up (halved 2026-12-01); 0 or less is absorbed.
      - Healing costs 5 points plus one skill check per level.
      - Overflow blocks the whole pool and starts dying, in all three pools.
      - Dying uses 5E death saves.
@@ -4026,18 +4059,18 @@ The magic, NPC, manoeuvre and poison Q&A resumed on **2026-10-28** (Q14o, Q14p, 
     - ~~**Q14c, latent magic Scars**~~: answered. A level-1 Scar, as a blank payment with no temporary points, enters **magic mode**. It lasts until the end of the conflict, or a reasonable continuous stretch of time outside combat. The Scar's story is free (an elixir, a cut palm), and it goes into any pool the player likes.
     - **Q14d, damage:** ~~can basic magic kill?~~ Answered: core spells can't kill directly, at most chip damage; perk spells can have damage dice. ~~Scale against player characters?~~ Answered: the DM translates spell damage into a threat die (d4 chip, d6 small, d8 big area, d10+ legendary), confirmed for now.
     - ~~**Q14e, area spells**~~: answered for now. A won defense roll halves the damage for NPCs (rounded down) and avoids it completely for player characters.
-    - ~~**Q14f, core spell limits**~~: answered. Core spells may be free; they're limited by the action, the roll (failed casts cost exhaustion, which adds up), the base scale, Widespread and costs to attempt. Stronger NPCs can be immune to simple curses. Blessings and Curses stays free. Eye Sigil's "sigil strength" is the Material put into its pool (see *Sigils*).
+    - ~~**Q14f, core spell limits**~~: answered. Core spells may be free; they're limited by the action, the roll (failed casts cost exhaustion, which adds up), the base scale, Widespread and costs to attempt. Stronger NPCs can be immune to simple curses. Blessing and Curse stay free. Eye Sigil's "sigil strength" is the Material put into its pool (see *Sigils*).
     - ~~**Q14g, concentration**~~: answered.
       - All six durations stay. Concentration uses the caster's action; until dismissed doesn't.
       - Any attack at the caster, hit or miss, forces a defense roll with the magic class level. It costs the Defense manoeuvre, and a loss can be averted with exhaustion.
       - It also ends on another concentration spell or on being incapacitated. A violent distraction calls for a skill check with the magic class level.
       - The rules are in *Breaking concentration*.
     - ~~**Q14h, components**~~: answered. Verbal (blocked by a gag), Somatic (blocked by bound hands), Material (the spell spends Material and names what it is; it's the spell's Material price) and Ritual (a long ceremony, not in combat).
-    - ~~**Q14i, schools**~~: answered. Arcane, Divine and Eldritch are **unused for now** and may go to another class later. Meanwhile the magic skills act as schools (Detect Magic identifies the skill).
+    - ~~**Q14i, schools**~~: answered (2026-12-01). Fourteen schools, tagged on every spell; the roll stays with the casting class. Arcane, Divine and Eldritch unused.
     - ~~**Q14j, spells as perks**~~: answered. Yes, on purpose: every non-core spell takes one of the class's perk slots and competes with its other perks.
     - ~~**Q14k, range and scale**~~: answered. Every spell needs touch, symbolic touch, sight, or contact through a sigil or substance; metres only limit distance within that. Both kinds of units are kept: DrD2's approximate units (palm, hut) estimate what a non-specific spell can do; metres and exact areas are used when a specific area matters (Fireball's spread).
     - ~~**Q14l, control**~~: answered. Kept separate: Charmed leaves the target its own will; control (Mage's and Shaman's puppeteering) is an active act, DrD2-style, with the target as a companion. Companion rules still need writing.
-    - ~~**Q14m, Incantor skills**~~: ~~*Ritual items*~~: answered, Incantor only (stays unique). ~~*Dealing with supernatural beings*?~~ Answered: **non-unique** with highly intelligent beings that can speak (bargaining with a demon), so anyone can try; **unique** (Incantor only) with all others. The Incantor always adds their class level. **Witcher and Ranger** have it as a skill of their own, adding their class level, with all supernatural beings. *Blessings and Curses* stays an Incantor core spell. Q14m is fully answered.
+    - ~~**Q14m, Incantor skills**~~: ~~*Ritual items*~~: answered, Incantor only (stays unique). ~~*Dealing with supernatural beings*?~~ Answered: **non-unique** with highly intelligent beings that can speak (bargaining with a demon), so anyone can try; **unique** (Incantor only) with all others. The Incantor always adds their class level. **Witcher and Ranger** have it as a skill of their own, adding their class level, with all supernatural beings. *Blessing* and *Curse* stay Incantor core spells. Q14m is fully answered.
     - ~~**Q14n, sigils**~~: ~~are DrD2 glyphs our sigils?~~ Answered: yes. ~~Which classes get them?~~ Answered: every magic class, through a purchasable sigil perk for its school. ~~Sigil Guardian?~~ Answered: a speciality that sets a trigger condition. ~~Eye Sigil core or bought?~~ Answered: it stays an Incantor core spell, the only free sigil. ~~Mighty Amulets?~~ Answered: it waives the 1 Material per stored point in a ritual item; the charging limits stay. Q14n is fully answered.
     - ~~**Q14o, counterspells and breaking**~~: answered. DrD2's counterspells (a won challenge, against the ritual or the spell, with any school that makes sense) and spell breaking (same skill, range, matching resources, knowing the spell) are adopted. *Berkano Sign* stays as a Witcher exception: 1 Soul breaks one spell targeting the Witcher, with none of the breaking requirements.
     - ~~**Q14p, the third roll**~~: answered. A *výzva* is basically a 5E saving throw against an environmental effect, and for us it's a plain skill check. Which class applies is **Q7c**.

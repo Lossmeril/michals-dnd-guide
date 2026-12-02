@@ -4,15 +4,11 @@ import { createClient } from "@/utils/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { fetchCharacterBuild } from "@/lib/endpoints/character_build";
 import { fetchRulebook } from "@/lib/endpoints/rulebook";
-import { getDict, getLang } from "@/lib/i18n/server";
-import {
-  backgroundEquipment,
-  validateBuild,
-  type Build,
-} from "@/lib/rules/character";
+import { getDict } from "@/lib/i18n/server";
+import { backgroundEquipment, type Build } from "@/lib/rules/character";
 import { startingItems } from "@/lib/rules/equipment";
 import { armsAndMountItems } from "@/lib/rules/fortune";
-import { removeFolder, uploadImage } from "@/lib/uploadImage";
+import { uploadImage } from "@/lib/uploadImage";
 import { check, fileFrom, type Result, toResult } from "@/lib/result";
 import type { Tables } from "@/lib/types/database.types";
 
@@ -48,9 +44,8 @@ export async function saveCharacter(
       startLevel = existing.character.start_level;
     }
 
-    const [rb, rawRb, lang] = await Promise.all([fetchRulebook(), fetchRulebook(true), getLang()]);
-    const { errors } = validateBuild(rb, input.build, level, startLevel, lang);
-    if (errors.length) throw new Error(errors[0]);
+    // An unfinished build saves too: the cards and the sheet flag it as not ready for play
+    const rawRb = await fetchRulebook(true);
 
     const { build } = input;
     const supabase = createClient(await cookies());
@@ -167,8 +162,8 @@ export async function uploadCharacterPortrait(
 }
 
 /**
- * The owner deletes the character: its portraits, build, inventory and its
- * place in every campaign (on delete cascade)
+ * The owner deletes the character: it's only unassigned from them and from
+ * every campaign, so an admin can give it back with restoreCharacter
  */
 export async function deleteCharacter(characterId: number): Promise<Result<null>> {
   const user = await requireUser();
@@ -177,8 +172,18 @@ export async function deleteCharacter(characterId: number): Promise<Result<null>
     if (existing?.character.owner !== user.id)
       throw new Error((await getDict()).editor.errors.notFound);
     const supabase = createClient(await cookies());
-    await removeFolder(supabase, "characters", String(characterId));
-    check(await supabase.from("characters").delete().eq("id", characterId));
+    check(await supabase.rpc("delete_character", { p_character_id: characterId }));
+    return null;
+  });
+}
+
+/** An admin gives a deleted character back to its former owner */
+export async function restoreCharacter(characterId: number): Promise<Result<null>> {
+  await requireUser();
+  return toResult(async () => {
+    const supabase = createClient(await cookies());
+    // The database lets only admins do this
+    check(await supabase.rpc("restore_character", { p_character_id: characterId }));
     return null;
   });
 }

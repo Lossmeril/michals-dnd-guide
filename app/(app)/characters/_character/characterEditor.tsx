@@ -115,6 +115,9 @@ const CharacterEditor: React.FC<CharacterEditorProps> = ({ characterId }) => {
   const freePoints = freePointsLeft(build, level, start);
   const { errors, warnings, issues, softIssues } = validateBuild(rb, build, level, start, t.lang);
   const problems = [...errors, ...(name.trim() ? [] : [e.nameIt])];
+  // Only a name is needed to save; the rest can be finished later
+  const canSave = !saving && !!name.trim();
+  const saveLabel = saving ? e.saving : problems.length ? e.saveUnfinished : e.save;
   const pageIndex = PAGES.findIndex((p) => p.id === page);
   const owned = (id: PageId, list: typeof issues) => {
     const owns: readonly BuildStep[] = PAGES.find((p) => p.id === id)!.owns;
@@ -165,7 +168,7 @@ const CharacterEditor: React.FC<CharacterEditorProps> = ({ characterId }) => {
       if (upload.error !== null) toast.error(e.portraitError(upload.error));
     }
     setSaving(false);
-    toast.success(e.saved);
+    toast.success(problems.length ? e.savedUnfinished(problems.length) : e.saved);
     router.push(`/characters/${data}`);
   };
 
@@ -222,9 +225,10 @@ const CharacterEditor: React.FC<CharacterEditorProps> = ({ characterId }) => {
           <button
             type="button"
             onClick={save}
-            disabled={saving || problems.length > 0}
+            disabled={!canSave}
+            className={problems.length ? "button-secondary" : undefined}
           >
-            {saving ? e.saving : e.save}
+            {saveLabel}
           </button>
         </div>
       </StickyBar>
@@ -283,7 +287,7 @@ const CharacterEditor: React.FC<CharacterEditorProps> = ({ characterId }) => {
 
       {page === "story" ? (
         <Section id="checklist" title={e.beforeSaving}>
-          {problems.length === 0 && <p>{e.allSet}</p>}
+          {problems.length === 0 ? <p>{e.allSet}</p> : <p className="mb-3">{e.unfinishedHint}</p>}
           <IssueList errors={problems} warnings={warnings} />
         </Section>
       ) : (
@@ -308,8 +312,13 @@ const CharacterEditor: React.FC<CharacterEditorProps> = ({ characterId }) => {
             {e.next}
           </button>
         ) : (
-          <button type="button" onClick={save} disabled={saving || problems.length > 0}>
-            {saving ? e.saving : e.save}
+          <button
+            type="button"
+            onClick={save}
+            disabled={!canSave}
+            className={problems.length ? "button-secondary" : undefined}
+          >
+            {saveLabel}
           </button>
         )}
       </div>

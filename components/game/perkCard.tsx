@@ -74,11 +74,14 @@ export const PerkCost: React.FC<{ perk: Tables<"perks"> }> = ({ perk }) => {
 
 const RIBBONS = {
   core: { text: "core", color: "bg-dnd-red-dark text-white" },
+  corePerk: { text: "corePerk", color: "bg-dnd-red-dark text-white" },
   spell: { text: "spell", color: "bg-soul text-white" },
 } as const;
 
 const ribbonOf = (perk: Tables<"perks">, core: boolean) =>
-  core ? RIBBONS.core : perk.kind === "spell" ? RIBBONS.spell : null;
+  perk.kind === "spell"
+    ? core ? RIBBONS.core : RIBBONS.spell
+    : core ? RIBBONS.corePerk : null;
 
 const STATE_STYLES: Record<PerkState, string> = {
   held: "border-dnd-red ring-2 ring-dnd-red/50",
@@ -106,7 +109,7 @@ const StateNote: React.FC<{ state?: PerkState; note: string }> = ({
 
 interface PerkCardProps {
   perk: Tables<"perks">;
-  /** A core spell of the class it's shown in */
+  /** A core spell or core perk of the class it's shown in */
   core?: boolean;
   /** How the perk relates to the character; omit for plain rulebook display */
   state?: PerkState;

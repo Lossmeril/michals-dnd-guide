@@ -24,7 +24,8 @@ export const useCharacterSheet = (characterId: number) => {
       requireUser(),
     ]);
     if (!found) return null;
-    const owner = await fetchProfile(found.character.owner);
+    const ownerId = found.character.owner ?? found.character.former_owner;
+    const owner = ownerId ? await fetchProfile(ownerId) : null;
     return {
       rb,
       ...found,

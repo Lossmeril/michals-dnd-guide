@@ -317,7 +317,7 @@ const PerkEditor: React.FC<PerkEditorProps> = ({ rb, perk, preset }) => {
             <Panel as="section">
               <Heading level={3}>Classes</Heading>
               <p className="text-sm mb-4">
-                Which classes can pick it. A core spell comes free with the class.
+                Which classes can pick it. A core spell or core perk comes free with the class.
                 {row.kind === "aspect" && " An aspect belongs to one advanced class."}
               </p>
               <ul className="flex flex-col gap-3 mb-4">
@@ -333,7 +333,7 @@ const PerkEditor: React.FC<PerkEditorProps> = ({ rb, perk, preset }) => {
                       />
                     </div>
                     <Checkbox
-                      label="Core spell"
+                      label="Core (free with the class)"
                       className="pb-2"
                       checked={link.is_core}
                       onChange={(is_core) => setLink(i, { is_core })}

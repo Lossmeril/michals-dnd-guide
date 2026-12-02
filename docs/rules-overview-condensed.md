@@ -231,7 +231,7 @@ Some things are hard before you start: pay the **cost to attempt** (exhaust poin
 
 NPCs don't roll weapon damage against player characters. A hit that lands and isn't averted makes the NPC roll its **threat die** (choosing one for a new NPC: see *Building NPCs*):
 
-**scar level = threat die − armour rating** (0 or less: absorbed, no Scar; the DM may break a piece of armour instead)
+**scar level = (threat die − armour rating) ÷ 2, rounded up** (after armour: 1–2 level 1, 3–4 level 2, 5–6 level 3, 7–8 level 4; 0 or less: absorbed, no Scar; the DM may break a piece of armour instead)
 
 | Attacker | Threat die |
 |---|---|
@@ -349,8 +349,7 @@ Each costs **1 point** of the pool in use, unless something makes it free.
 |---|---|---|---|
 | **Player character averting** | Costs +1 | Costs +2 | First a level-1 Scar (blank), then pays the cost |
 | **Player character not averting** | Also exhausts d4 more from the Scar's pool (stops at 0) | Scar level +1 | Scar level +2 |
-| **NPC, Body** | +1 damage die | +2 damage dice | If it defends, it first takes one damage die; then +2 dice either way |
-| **NPC, Soul or Charisma** | +1 at stake | +2 at stake | If it defends, it first takes the attacker's class level; then +2 at stake |
+| **NPC, any track** | +1 damage die | +2 damage dice | If it defends, it first takes one damage die; then +2 dice either way |
 | **Who has it** | Anyone (1 point), or free from a perk | Class perks, NPC abilities | Mighty class perks, NPC abilities |
 
 **Strong manoeuvres** come from perks; every basic and advanced class has a **mastery perk at level 5** letting any manoeuvre with its skills be the strong version at the same price.
@@ -383,7 +382,7 @@ A condition lasts **as long as its cause** (a spell's duration, a poison's, the 
 |---|---|---|
 | **Imprecise** | Precise | Rolls with that skill are disadvantaged |
 | **Slow** | Quick | Initiative is disadvantaged |
-| **Feeble** | Mighty | Against an NPC: one damage die fewer (minimum 1), or 1 less Soul or Charisma damage. Against a player character: averting costs 1 less (minimum 1) |
+| **Feeble** | Mighty | No class level added to damage, on any track. Against a player character: averting costs 1 less (minimum 1), and a Scar from its hit is 1 level lower |
 | **Foolish** | Cunning | Can't knock prone, grapple or push; anyone who lands a hit on them gets a free Cunning |
 
 There's no Poisoned condition: a poison imposes one of these.
@@ -427,16 +426,9 @@ Halving rounds down (in the character's favour); averting costs at least 1. Dama
 
 - **Body is 5E hit points** (a guard 11, an ogre 59). Soul and Charisma are small (a guard's Charisma about 6), so words and terror often win faster than steel. An NPC's Body track and a player's Body pool are different scales.
 - **Body damage:** weapon or spell dice + the attacker's class level, **minus the NPC's armour rating** (0 or less absorbed). Natural armour goes up to 3; big monsters 4–5 where warranted (dragon scales, a stone golem). Mighty's extra die is the way through armour.
-- **Soul and Charisma damage:** win a roll against the NPC; the track drops by **what's at stake + the winner's class level**. Stakes use the Danger Level scale and aren't kept afterwards.
+- **Soul and Charisma damage:** win a roll against the NPC and roll **d6 + your class level**, whatever the approach. Leverage (a blade at the throat, blackmail, hostages) makes the roll Precise or gives a free Mighty for another d6.
 
-| What's at stake | Points |
-|---|---|
-| An empty threat | 1–2 |
-| A real threat, a good lie | 3 |
-| A blade at the throat | 4 |
-| Their family held hostage | 5+ |
-
-*A Juggler 3 with a blade at a guard's throat (4) takes 7 off his Charisma of 6: he hands over the key.*
+*A Juggler 3 with a blade at a guard's throat gets a free Mighty: 2d6 + 3, about 10, off his Charisma of 6. He hands over the key.*
 
 - **Fate** (important NPCs only, 1–3): spend 1 to turn a lost roll into a win. Refills at the next sunrise, never during a fight. Ordinary NPCs have none.
 
@@ -486,14 +478,14 @@ Five levers decide how hard an NPC is:
 **What NPC wins cost player characters.** A player character has no hit points; their pools are their hit points. A starting character has about 5–7 points in their main pool and 15 in all.
 
 - **When they defend and lose,** averting costs the Danger Level minus their armour (minimum 1): about 2 at Danger Level 3 in light armour. Mighty adds 1, Very mighty 2.
-- **When they can't or don't defend,** the NPC rolls 2d6 + bonus against 9 to land. A landed hit can't be averted, and becomes a Scar of the threat die minus armour.
+- **When they can't or don't defend,** the NPC rolls 2d6 + bonus against 9 to land. A landed hit can't be averted, and becomes a Scar of (threat die − armour) ÷ 2, rounded up.
 
 | Threat die | Average Scar against armour 0 | 1 | 2 | 3 | Feels like |
 |---|---|---|---|---|---|
-| d4 | 2.5 | 1.5 | 0.75 | 0.25 | Rarely gets through armour |
-| d6 | 3.5 | 2.5 | 1.7 | 1 | A real wound |
-| d8 | 4.5 | 3.5 | 2.6 | 1.9 | Can overflow a small pool in one hit |
-| d10 | 5.5 | 4.5 | 3.6 | 2.8 | Lethal to anyone who doesn't defend |
+| d4 | 1.5 | 1 | 0.5 | 0.25 | Rarely gets through armour |
+| d6 | 2 | 1.5 | 1 | 0.7 | A real wound |
+| d8 | 2.5 | 2 | 1.5 | 1.1 | Can overflow a small pool on a high roll |
+| d10 | 3 | 2.5 | 2 | 1.6 | Dangerous to anyone who doesn't defend |
 
 - **The scene's Danger Level isn't part of the stat block,** but it's the biggest lever on cost. A boss fight is usually Danger Level 4–5, which makes every lost roll cost twice what a brawl does.
 
@@ -860,7 +852,7 @@ A trait has an **upside and a downside**, both affecting play, not only roleplay
 
 Each level-up gives **one point**, spent on one of: **+1 class level** (max 5, with one perk of that class); **a new class at level 1** (with its perk; advanced and mighty classes need prerequisites); **an extra perk** in a class at 5; **+1 Body, Soul or Charisma**.
 
-Check: **level = chosen class perks + (Body + Soul + Charisma − 15)**. Racial perk, core spells and aspects don't count.
+Check: **level = chosen class perks + (Body + Soul + Charisma − 15)**. Racial perk, core spells, core perks and aspects don't count.
 
 ---
 
@@ -878,7 +870,7 @@ Check: **level = chosen class perks + (Body + Soul + Charisma − 15)**. Racial 
 | **Hunter** | Dormant | Foot ranged combat vs humans and beasts (B), Wilderness movement (B), Wilderness survival (S), Hunting (S), Animal handling (C), Animal training (C) |
 | **Juggler** | Dormant | Foot throwing vs humans and beasts (B), Acrobatics (B), Tricks and sleight of hand (B), Urban survival (S), Influence and deception (C) |
 | **Medic** | Dormant | Endurance (B), Healing the human body (S), Potions and poisons (S), Negotiation (C) |
-| **Incantor** | Awakened | Scholarship (S), Healing of the soul (S), Willpower (S), Ritual items (S, unique), Dealing with supernatural beings (C; anyone with intelligent speaking beings, otherwise unique). Core spells: Blessings and curses, Eye sigil |
+| **Incantor** | Awakened | Scholarship (S), Healing of the soul (S), Willpower (S), Ritual items (S, unique), Dealing with supernatural beings (C; anyone with intelligent speaking beings, otherwise unique). Core spells: Blessing, Curse, Eye sigil |
 
 ### Advanced classes
 
@@ -918,7 +910,7 @@ A basic class the story grants (a bite, a curse); it doesn't combine into advanc
 
 - A perk is **passive** or has an **activation price** (exhausted Body, Soul or Charisma, or spent Material or silver).
 - Typical effects: advantage on activities (a free Precise), free manoeuvres, bonus actions, extra points from Scars, cheaper Scar healing, narrative "you can determine that…" powers (*I know a guy*).
-- Every class has an **advantage perk for each skill**, a **sigil** for each school of magic, and a **mastery perk** at level 5.
+- Every class has an **advantage perk for each skill** and a **mastery perk** at level 5.
 
 ---
 
@@ -939,7 +931,7 @@ A basic class the story grants (a bite, a curse); it doesn't combine into advanc
 
 ### Scale and damage
 
-- **Core spells** (bending, Blessings and curses, Illusion): one target, about hut-sized, human strength, and **can't kill** (at most chip damage like 1d6). A Warlock's fire is a torch; douse the target in oil first and it's another story.
+- **Core spells** (bending, Blessing and Curse, Illusion): one target, about hut-sized, human strength, and **can't kill** (at most chip damage like 1d6). A Warlock's fire is a torch; douse the target in oil first and it's another story.
 - **Perk spells** carry 5E damage dice (Fireball, Burning hands).
 - **Against player characters,** spell damage becomes a threat die: core-spell chip d4, small perk spells d6, big area spells d8, legendary d10+.
 - **Area spells:** everyone in the area makes a defense roll. An NPC that wins takes half; a player character who wins takes nothing.
@@ -971,9 +963,14 @@ A basic class the story grants (a bite, a curse); it doesn't combine into advanc
 - **Charmed** keeps its own will. **Control** puppets the target like a companion: the caster takes no actions of their own and pays the creature's costs from their **Charisma**.
 - **Learning information:** a willing target opens a link for as long as it likes; a resisting one gives one simple true answer per won roll.
 
+### Schools
+
+- Every spell has one **school**, a tag that adds nothing to the roll (you still roll the casting class's skill). It's what *Detect magic* names, what a ward or resistance can name, and what a sigil binds.
+- Divination, Abjuration, Conjuration, Enchantment, Evocation (force, lightning, thunder, light), Illusion, Necromancy, Transmutation, Pyromancy, Aeromancy (air, weather), Hydromancy, Geomancy, Plant magic, Animal magic. Blessing and Curse are Divination. Alchemist substances have none.
+
 ### Sigils
 
-- A guarding sigil around a place or item. Incantor gets *Eye sigil* free; every other school has a sigil perk (*Salamander*, *Vodyanoy*, *Leshy*, *Werewolf*, *Will-o'-wisp*…). Alchemists have none.
+- A guarding sigil around a place or item. Every awakened caster has *Eye sigil* (an Incantor core spell) and casts any of their spells through it; each school besides Divination bound into it costs +1 Material. Animal magic needs Incantor levels to bind. The Witcher draws *Algiz sign*; the Shaman has only the spirit-world *Nightmare* and *Veil* sigils.
 - **Making:** a ritual with at least 1 Material; the Material is the sigil's **pool**, at most your Soul.
 - **Trigger:** you know someone crossed it (not who). You can cast through it as if there, with your action; each action costs **1 sigil point to attempt**, and you exhaust only the sigil's pool.
 - **One sigil at a time.** Ends at the next sunset or sunrise, when its pool runs out, or on an unaverted failure. *Sigil guardian* adds a trigger condition.
@@ -1155,7 +1152,7 @@ A group run as one NPC.
 | Heavy cavalry | Charge (2+ squares straight): free Mighty vs light troops | Spears get Precise and Defense; half-speed ground makes it Slow |
 | Scouts | Free Quick in round one; unseen in forest or hills | Heavy troops get free Mighty in melee |
 | Sappers | Precise against structures; stakes slow cavalry | As levies |
-| Supply train | Doesn't attack | Everyone gets free Mighty; lost: Charisma damage to the army at Danger Level 2, and starving |
+| Supply train | Doesn't attack | Everyone gets free Mighty; lost: 1d6 Charisma damage to the army, and starving |
 
 ### Battles
 
@@ -1165,9 +1162,9 @@ A group run as one NPC.
 | Body | Been destroyed | Gone |
 | Soul | Broken (panic, control) | As scattered, unless magic holds it |
 
-- **Panic:** when a unit breaks, touching friendly units take Charisma damage at Danger Level 2.
+- **Panic:** when a unit breaks, touching friendly units take 1d6 Charisma damage.
 - **An army breaks** at a quarter of its units broken (4 units → 1, 8 → 2, 12 → 3, 16 → 4, 20 → 5).
-- **Commander's duel:** anyone challenges an enemy commander in earshot; the battle pauses; winner's units get free Precise for 3 rounds; loser's units take Charisma damage at Danger Level 3. Refusing without reason: companion units lose 1 Bond, others take Charisma damage at Danger Level 2.
+- **Commander's duel:** anyone challenges an enemy commander in earshot; the battle pauses; winner's units get free Precise for 3 rounds; loser's units take 2d6 Charisma damage. Refusing without reason: companion units lose 1 Bond, others take 1d6 Charisma damage.
 
 ### Grid and scales
 
@@ -1599,5 +1596,5 @@ Hitting a wall is a skill check (2d6 + crew bonus ≥ 9). A night's work by 10 r
 | A small castle | 60 | 12 weeks | A well, or 1 week from a cistern |
 | A walled town | Burghers and 200 soldiers | 8 weeks | Wells |
 
-- Double the people, half the weeks. Each starving week: Charisma damage at Danger Level 3, and the defending unit drops a size.
+- Double the people, half the weeks. Each starving week: 2d6 Charisma damage, and the defending unit drops a size.
 - **The storm:** defenders behind battlements have three-quarters cover; climbing a ladder costs 1 Body to attempt and climbers can't defend; pushing a ladder off is a Cunning; a siege tower needs no climb; a breach is half-speed rubble with no cover.

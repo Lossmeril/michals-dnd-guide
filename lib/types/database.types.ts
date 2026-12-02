@@ -464,13 +464,15 @@ export type Database = {
           body: number
           charisma: number
           clothes: string | null
+          deleted_at: string | null
           equipment_picks: Json
+          former_owner: string | null
           fortunes: Json
           id: number
           image_url: string | null
           level: number
           name: string
-          owner: string
+          owner: string | null
           personality: string | null
           race_id: string | null
           soul: number
@@ -483,13 +485,15 @@ export type Database = {
           body?: number
           charisma?: number
           clothes?: string | null
+          deleted_at?: string | null
           equipment_picks?: Json
+          former_owner?: string | null
           fortunes?: Json
           id?: number
           image_url?: string | null
           level?: number
           name: string
-          owner: string
+          owner: string | null
           personality?: string | null
           race_id?: string | null
           soul?: number
@@ -502,13 +506,15 @@ export type Database = {
           body?: number
           charisma?: number
           clothes?: string | null
+          deleted_at?: string | null
           equipment_picks?: Json
+          former_owner?: string | null
           fortunes?: Json
           id?: number
           image_url?: string | null
           level?: number
           name?: string
-          owner?: string
+          owner?: string | null
           personality?: string | null
           race_id?: string | null
           soul?: number
@@ -1278,6 +1284,8 @@ export type Database = {
         Args: { p_grant_id: number }
         Returns: undefined
       }
+      delete_character: { Args: { p_character_id: number }; Returns: undefined }
+      restore_character: { Args: { p_character_id: number }; Returns: undefined }
       set_campaign_character: {
         Args: { p_campaign_id: number; p_character_id: number | null }
         Returns: undefined

@@ -48,8 +48,3 @@ export const updateCharacter = async (
   if (error) throw error;
   return data;
 };
-
-export const deleteCharacter = async (id: number) => {
-  const { error } = await (await db()).from("characters").delete().eq("id", id);
-  if (error) throw error;
-};
