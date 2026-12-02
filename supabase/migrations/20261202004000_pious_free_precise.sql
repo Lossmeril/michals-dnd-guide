@@ -1,0 +1,1 @@
+update public.traits set upside = replace(replace(upside, 'You have advantage', 'You gain free Precise'), 'Máš výhodu', 'Získáváš Přesně zdarma') where upside like 'You have advantage on resisting seduction%' and not is_custom;
