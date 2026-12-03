@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { INDEX_SLUG } from "@/lib/rulebookNav";
-import DbPage from "../_dbPage";
+import DbPage, { dbPageMetadata } from "../_dbPage";
+
+export const generateMetadata = async ({ params }: PageProps<"/rulebook/[slug]">) =>
+  dbPageMetadata((await params).slug);
 
 const RulebookPage = async ({ params }: PageProps<"/rulebook/[slug]">) => {
   const { slug } = await params;

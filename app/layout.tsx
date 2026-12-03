@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Libre_Baskerville, Merriweather } from "next/font/google";
 
 import "./globals.scss";
@@ -10,6 +9,7 @@ import { needsAlphaNotice } from "@/lib/alphaNotice";
 import { Toaster } from "sonner";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang } from "@/lib/i18n/server";
+import { pageMetadata } from "@/lib/metadata";
 
 const libreBaskerville = Libre_Baskerville({
   subsets: ["latin"],
@@ -23,10 +23,8 @@ const merriweather = Merriweather({
   variable: "--font-merriweather",
 });
 
-export const metadata: Metadata = {
-  title: "",
-  description: "",
-};
+// Every page without its own metadata
+export const generateMetadata = () => pageMetadata();
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [lang, showAlphaNotice] = await Promise.all([getLang(), needsAlphaNotice()]);

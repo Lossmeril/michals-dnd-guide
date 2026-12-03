@@ -8,6 +8,10 @@ import { fetchProfile } from "@/lib/endpoints/profiles";
 import { AvatarUpload } from "./avatarUpload";
 import { DisplayNameForm, EmailForm, PasswordForm } from "./profileForms";
 import { getDict } from "@/lib/i18n/server";
+import { pageMetadata } from "@/lib/metadata";
+
+export const generateMetadata = async () =>
+  pageMetadata({ title: (await getDict()).account.profile.title, noIndex: true });
 
 const ProfilePage = async ({ searchParams }: PageProps<"/profile">) => {
   const user = await requireUser();

@@ -2,6 +2,10 @@ import Alert from "@/components/ui/alert";
 import { getDict } from "@/lib/i18n/server";
 import AuthShell, { GuardStory } from "../authShell";
 import { ForgotForm } from "./forgotForm";
+import { pageMetadata } from "@/lib/metadata";
+
+export const generateMetadata = async () =>
+  pageMetadata({ title: (await getDict()).account.forgot.title, noIndex: true });
 
 const ForgotPasswordPage = async ({
   searchParams,

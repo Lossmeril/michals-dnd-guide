@@ -2,6 +2,16 @@ import SidebarNav, { TabsNav } from "@/components/layout/sidebarNav";
 import { fetchCampaign } from "@/lib/endpoints/campaigns";
 import CampaignCrumbs from "./campaignCrumbs";
 import { getDict } from "@/lib/i18n/server";
+import { pageMetadata } from "@/lib/metadata";
+
+export const generateMetadata = async ({ params }: LayoutProps<"/campaigns/[id]">) => {
+  const { id } = await params;
+  const [campaign, dict] = await Promise.all([fetchCampaign(Number(id)), getDict()]);
+  return pageMetadata({
+    title: campaign?.name || dict.campaigns.campaign,
+    noIndex: true,
+  });
+};
 
 const CampaignLayout = async ({
   children,

@@ -3,8 +3,12 @@ import { getUser } from "@/lib/auth";
 import { getDict } from "@/lib/i18n/server";
 import AuthShell, { GuardStory } from "../(auth)/authShell";
 import { ResetForm } from "./resetForm";
+import { pageMetadata } from "@/lib/metadata";
 
 // Reached from the reset email: /auth/confirm has already logged the user in
+export const generateMetadata = async () =>
+  pageMetadata({ title: (await getDict()).account.reset.title, noIndex: true });
+
 const ResetPasswordPage = async () => {
   const user = await getUser();
   if (!user) redirect("/forgot-password?error=expired");

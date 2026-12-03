@@ -722,6 +722,9 @@ const en = {
   },
   site: {
     name: "Michal's D&D Guide",
+    /** For link previews and search engines */
+    description:
+      "A gritty, low-to-mid fantasy ruleset stitched together from Dračí Doupě 2 and D&D 5th Edition: the rulebook, character sheets and campaigns.",
     rulebook: "Rulebook",
     credits: "Credits",
     logIn: "Log in",
@@ -1766,6 +1769,8 @@ const cs: Dict = {
   },
   site: {
     name: "Michalova D&D Pravidla",
+    description:
+      "Drsný fantasy svět s trochou magie: pravidla slepená z Dračího doupěte 2 a D&D 5. edice, deníky postav a kampaně.",
     rulebook: "Pravidla",
     credits: "Poděkování",
     logIn: "Přihlásit se",

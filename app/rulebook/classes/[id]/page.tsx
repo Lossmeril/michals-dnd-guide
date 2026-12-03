@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Eyebrow from "@/components/ui/eyebrow";
 import MagicBadge from "@/components/game/magicBadge";
-import { fetchRulebook } from "@/lib/endpoints/rulebook";
+import { fetchClass, fetchRulebook } from "@/lib/endpoints/rulebook";
 import { emptyBuild, findClass, parentsOf, UNLOCK_LEVELS } from "@/lib/rules/character";
 import { getDict } from "@/lib/i18n/server";
+import { pageMetadata, shorten } from "@/lib/metadata";
 import PerkTree from "@/components/game/perkTree";
 import { SimpleTable } from "@/components/ui/dataTable";
 import MediaObject from "@/components/ui/mediaObject";
@@ -14,6 +15,17 @@ const RANK_HREFS = {
   basic: "/rulebook/basic-classes",
   advanced: "/rulebook/advanced-classes",
   mighty: "/rulebook/mighty-classes",
+};
+
+export const generateMetadata = async ({ params }: PageProps<"/rulebook/classes/[id]">) => {
+  const cls = await fetchClass((await params).id);
+  if (!cls) return pageMetadata({ noIndex: true });
+  return pageMetadata({
+    title: cls.name,
+    description: cls.description && shorten(cls.description),
+    image: cls.image_url,
+    portrait: true,
+  });
 };
 
 const ClassPage = async ({ params }: PageProps<"/rulebook/classes/[id]">) => {

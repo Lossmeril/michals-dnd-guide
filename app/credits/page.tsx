@@ -1,5 +1,3 @@
-import type { Metadata } from "next";
-
 import Breadcrumbs from "@/components/ui/breadcrumbs";
 import Citation from "@/components/ui/citation";
 import Panel from "@/components/ui/panel";
@@ -9,10 +7,12 @@ import { fetchCredits } from "@/lib/endpoints/credits";
 import type { Dict } from "@/lib/i18n/dictionaries";
 import { localizeDeep } from "@/lib/i18n/localize";
 import { getDict } from "@/lib/i18n/server";
+import { pageMetadata } from "@/lib/metadata";
 
-export const generateMetadata = async (): Promise<Metadata> => ({
-  title: (await getDict()).credits.title,
-});
+export const generateMetadata = async () => {
+  const t = (await getDict()).credits;
+  return pageMetadata({ title: t.title, description: t.lead });
+};
 
 /** One reference: the citation, what it's used for here, then its images */
 const CreditEntry: React.FC<{ credit: Credit; dict: Dict }> = ({ credit, dict }) => (

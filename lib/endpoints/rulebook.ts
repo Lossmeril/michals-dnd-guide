@@ -74,3 +74,15 @@ export const fetchRulebook = async (raw = false): Promise<Rulebook> => {
   };
   return raw ? rb : localizeDeep(rb, await getLang());
 };
+
+/** One class in the reader's language, for its link preview */
+export const fetchClass = async (id: string) => {
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from("classes")
+    .select("name, description, image_url")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data && localizeDeep(data, await getLang());
+};
