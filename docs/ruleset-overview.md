@@ -2347,7 +2347,7 @@ Resource points are counted **without perk bonuses**: a perk that raises a stat 
   - **The fifteen:** Divination (Věštění), Scrying (Zření: the Shaman's spirit world, *2026-12-02*; *Spirit walk*, *Veil sigil*, *Nightmare sigil*), Abjuration (Vymítání), Conjuration (Vyvolávání), Enchantment (Očarování), Evocation (Zaklínání: raw force, lightning, thunder, light), Illusion (Iluze), Necromancy (Nekromancie), Transmutation (Přeměna), Pyromancy (Pyromancie), Aeromancy (Aeromancie: air, wind, weather), Hydromancy (Hydromancie: water, ice, fog), Geomancy (Geomancie), Plant magic (Magie rostlin), Animal magic (Magie zvířat).
   - **Choices made:** *Blessing* and *Curse* are Divination (5E would say Enchantment), so the Incantor's whole core kit goes through a sigil free. Lightning stays in Evocation (*Perun's arrow*).
   - **Alchemist substances** have no school: they're made, not cast.
-  - **In the app:** `perks.school` (enum `magic_school`), set on all 104 spells. Not shown on the cards or in the perk editor yet.
+  - **In the app:** `perks.school` (enum `magic_school`), set on every spell. Shown in the spell details on the full perk card; not in the perk editor yet.
   - Arcane, Divine and Eldritch from the old data stay unused.
 
 ### Proposed base: Dračí Doupě 2

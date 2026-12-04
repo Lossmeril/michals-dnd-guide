@@ -89,6 +89,27 @@ export const durationName = (d: string, lang: Lang = "en") =>
 
 export const DURATION_NAMES: Record<string, string> = DURATIONS.en;
 
+const SCHOOLS: Record<Lang, Record<Enums<"magic_school">, string>> = {
+  en: {
+    divination: "Divination", scrying: "Scrying", abjuration: "Abjuration",
+    conjuration: "Conjuration", enchantment: "Enchantment", evocation: "Evocation",
+    illusion: "Illusion", necromancy: "Necromancy", transmutation: "Transmutation",
+    pyromancy: "Pyromancy", aeromancy: "Aeromancy", hydromancy: "Hydromancy",
+    geomancy: "Geomancy", plant: "Plant magic", animal: "Animal magic",
+  },
+  cs: {
+    divination: "Věštění", scrying: "Zření", abjuration: "Vymítání",
+    conjuration: "Vyvolávání", enchantment: "Očarování", evocation: "Zaklínání",
+    illusion: "Iluze", necromancy: "Nekromancie", transmutation: "Přeměna",
+    pyromancy: "Pyromancie", aeromancy: "Aeromancie", hydromancy: "Hydromancie",
+    geomancy: "Geomancie", plant: "Magie rostlin", animal: "Magie zvířat",
+  },
+};
+
+/** A spell's school of magic, e.g. "Divination" or "Věštění" */
+export const schoolName = (s: string, lang: Lang = "en") =>
+  SCHOOLS[lang][s as Enums<"magic_school">] ?? s;
+
 const COMPONENTS: Record<Lang, Record<Enums<"spell_component_type">, string>> = {
   en: { verbal: "Verbal", somatic: "Somatic", material: "Material" },
   cs: { verbal: "Slovní", somatic: "Pohybová", material: "Materiálová" },

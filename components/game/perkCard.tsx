@@ -9,6 +9,7 @@ import {
   costOf,
   damageTypeName,
   durationName,
+  schoolName,
 } from "@/lib/rules/format";
 import type { Tables } from "@/lib/types/database.types";
 import { Flavour } from "@/components/ui/typography";
@@ -327,6 +328,7 @@ const SpellDetails: React.FC<{ perk: Tables<"perks"> }> = ({ perk }) => {
       ? perk.damage?.replace(/(\d|\b)d(\d)/g, "$1k$2")
       : perk.damage;
   const rows = [
+    [t.perk.school, perk.school && schoolName(perk.school, t.lang)],
     [
       t.perk.components,
       perk.components?.map((c) => componentName(c, t.lang)).join(", "),

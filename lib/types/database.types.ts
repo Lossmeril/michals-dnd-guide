@@ -949,6 +949,7 @@ export type Database = {
           name: string
           race_id: string | null
           range: string | null
+          school: Database["public"]["Enums"]["magic_school"] | null
         }
         Insert: {
           archetype?: string | null
@@ -971,6 +972,7 @@ export type Database = {
           name: string
           race_id?: string | null
           range?: string | null
+          school?: Database["public"]["Enums"]["magic_school"] | null
         }
         Update: {
           archetype?: string | null
@@ -993,6 +995,7 @@ export type Database = {
           name?: string
           race_id?: string | null
           range?: string | null
+          school?: Database["public"]["Enums"]["magic_school"] | null
         }
         Relationships: [
           {
@@ -1353,6 +1356,22 @@ export type Database = {
         | "class_levels_sum"
         | "has_perk"
         | "has_aspect"
+      magic_school:
+        | "divination"
+        | "scrying"
+        | "abjuration"
+        | "conjuration"
+        | "enchantment"
+        | "evocation"
+        | "illusion"
+        | "necromancy"
+        | "transmutation"
+        | "pyromancy"
+        | "aeromancy"
+        | "hydromancy"
+        | "geomancy"
+        | "plant"
+        | "animal"
       resource_pool: "body" | "soul" | "charisma"
       spell_component_type: "verbal" | "somatic" | "material"
       spell_duration:
@@ -1526,6 +1545,23 @@ export const Constants = {
         "class_levels_sum",
         "has_perk",
         "has_aspect",
+      ],
+      magic_school: [
+        "divination",
+        "scrying",
+        "abjuration",
+        "conjuration",
+        "enchantment",
+        "evocation",
+        "illusion",
+        "necromancy",
+        "transmutation",
+        "pyromancy",
+        "aeromancy",
+        "hydromancy",
+        "geomancy",
+        "plant",
+        "animal",
       ],
       resource_pool: ["body", "soul", "charisma"],
       spell_component_type: ["verbal", "somatic", "material"],

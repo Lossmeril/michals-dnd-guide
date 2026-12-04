@@ -65,6 +65,7 @@ const blank: Tables<"perks"> = {
   damage_types: null,
   duration: null,
   archetype: null,
+  school: null,
 };
 
 interface PerkEditorProps {
