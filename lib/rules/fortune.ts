@@ -71,13 +71,14 @@ export const isArmsItem = (item: Pick<Item, "kind">) =>
 export const affordable = (item: Pick<Item, "min_fortune">, fortune: Fortune | undefined) =>
   !!fortune && rank(item.min_fortune) <= rank(fortune);
 
-/** A ranged weapon comes with its quiver and 20 pieces of ammunition */
+/** A ranged weapon comes with its quiver (a firearm: its flask) and 20 pieces of ammunition */
 const AMMUNITION: Record<string, string[]> = {
   shortbow: ["quiver", "arrows"],
   longbow: ["quiver", "arrows"],
   "light-crossbow": ["quiver", "bolts"],
   "heavy-crossbow": ["quiver", "bolts"],
   sling: ["sling-bullets"],
+  pistole: ["powder-flask", "powder-and-shot"],
 };
 
 export const armsErrors = (

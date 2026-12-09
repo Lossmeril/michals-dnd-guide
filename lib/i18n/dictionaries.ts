@@ -814,7 +814,7 @@ const en = {
         fortunate:
           "Two weapons, or a weapon and a shield; swords allowed. Armour up to medium, Protection up to 6.",
       },
-      ammo: "A bow, crossbow or sling comes with its quiver and 20 pieces of ammunition.",
+      ammo: "A bow, crossbow or sling comes with its quiver and 20 pieces of ammunition; a firearm with a powder flask and 20 shots.",
       inHand: "Weapons and shield",
       armour: "Armour",
       add: "Add…",
@@ -1859,7 +1859,7 @@ const cs: Dict = {
         fortunate:
           "Dvě zbraně, nebo zbraň a štít; meče povoleny. Zbroj nejvýš střední, Ochrana nejvýš 6.",
       },
-      ammo: "K luku, kuši nebo praku patří toulec a 20 kusů střeliva.",
+      ammo: "K luku, kuši nebo praku patří toulec a 20 kusů střeliva; ke střelné zbrani prachovnice a 20 nábojů.",
       inHand: "Zbraně a štít",
       armour: "Zbroj",
       add: "Přidat…",
