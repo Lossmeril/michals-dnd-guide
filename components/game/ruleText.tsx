@@ -69,8 +69,8 @@ const RuleText: React.FC<{
   const components = componentsFor(t);
   const source = inline
     ? text.replace(/^\s*[-*]\s+/gm, "").replace(/\s*\n+\s*/g, " ")
-    : // A single line break in the text stays one
-      text.replace(/([^\n])\n(?=[^\n])/g, "$1  \n");
+    : // Every line is its own paragraph, with a little space under it; list items stay a list
+      text.replace(/([^\n])\n(?![ \t]*(?:[-*+]|\d+[.)])[ \t])(?=[^\n])/g, "$1\n\n");
   const content = (
     <Markdown
       remarkPlugins={[
@@ -91,7 +91,7 @@ const RuleText: React.FC<{
   ) : (
     <div
       className={twMerge(
-        "flex flex-col gap-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_strong]:font-bold",
+        "[&>*:not(:last-child)]:mb-1.5 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_strong]:font-bold",
         className,
       )}
     >

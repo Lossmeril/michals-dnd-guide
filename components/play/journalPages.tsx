@@ -125,7 +125,14 @@ export const frontPages = (
       {character.personality && (
         <>
           <SubHead className="mt-5">{t.personality}</SubHead>
-          <p className="whitespace-pre-line">{character.personality}</p>
+          {character.personality
+            .split(/\n+/)
+            .filter((line) => line.trim())
+            .map((line, i) => (
+              <p key={i} className="mb-1.5 last:mb-0">
+                {line}
+              </p>
+            ))}
         </>
       )}
       {traits.length > 0 && (
