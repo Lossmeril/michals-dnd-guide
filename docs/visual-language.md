@@ -151,7 +151,10 @@ Shared components that appear on both grounds take `tone="paper" | "dark"`: `Mod
 
 ### The play view *(test page `/dev/play`)*
 
-The player's screen at the table (`components/play`): a dark character panel (pools as boxes, Scars as units, armour, Danger Level, skills, gear) beside the **journal**, a parchment book with one spread per topic (front: who the character is and their story; equipment: the rules in effect, then the inventory; the race; one spread per class with its skills, each with what it covers, and its perks). Ribbons on the book's edge switch spreads; each page scrolls on its own. All its text is in the `play` section of the dictionaries, English and Czech; the weapon rules are in `lib/rules/weaponRules.ts` in both languages.
+The player's screen at the table (`components/play`): a dark character panel (pools as boxes, Scars as units, armour, Danger Level, skills, gear) beside the **journal**, a parchment book with one spread per topic (front: who the character is and their story; equipment: the rules in effect, then the inventory; the race; one spread per class with its skills, each with what it covers, and its perks). Ribbons on the book's edge switch spreads; each page scrolls on its own.
+- **Pages keep 2 : 3** (`.book-page`): a spread is as wide as the screen's height allows; below `xl` the two pages stack. The page border (`public/img/new-web/textures/page-border.webp`) lies over each page at 30%, stretched to fit.
+- **One column, one font size** on a page (`text-sm`); only the page title is bigger. Tags and notes are set apart by italics or colour, not size.
+- **Parchment texture** (`.parchment`, `parchment.webp`): a mirrored tile, so it repeats without seams. On the journal's pages and the rulebook's article; not on stat blocks or the printed sheet. All its text is in the `play` section of the dictionaries, English and Czech; the weapon rules are in `lib/rules/weaponRules.ts` in both languages.
 
 ### Alerts
 

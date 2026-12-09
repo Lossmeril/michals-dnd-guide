@@ -28,14 +28,14 @@ type Row = Tables<"character_items">;
 // -----------------------------------------------------------------------------
 
 export const RunningHead: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="mb-4 border-b border-dnd-gold/70 pb-1 text-[10px] uppercase tracking-[0.25em] text-dnd-ink/60">
+  <p className="mb-4 border-b border-dnd-gold/70 pb-1 italic text-dnd-ink/60">
     {children}
   </p>
 );
 
 export const PageTitle: React.FC<{ children: React.ReactNode; sub?: React.ReactNode }> = ({ children, sub }) => (
   <div className="mb-4">
-    <h2 className="libre caps text-2xl font-bold text-dnd-red-dark">{children}</h2>
+    <h2 className="libre caps text-xl font-bold text-dnd-red-dark">{children}</h2>
     {sub && <p className="libre italic text-dnd-ink/70">{sub}</p>}
   </div>
 );
@@ -46,7 +46,7 @@ export const SubHead: React.FC<{ children: React.ReactNode; className?: string }
 
 /** Term and value pairs in two columns */
 const Facts: React.FC<{ rows: [string, React.ReactNode][] }> = ({ rows }) => (
-  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
     {rows
       .filter(([, v]) => v)
       .map(([k, v]) => (
@@ -60,7 +60,7 @@ const Facts: React.FC<{ rows: [string, React.ReactNode][] }> = ({ rows }) => (
 
 /** A rule as the journal shows it: the name in bold, the text after it */
 const RuleLine: React.FC<{ rule: ItemRule }> = ({ rule }) => (
-  <li className="text-xs leading-relaxed">
+  <li className="leading-relaxed">
     <strong className="text-dnd-ink">{rule.name}.</strong> {rule.text}
   </li>
 );
@@ -123,7 +123,7 @@ export const frontPages = (
       {character.personality && (
         <>
           <SubHead className="mt-5">{t.personality}</SubHead>
-          <p className="libre whitespace-pre-line text-sm italic leading-relaxed">{character.personality}</p>
+          <p className="libre whitespace-pre-line italic leading-relaxed">{character.personality}</p>
         </>
       )}
       {traits.length > 0 && (
@@ -131,8 +131,8 @@ export const frontPages = (
           <SubHead className="mt-5">{t.traits}</SubHead>
           <ul className="space-y-2">
             {traits.map((t) => (
-              <li key={t.id} className="text-xs leading-relaxed">
-                <strong className="libre text-sm text-dnd-red">{t.name}.</strong>{" "}
+              <li key={t.id} className="leading-relaxed">
+                <strong className="libre text-dnd-red">{t.name}.</strong>{" "}
                 <span className="text-emerald-800">+ {t.upside}</span>{" "}
                 <span className="text-dnd-red-dark">− {t.downside}</span>
               </li>
@@ -147,7 +147,7 @@ export const frontPages = (
     <>
       <RunningHead>{t.backstory}</RunningHead>
       {character.backstory ? (
-        <MarkdownText text={character.backstory} className="text-sm leading-relaxed" />
+        <MarkdownText text={character.backstory} className="leading-relaxed" />
       ) : (
         <p className="libre italic text-dnd-ink/60">{t.notWritten}</p>
       )}
@@ -165,17 +165,17 @@ const KIND_ORDER = ["weapon", "shield", "armour", "clothing", "tool", "gear"] as
 const InventoryLine: React.FC<{ row: Row; item?: Item; t: Dict["play"]["journal"] }> = ({ row, item, t }) => (
   <li
     className={twMerge(
-      "flex items-baseline gap-2 border-b border-dotted border-dnd-ink/25 py-0.5 text-sm",
+      "flex items-baseline gap-2 border-b border-dotted border-dnd-ink/25 py-0.5",
       row.broken && "text-dnd-ink/40 line-through",
     )}
   >
     <span className="w-6 shrink-0 text-right tabular-nums text-dnd-ink/60">{row.quantity > 1 ? `${row.quantity}×` : ""}</span>
     <span className="flex-1">
       {row.name ?? item?.name ?? row.item_id}
-      {row.note && <span className="ml-1 text-xs italic text-dnd-ink/70">({row.note})</span>}
+      {row.note && <span className="ml-1 italic text-dnd-ink/70">({row.note})</span>}
     </span>
-    {!row.carried && <span className="text-[10px] uppercase tracking-wider text-dnd-ink/50">{t.leftBehind}</span>}
-    {row.broken && <span className="text-[10px] uppercase tracking-wider no-underline">{t.broken}</span>}
+    {!row.carried && <span className="italic text-dnd-ink/50">{t.leftBehind}</span>}
+    {row.broken && <span className="italic no-underline">{t.broken}</span>}
   </li>
 );
 
@@ -192,7 +192,7 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
     <>
       <RunningHead>{t.inEffect}</RunningHead>
       <SubHead>{t.armour}</SubHead>
-      <p className="mb-1 text-sm">
+      <p className="mb-1">
         <strong className="text-dnd-red-dark">{t.rating(rating)}</strong>
         {bison ? t.fromBison : t.fromProtection(armour.protection)}.
         {armour.encumbrance > 0 && (
@@ -202,12 +202,12 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
           </>
         )}
       </p>
-      <ul className="mb-1 list-disc pl-5 text-xs leading-relaxed">
+      <ul className="mb-1 list-disc pl-5 leading-relaxed">
         <li>{t.scarFormula(rating)}</li>
         <li>{t.avertFormula(rating)}</li>
       </ul>
       {pieces.length > 0 && (
-        <p className="text-xs text-dnd-ink/70">
+        <p className="text-dnd-ink/70">
           {t.worn}: {pieces.map((p) => `${p.name} (${p.protection}/${p.burden})`).join(", ")}
           {armour.fullHarness && t.harness}.
         </p>
@@ -220,7 +220,7 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
             <div className="flex items-baseline gap-2">
               <span className="libre font-bold text-dnd-red">{w.name}</span>
               {w.damage && (
-                <span className="ml-auto text-sm tabular-nums">
+                <span className="ml-auto tabular-nums">
                   {lang === "cs" ? w.damage.replace(/(\d)d(\d)/g, "$1k$2") : w.damage} {t.plusLevel}{w.damage_type ? ` ${damageTypeName(w.damage_type, lang)}` : ""}
                 </span>
               )}
@@ -262,20 +262,20 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
     <>
       <RunningHead>{t.inventory}</RunningHead>
       {variant && (
-        <p className="mb-3 text-sm">
+        <p className="mb-3">
           <strong className="text-dnd-red-dark">{t.purse}:</strong> {formatCoins(variant.coins_copper, lang)},{" "}
           {variant.material} {t.material}
         </p>
       )}
       {inventory.length === 0 && <p className="libre italic text-dnd-ink/60">{t.nothing}</p>}
-      <div className="columns-1 gap-6 2xl:columns-2">
+      <div>
         {groups.map((g) => (
           <section key={g.key} className="mb-3 break-inside-avoid">
-            <SubHead className="mt-0 text-sm">{g.title}</SubHead>
+            <SubHead className="mt-0">{g.title}</SubHead>
             {groupByBundle(g.rows).map((b, i) =>
               b.bundle ? (
                 <div key={`${b.bundle}-${i}`} className="mt-1">
-                  <p className="text-xs font-bold">{itemName(rb.items, b.bundle)}</p>
+                  <p className="font-bold">{itemName(rb.items, b.bundle)}</p>
                   <ul className="pl-3">
                     {b.rows.map((r) => (
                       <InventoryLine key={r.id} row={r} item={itemOf(r)} t={t} />
@@ -293,7 +293,7 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
           </section>
         ))}
       </div>
-      <p className="mt-4 text-xs italic text-dnd-ink/60">
+      <p className="mt-4 italic text-dnd-ink/60">
         {t.footnote}
       </p>
     </>

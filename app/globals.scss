@@ -58,6 +58,28 @@
   color: var(--color-dnd-ink);
 }
 
+/* Parchment with texture: the journal's pages and the rulebook's article. A small
+   WebP repeated, never fixed, so scrolling costs nothing. */
+.parchment {
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp") top left / 1200px auto repeat;
+}
+
+/* A page of the journal: always 2 : 3 (the border's own shape), the border
+   laid over it at 30% and the text scrolling inside. */
+.book-page {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+}
+.book-page::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("/img/new-web/textures/page-border.webp") center / 100% 100% no-repeat;
+  opacity: 0.3;
+}
+
 // =============================================================================
 // Base styles
 // =============================================================================

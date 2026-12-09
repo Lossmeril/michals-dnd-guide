@@ -36,31 +36,31 @@ const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string }> = ({ perk, ta
   <article className="mb-4 break-inside-avoid border-b border-dnd-gold/40 pb-3 last:border-0">
     <div className="flex flex-wrap items-baseline gap-x-2">
       <h4 className="libre font-bold text-dnd-red">{perk.name}</h4>
-      {tag && <span className="text-[10px] uppercase tracking-wider text-dnd-ink/50">{tag}</span>}
+      {tag && <span className="italic text-dnd-ink/50">{tag}</span>}
       <span className="ml-auto">
         <PerkCost perk={perk} />
       </span>
     </div>
-    {perk.flavour && <p className="mb-1 text-xs font-bold italic">{perk.flavour}</p>}
-    {perk.description && <RuleText className="text-xs leading-relaxed" text={perk.description} />}
+    {perk.flavour && <p className="mb-1 font-bold italic">{perk.flavour}</p>}
+    {perk.description && <RuleText className="leading-relaxed" text={perk.description} />}
   </article>
 );
 
 /** A skill: its resource, name and bonus on one line, and what it covers below */
 const SkillRow: React.FC<{ skill: Tables<"skills">; level: number; unique: string }> = ({ skill, level, unique }) => (
   <li className="border-b border-dotted border-dnd-ink/30 py-1.5">
-    <div className="flex items-baseline gap-2 text-sm">
-      <span className={twMerge("text-base", RESOURCE_STYLES[skill.resource as Pool]?.text)}>
+    <div className="flex items-baseline gap-2">
+      <span className={RESOURCE_STYLES[skill.resource as Pool]?.text}>
         {RESOURCE_STYLES[skill.resource as Pool]?.icon}
       </span>
       <span className="flex-1 font-bold">
         {skill.name}
-        {skill.is_unique && <span className="ml-1 text-[10px] font-normal uppercase text-dnd-ink/50">{unique}</span>}
+        {skill.is_unique && <span className="ml-1 font-normal italic text-dnd-ink/50">{unique}</span>}
       </span>
       <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
     </div>
     {skill.description && (
-      <RuleText className="mt-0.5 pl-6 text-xs leading-relaxed text-dnd-ink/80" text={skill.description} />
+      <RuleText className="mt-0.5 pl-6 leading-relaxed text-dnd-ink/80" text={skill.description} />
     )}
   </li>
 );
@@ -94,7 +94,7 @@ const spreadsOf = (
             <>
               <RunningHead>{t.race}</RunningHead>
               <PageTitle sub={`${t.speed} ${race.speed} m`}>{race.name}</PageTitle>
-              {race.description && <RuleText className="text-sm leading-relaxed" text={race.description} />}
+              {race.description && <RuleText className="leading-relaxed" text={race.description} />}
             </>
           ),
           right: (
@@ -139,7 +139,7 @@ const spreadsOf = (
             )}
             <div>
               <PageTitle sub={t.levelOf5(level)}>{c.name}</PageTitle>
-              <p className="text-xs text-dnd-ink/70">
+              <p className="text-dnd-ink/70">
                 {t.rollsAdd} <strong className="text-dnd-red-dark">+{level}</strong>.
               </p>
             </div>
@@ -153,7 +153,7 @@ const spreadsOf = (
           {classAspects.length > 0 && (
             <>
               <SubHead>{t.aspects}</SubHead>
-              <p className="text-sm">{classAspects.map((a) => a.name).join(", ")}</p>
+              <p>{classAspects.map((a) => a.name).join(", ")}</p>
             </>
           )}
         </>
@@ -176,17 +176,19 @@ const spreadsOf = (
   return [front, equipment, ...raceSpread, ...classSpreads];
 };
 
+/** One page: 2 : 3 like a real one, the border over it, the text scrolling inside the border */
 const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({ children, side }) => (
   <div
     className={twMerge(
-      // Each page scrolls on its own; the book keeps its size
-      "paper h-full overflow-y-auto overscroll-contain bg-dnd-bg px-6 py-5 text-dnd-ink sm:px-8",
+      "paper parchment book-page text-dnd-ink",
       side === "left"
-        ? "xl:rounded-l-md xl:shadow-[inset_-18px_0_24px_-18px_rgba(74,65,56,0.35)]"
-        : "xl:rounded-r-md xl:shadow-[inset_18px_0_24px_-18px_rgba(74,65,56,0.35)]",
+        ? "xl:shadow-[inset_-18px_0_24px_-18px_rgba(74,65,56,0.45)]"
+        : "xl:shadow-[inset_18px_0_24px_-18px_rgba(74,65,56,0.45)]",
     )}
   >
-    {children}
+    <div className="absolute inset-0 overflow-y-auto overscroll-contain px-[11%] py-[10%] text-sm leading-relaxed">
+      {children}
+    </div>
   </div>
 );
 
@@ -205,9 +207,10 @@ const Journal: React.FC<{
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">
-      <div className="flex min-h-0 gap-0">
-        {/* The book: one page on smaller screens, a spread on wide ones */}
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-px rounded-md border-4 border-[#3b2a22] bg-[#3b2a22] shadow-xl shadow-black/40 xl:h-[44rem] xl:grid-cols-2">
+      <div className="flex min-h-0 justify-center">
+        {/* The book: pages stacked on smaller screens, a spread on wide ones. Pages
+            keep 2 : 3, so the spread is as wide as the screen's height allows. */}
+        <div className="grid w-full min-w-0 max-w-xl grid-cols-1 gap-px rounded-md border-4 border-[#3b2a22] bg-[#3b2a22] shadow-xl shadow-black/40 xl:max-w-[calc((100vh-6rem)*4/3)] xl:grid-cols-2">
           <Page side="left">{spread.left}</Page>
           <Page side="right">{spread.right}</Page>
         </div>
