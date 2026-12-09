@@ -22,6 +22,29 @@ const host = () => {
   return el;
 };
 
+/** Pixel density the dice are drawn at: the screen's, capped for speed */
+const MAX_RATIO = 2;
+
+/**
+ * The library sizes its drawing buffer from the canvas's clientWidth and
+ * clientHeight, which are CSS pixels, and its worker can't see the screen's
+ * pixel density: on a high-density screen the dice come out blurry. Reporting
+ * the size in device pixels draws them sharp; the CSS size stays as it is.
+ */
+const sharpen = (canvas: HTMLCanvasElement) => {
+  const ratio = () => Math.min(window.devicePixelRatio || 1, MAX_RATIO);
+  for (const prop of ["clientWidth", "clientHeight"] as const) {
+    const css = Object.getOwnPropertyDescriptor(Element.prototype, prop)?.get;
+    if (!css) continue;
+    Object.defineProperty(canvas, prop, {
+      configurable: true,
+      get() {
+        return Math.round((css.call(this) as number) * ratio());
+      },
+    });
+  }
+};
+
 /** The dice world, or null where it can't run (no WebGL, a failed load) */
 export const loadDiceBox = () =>
   (loading ??= (async () => {
@@ -39,6 +62,7 @@ export const loadDiceBox = () =>
       enableShadows: true,
       shadowTransparency: 0.7,
     });
+    sharpen(box.canvas);
     await box.init();
     box.canvas.style.cssText = "display:block;width:100%;height:100%";
     return box;
