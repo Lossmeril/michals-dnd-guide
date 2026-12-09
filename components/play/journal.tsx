@@ -36,7 +36,7 @@ const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string }> = ({ perk, ta
       </span>
     </div>
     {perk.flavour && <p className="mb-1 font-bold italic">{perk.flavour}</p>}
-    {perk.description && <RuleText className="leading-relaxed" text={perk.description} />}
+    {perk.description && <RuleText className="text-xs leading-snug" text={perk.description} />}
   </article>
 );
 
@@ -57,7 +57,7 @@ const SkillRow: React.FC<{
       </span>
       <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
     </div>
-    {skill.description && <RuleText className="mt-0.5 pl-6 leading-relaxed text-dnd-ink/80" text={skill.description} />}
+    {skill.description && <RuleText className="mt-0.5 pl-6 text-xs leading-snug text-dnd-ink/80" text={skill.description} />}
   </li>
 );
 
@@ -181,40 +181,53 @@ const spreadsOf = (
 };
 
 /**
- * A torn edge as a clip-path: small, uneven bites along all four sides. Worked
- * out once from a fixed seed, so every render draws the same page and nothing
- * is computed while scrolling.
+ * A gently uneven edge as a clip-path: slow waves with a little grain, never
+ * deeper than half a percent, and the spine side left straight. Worked out
+ * once from a fixed seed, so nothing is computed while scrolling.
  */
-const tornEdge = (seed: number, depth = 0.9, steps = 36) => {
+const tornEdge = (seed: number, spine: "left" | "right", depth = 0.45, steps = 60) => {
   let x = seed;
   const rand = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
-  const bite = () => (rand() * depth).toFixed(2);
+  // A wave: random heights every 8 steps, eased between, plus a touch of grain
+  const edge = () => {
+    const knots = Array.from({ length: Math.ceil(steps / 8) + 2 }, rand);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const k = i / 8;
+      const f = k - Math.floor(k);
+      const ease = f * f * (3 - 2 * f);
+      const v = knots[Math.floor(k)] * (1 - ease) + knots[Math.floor(k) + 1] * ease;
+      return (v * 0.8 + rand() * 0.2) * depth;
+    });
+  };
+  const at = (n: number) => n.toFixed(2);
+  const [top, right, bottom, left] = [edge(), edge(), edge(), edge()];
   const pts: string[] = [];
-  for (let i = 0; i < steps; i++) pts.push(`${((i / steps) * 100).toFixed(2)}% ${bite()}%`);
-  for (let i = 0; i < steps; i++) pts.push(`${(100 - Number(bite()) * 0.67).toFixed(2)}% ${((i / steps) * 100).toFixed(2)}%`);
-  for (let i = steps; i > 0; i--) pts.push(`${((i / steps) * 100).toFixed(2)}% ${(100 - Number(bite())).toFixed(2)}%`);
-  for (let i = steps; i > 0; i--) pts.push(`${(Number(bite()) * 0.67).toFixed(2)}% ${((i / steps) * 100).toFixed(2)}%`);
+  for (let i = 0; i <= steps; i++) pts.push(`${at((i / steps) * 100)}% ${at(top[i])}%`);
+  for (let i = 0; i <= steps; i++)
+    pts.push(`${spine === "right" ? "100" : at(100 - right[i] * 0.67)}% ${at((i / steps) * 100)}%`);
+  for (let i = steps; i >= 0; i--) pts.push(`${at((i / steps) * 100)}% ${at(100 - bottom[i])}%`);
+  for (let i = steps; i >= 0; i--) pts.push(`${spine === "left" ? "0" : at(left[i] * 0.67)}% ${at((i / steps) * 100)}%`);
   return `polygon(${pts.join(",")})`;
 };
 
-const EDGES = {
-  left: tornEdge(11),
-  right: tornEdge(29),
-  under: [tornEdge(47, 1.4), tornEdge(83, 1.4)],
-};
+// The left page's spine is on its right, and the other way round
+const EDGES = { left: tornEdge(11, "right"), right: tornEdge(29, "left") };
 
-/** Loose sheets behind a page, a little askew, so their torn edges peek out */
-const UNDER = [
-  { className: "-inset-[3px] rotate-[0.8deg] brightness-[0.82]", clip: EDGES.under[0] },
-  { className: "-inset-[2px] -rotate-[0.6deg] brightness-[0.9]", clip: EDGES.under[1] },
-];
-
-/** One page: 2 : 3 like a real one, torn edges, the border over it, the text scrolling inside the border */
+/**
+ * One page: 2 : 3 like a real one, a gently uneven edge (straight along the
+ * spine), and behind it its half of a stack of deckled pages (pages.webp,
+ * drawn at twice the width so each page shows its own side) peeking out.
+ * The border lies over it; the text scrolls inside the border.
+ */
 const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({ children, side }) => (
   <div className="relative aspect-[2/3]">
-    {UNDER.map((u, i) => (
-      <div key={i} aria-hidden className={twMerge("parchment absolute", u.className)} style={{ clipPath: u.clip }} />
-    ))}
+    <div
+      aria-hidden
+      className={twMerge(
+        "book-stack absolute -inset-y-[1.6%]",
+        side === "left" ? "-left-[2.2%] right-0 [background-position:left]" : "-right-[2.2%] left-0 [background-position:right]",
+      )}
+    />
     <div
       className={twMerge(
         "paper parchment book-page absolute inset-0 text-dnd-ink",
@@ -224,7 +237,7 @@ const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({
       )}
       style={{ clipPath: EDGES[side] }}
     >
-      <div className="absolute inset-0 overflow-y-auto overscroll-contain px-[11%] py-[10%] text-sm leading-relaxed">
+      <div className="page-scroll absolute inset-x-[6%] inset-y-[5.5%] overflow-y-auto overscroll-contain px-[5%] py-[5%] text-sm leading-relaxed">
         {children}
       </div>
     </div>
@@ -349,8 +362,8 @@ const Journal: React.FC<{
         <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-zinc-300">
           <button
             type="button"
-            onClick={() => go(at - step)}
-            disabled={at === 0}
+            // Back past the first page closes the book
+            onClick={() => (at === 0 ? setOpen(false) : go(at - step))}
             className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
           >
             {t.previous}
@@ -360,8 +373,8 @@ const Journal: React.FC<{
           </span>
           <button
             type="button"
-            onClick={() => go(at + step)}
-            disabled={wide ? spreadIndex === spreads.length - 1 : at === last}
+            // On past the last page closes the book
+            onClick={() => ((wide ? spreadIndex === spreads.length - 1 : at === last) ? setOpen(false) : go(at + step))}
             className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
           >
             {t.next}
