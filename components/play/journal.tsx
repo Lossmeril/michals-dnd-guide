@@ -38,14 +38,14 @@ type Spread = {
 const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string }> = ({ perk, tag }) => (
   <article className="mb-4 break-inside-avoid border-b border-dnd-gold/40 pb-3 last:border-0">
     <div className="flex flex-wrap items-baseline gap-x-2">
-      <h4 className="libre font-bold text-dnd-red">{perk.name}</h4>
+      <h4 className="libre text-sm font-bold text-dnd-red">{perk.name}</h4>
       {tag && <span className="italic text-dnd-ink/50">{tag}</span>}
       <span className="ml-auto">
         <PerkCost perk={perk} />
       </span>
     </div>
     {perk.flavour && <p className="mb-1 font-bold italic">{perk.flavour}</p>}
-    {perk.description && <RuleText className="text-xs leading-snug" text={perk.description} />}
+    {perk.description && <RuleText text={perk.description} />}
   </article>
 );
 
@@ -60,14 +60,14 @@ const SkillRow: React.FC<{
       <span className={RESOURCE_STYLES[skill.resource as Pool]?.text}>
         {RESOURCE_STYLES[skill.resource as Pool]?.icon}
       </span>
-      <span className="flex-1 font-bold">
+      <span className="flex-1 text-sm font-bold">
         {skill.name}
         {skill.is_unique && <span className="ml-1 font-normal italic text-dnd-ink/50">{unique}</span>}
       </span>
       <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
     </div>
     {skill.description && (
-      <RuleText className="mt-0.5 pl-6 text-xs leading-snug text-dnd-ink/80" text={skill.description} />
+      <RuleText className="mt-0.5 pl-6 text-dnd-ink/80" text={skill.description} />
     )}
   </li>
 );
@@ -108,8 +108,23 @@ const spreadsOf = (
           left: (
             <>
               <RunningHead>{t.race}</RunningHead>
-              <PageTitle sub={`${t.speed} ${race.speed} m`}>{race.name}</PageTitle>
-              {race.description && <RuleText className="leading-relaxed" text={race.description} />}
+              <div className="mb-4 flex gap-4">
+                {race.image_url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={race.image_url}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-32 w-24 shrink-0 rounded-sm border border-dnd-gold object-cover object-top"
+                  />
+                )}
+                <div>
+                  <PageTitle sub={`${t.speed} ${race.speed} m`}>{race.name}</PageTitle>
+                  {race.blurb && <p className="font-bold italic">{race.blurb}</p>}
+                </div>
+              </div>
+              {race.description && <RuleText text={race.description} />}
             </>
           ),
           right: (
@@ -312,7 +327,7 @@ const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({
           ref={scroller}
           data-more-above={ends.top || undefined}
           data-more-below={ends.bottom || undefined}
-          className="page-scroll absolute inset-x-[6%] inset-y-[5.5%] overflow-y-auto overscroll-contain px-[5%] py-[5%] text-sm leading-relaxed"
+          className="page-scroll absolute inset-x-[6%] inset-y-[5.5%] overflow-y-auto overscroll-contain px-[5%] py-[5%] text-xs leading-snug"
         >
           <div>{children}</div>
         </div>

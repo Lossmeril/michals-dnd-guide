@@ -38,12 +38,12 @@ export const RunningHead: React.FC<{ children: React.ReactNode }> = ({ children 
 export const PageTitle: React.FC<{ children: React.ReactNode; sub?: React.ReactNode }> = ({ children, sub }) => (
   <div className="mb-4">
     <h2 className="libre caps text-xl font-bold text-dnd-red-dark">{children}</h2>
-    {sub && <p className="libre italic text-dnd-ink/70">{sub}</p>}
+    {sub && <p className="libre text-sm italic text-dnd-ink/70">{sub}</p>}
   </div>
 );
 
 export const SubHead: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
-  <h3 className={twMerge("libre caps mb-1 mt-4 font-bold text-dnd-red-dark first:mt-0", className)}>{children}</h3>
+  <h3 className={twMerge("libre caps mb-1 mt-4 text-sm font-bold text-dnd-red-dark first:mt-0", className)}>{children}</h3>
 );
 
 /** Term and value pairs in two columns */
@@ -62,7 +62,7 @@ const Facts: React.FC<{ rows: [string, React.ReactNode][] }> = ({ rows }) => (
 
 /** A rule as the journal shows it: the name in bold, the text after it */
 const RuleLine: React.FC<{ rule: ItemRule }> = ({ rule }) => (
-  <li className="leading-relaxed">
+  <li>
     <strong className="text-dnd-ink">{rule.name}.</strong> {rule.text}
   </li>
 );
@@ -140,7 +140,7 @@ export const frontPages = (
           <SubHead className="mt-5">{t.traits}</SubHead>
           <ul className="space-y-2">
             {traits.map((t) => (
-              <li key={t.id} className="leading-relaxed">
+              <li key={t.id} className="">
                 <strong className="libre text-dnd-red">{t.name}.</strong>{" "}
                 <span className="text-emerald-800">+ {t.upside}</span>{" "}
                 <span className="text-dnd-red-dark">− {t.downside}</span>
@@ -156,7 +156,7 @@ export const frontPages = (
     <>
       <RunningHead>{t.backstory}</RunningHead>
       {character.backstory ? (
-        <MarkdownText text={character.backstory} className="text-sm leading-relaxed" />
+        <MarkdownText text={character.backstory} className="text-xs leading-snug" />
       ) : (
         <p className="italic text-dnd-ink/60">{t.notWritten}</p>
       )}
@@ -220,7 +220,7 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
           </>
         )}
       </p>
-      <ul className="mb-1 list-disc pl-5 leading-relaxed">
+      <ul className="mb-1 list-disc pl-5">
         <li>{t.scarFormula(rating)}</li>
         <li>{t.avertFormula(rating)}</li>
       </ul>
