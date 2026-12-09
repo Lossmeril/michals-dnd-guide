@@ -10,6 +10,7 @@
     "gen:types": "supabase gen types typescript --project-id dvlzrygeoygyrtihwbzh --schema public > lib/types/database.types.ts"
   },
   "dependencies": {
+    "@3d-dice/dice-box": "1.1.4",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
     "@tiptap/extension-image": "3.32.0",
@@ -42,5 +43,10 @@
     "tailwindcss": "^4",
     "typescript": "^5"
   },
-  "packageManager": "yarn@4.9.1"
+  "packageManager": "yarn@4.9.1",
+  "dependenciesMeta": {
+    "@3d-dice/dice-box": {
+      "built": false
+    }
+  }
 }

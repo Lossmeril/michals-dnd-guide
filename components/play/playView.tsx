@@ -17,6 +17,7 @@ import CharacterPanel from "./characterPanel";
 import Journal from "./journal";
 import OptionsDialog from "./optionsDialog";
 import { PlaySession } from "./playStore";
+import { PlayDiceProvider } from "./dice/diceTray";
 
 const SeatPlay: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () => void }> = ({
   seat,
@@ -32,6 +33,7 @@ const SeatPlay: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () 
   const { rb, character, build, inventory } = sheet;
   return (
     <PlaySession seat={seat} rb={rb} build={build} character={character} inventory={inventory}>
+      <PlayDiceProvider>
       <Segmented
         tone="dark"
         value={view}
@@ -51,6 +53,7 @@ const SeatPlay: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () 
         </div>
       </div>
       <OptionsDialog isOpen={optionsOpen} onClose={onOptionsClose} />
+      </PlayDiceProvider>
     </PlaySession>
   );
 };

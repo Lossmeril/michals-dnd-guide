@@ -39,6 +39,18 @@ const OptionsDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isO
           <span className="text-zinc-400">{t.roundSilverHint}</span>
         </span>
       </label>
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={play.settings.diceAnimation}
+          onChange={(e) => play.changeSettings({ diceAnimation: e.target.checked })}
+          className="mt-1 accent-zinc-100"
+        />
+        <span className="flex flex-col gap-1">
+          <span className="font-medium text-zinc-100">{dict.dice.animation}</span>
+          <span className="text-zinc-400">{dict.dice.animationHint}</span>
+        </span>
+      </label>
       <section className="flex flex-col gap-3 border-t border-line pt-4">
         <div>
           <p className="font-medium text-zinc-100">{dict.site.appearance}</p>

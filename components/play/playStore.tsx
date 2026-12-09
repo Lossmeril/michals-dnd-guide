@@ -202,6 +202,8 @@ const usePlaySession = ({
     loaded,
     state,
     set,
+    /** A change worked out from the latest state, for results that land later (a die still rolling) */
+    update: (change: (s: PlayState) => PlayState) => set(change(stateRef.current)),
     items,
     coins: purse.coins,
     material: purse.material,

@@ -33,6 +33,16 @@ import { ItemActions, MiniStepper } from "./itemControls";
 import { isConsumable } from "@/lib/rules/purse";
 import { itemName } from "@/lib/rules/equipment";
 import PoolCard from "./poolCard";
+import { RollButton, useDice, type RollOption } from "./dice/diceTray";
+import {
+  dyingRollSetup,
+  parseDamage,
+  skillRoll,
+  versatileDamage,
+  weaponClasses,
+  type RollSetup,
+} from "@/lib/rules/dice";
+import { GiRollingDices } from "react-icons/gi";
 import Button from "@/components/ui/button";
 import { Overline } from "@/components/ui/typography";
 import Alert from "@/components/ui/alert";
@@ -70,7 +80,6 @@ const CharacterPanel: React.FC<{
   const [acting, setActing] = useState<Pool | null>(null);
   const [healing, setHealing] = useState<Scar | null>(null);
   const [resting, setResting] = useState(false);
-  const [lastRoll, setLastRoll] = useState<string | null>(null);
 
   const sizes: Record<Pool, number> = { body: build.body, soul: build.soul, charisma: build.charisma };
   const views = Object.fromEntries(POOLS.map((p) => [p, poolView(state, p, sizes[p])])) as Record<
@@ -94,15 +103,43 @@ const CharacterPanel: React.FC<{
     onChange(next);
   };
 
-  // Called from a click, never while rendering
+  const dice = useDice();
+  const td = dict.dice;
+  const className = (id: string) => rb.classes.find((c) => c.id === id)?.name ?? id;
+
+  // The dying roll goes through the dice tray; its result is written to the track
   const rollDying = (pool: Pool) => {
-    const saves = state.dying[pool];
-    if (!saves) return;
-    // eslint-disable-next-line react-hooks/purity -- a die roll on click
-    const roll = 1 + Math.floor(Math.random() * 20);
-    const next = dyingRoll(saves, roll);
-    setLastRoll(t.rolled(name(pool), roll));
-    onChange({ ...state, dying: { ...state.dying, [pool]: next } });
+    if (!state.dying[pool]) return;
+    dice.open(dyingRollSetup(t.dyingNames[pool]), {
+      onResult: (r) => {
+        const die = r.dice.find((d) => d.base);
+        if (!die) return;
+        play.update((s) => {
+          const saves = s.dying[pool];
+          return saves ? { ...s, dying: { ...s.dying, [pool]: dyingRoll(saves, die.value) } } : s;
+        });
+      },
+    });
+  };
+
+  // A weapon: attack (challenge or undefended), damage, and two-handed damage when versatile
+  const rollWeapon = (w: Tables<"items">) => {
+    const [classId, level] = weaponClasses(w)
+      .map((id) => [id, build.classes[id] ?? 0] as const)
+      .sort((a, b) => b[1] - a[1])[0];
+    const source = level ? `${className(classId)} ${level}` : undefined;
+    const at = (label: string, s: Omit<RollSetup, "label" | "source" | "edge">): RollOption => ({
+      label: `${w.name}: ${label}`,
+      setup: { ...s, edge: "none", label: `${w.name}: ${label}`, source },
+    });
+    const options = [
+      at(td.attack, { kind: "challenge", dice: {}, bonus: level }),
+      at(td.undefended, { kind: "skill", dice: {}, bonus: level }),
+      at(td.damage, { kind: "sum", dice: parseDamage(w.damage), bonus: level }),
+    ];
+    const twoHanded = versatileDamage(w.properties);
+    if (twoHanded) options.push(at(`${td.damage} (${td.twoHanded})`, { kind: "sum", dice: parseDamage(twoHanded), bonus: level }));
+    dice.open(options[0].setup, { options });
   };
 
   const skills = skillsByPool(rb, build);
@@ -127,6 +164,9 @@ const CharacterPanel: React.FC<{
             {[race?.name, ...classes.map((c) => `${c.name} ${build.classes[c.id]}`)].filter(Boolean).join(" · ")}
           </p>
         </div>
+        <Button size="icon" variant="dark" onClick={() => dice.open()} aria-label={td.open} title={td.open}>
+          <GiRollingDices className="h-5 w-5" />
+        </Button>
         <span className="rounded-lg border border-line bg-zinc-800 px-2 py-1 text-xs tabular-nums" title={t.levelTitle}>
           {t.level} {character.level}
         </span>
@@ -194,7 +234,6 @@ const CharacterPanel: React.FC<{
               onDyingRoll={() => rollDying(p)}
             />
           ))}
-          {lastRoll && <p className="text-center text-xs text-zinc-400">{lastRoll}</p>}
 
           {state.scars.length > 0 && (
             <div>
@@ -230,9 +269,15 @@ const CharacterPanel: React.FC<{
                 <Overline tone="dark" className={RESOURCE_STYLES[p].text}>{name(p)}</Overline>
                 <ul className="mt-1">
                   {list.map(({ skill, level }) => (
-                    <li key={skill.id} className="flex justify-between py-1 text-sm">
-                      <span>{skill.name}</span>
+                    <li key={skill.id} className="flex items-center gap-2 py-0.5 text-sm">
+                      <span className="flex-1">{skill.name}</span>
                       <span className="tabular-nums font-semibold">+{level}</span>
+                      <RollButton
+                        label={td.rollThis(skill.name)}
+                        onClick={() =>
+                          dice.open(skillRoll(skill.name, level, `${className(skill.class_id)} ${level}`))
+                        }
+                      />
                     </li>
                   ))}
                   {list.length === 0 && <li className="py-1 text-sm text-zinc-500">{t.none}</li>}
@@ -262,9 +307,10 @@ const CharacterPanel: React.FC<{
           {weapons.length === 0 && <p className="text-sm text-zinc-500">{t.noWeapons}</p>}
           {weapons.map((w) => (
             <div key={w.id} className="rounded-lg border border-line bg-zinc-950/60 px-3 py-2 text-sm">
-              <div className="flex justify-between gap-2">
-                <span className="font-medium">{w.name}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex-1 font-medium">{w.name}</span>
                 <span className="tabular-nums text-zinc-300">{w.damage ?? dict.manoeuvres.defense}</span>
+                {w.damage && <RollButton label={td.rollThis(w.name)} onClick={() => rollWeapon(w)} />}
               </div>
               {w.properties && <p className="text-xs text-zinc-400">{propertiesText(w.properties, dict.lang)}</p>}
             </div>
