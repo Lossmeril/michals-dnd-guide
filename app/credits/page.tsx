@@ -16,14 +16,14 @@ export const generateMetadata = async () => {
 
 /** One reference: the citation, what it's used for here, then its images */
 const CreditEntry: React.FC<{ credit: Credit; dict: Dict }> = ({ credit, dict }) => (
-  <li className="py-4 border-b border-dnd-gold/50 last:border-b-0">
+  <li className="py-4 border-b border-line last:border-b-0">
     <div className="flex gap-4">
       {credit.cover_url && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={credit.cover_url}
           alt={dict.credits.coverOf(credit.title)}
-          className="w-16 aspect-[2/3] shrink-0 rounded-sm object-cover border border-dnd-gold shadow"
+          className="w-16 aspect-[2/3] shrink-0 rounded-md object-cover border border-line shadow"
         />
       )}
       <div className="flex flex-col gap-1.5 min-w-0">
@@ -31,7 +31,7 @@ const CreditEntry: React.FC<{ credit: Credit; dict: Dict }> = ({ credit, dict })
           <Citation credit={credit} dict={dict} />
         ) : (
           <p>
-            <strong className="libre text-dnd-ink">{credit.title}</strong>
+            <strong className="font-semibold text-zinc-100">{credit.title}</strong>
             <span className="italic text-dnd-red"> · {dict.credits.sourceMissing}</span>
           </p>
         )}
@@ -49,7 +49,7 @@ const CreditEntry: React.FC<{ credit: Credit; dict: Dict }> = ({ credit, dict })
               src={src}
               alt=""
               loading="lazy"
-              className="size-12 rounded object-cover object-top border border-dnd-gold hover:border-dnd-red"
+              className="size-12 rounded-md object-cover object-top border border-line hover:border-dnd-red"
             />
           </a>
         ))}

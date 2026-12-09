@@ -144,10 +144,10 @@ const ClassDetails: React.FC<ClassProps> = (props) => {
           {skills.map((s) => (
             <li
               key={s.id}
-              className="py-2 border-b border-dnd-gold/40 last:border-b-0"
+              className="py-2 border-b border-line last:border-b-0"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold text-dnd-red libre">{s.name}</span>
+                <span className="font-semibold text-zinc-100">{s.name}</span>
                 <Eyebrow text={resourceName(s.resource, t.lang)} />
                 {s.is_unique && (
                   <Eyebrow text={t.classPage.unique} color="red" />

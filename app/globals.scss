@@ -61,7 +61,12 @@
   --color-dnd-accent-red: #edabab;
   --color-dnd-accent-yellow: #f5ebd1;
   --color-dnd-accent-green: #d1e2b6;
+  // UI cards and lines on parchment fall back to paper and gold
+  --color-surface: #fff7df;
+  --color-line: rgb(205 179 122 / 0.7);
   color: var(--color-dnd-ink);
+  // The book's voice: serif. The app around it is sans-serif.
+  font-family: var(--font-merriweather);
 }
 
 // -----------------------------------------------------------------------------
@@ -285,7 +290,7 @@ body:has(.full-bleed) footer {
 
   // The backdrop shows through (.app-backdrop); the html keeps the ground colour for overscroll
   body {
-    @apply text-dnd-ink font-merriweather text-sm;
+    @apply text-dnd-ink font-sans text-sm;
   }
 
   // -------------------------------------
@@ -345,8 +350,7 @@ body:has(.full-bleed) footer {
 
   // A text link with an arrow, e.g. "Create an account →"
   .button-link {
-    @apply inline-block font-bold text-dnd-red-dark transition-transform hover:translate-x-0.5;
-    font-family: var(--font-libre-baskerville);
+    @apply inline-block font-semibold text-dnd-red-dark transition-transform hover:translate-x-0.5;
   }
   // On a <button>, drop the red pill it would otherwise get
   button.button-link {

@@ -35,7 +35,7 @@ export const AdminHeader: React.FC<{
 }> = ({ title, crumbs = [], actions, newLink }) => (
   <div className="mb-8">
     <Breadcrumbs items={[ADMIN_CRUMB, ...crumbs, { label: title }]} />
-    <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-dnd-gold pb-2">
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-2">
       <Heading level={1} className="mb-0 border-b-0 pb-0">
         {title}
       </Heading>
@@ -97,7 +97,7 @@ export const Thumb: React.FC<{ src: string | null; round?: boolean }> = ({
       src={src}
       alt=""
       className={twMerge(
-        "w-10 h-10 object-cover object-top border border-dnd-gold",
+        "w-10 h-10 object-cover object-top rounded-md border border-line",
         round ? "rounded-full" : "rounded",
       )}
     />
@@ -245,7 +245,7 @@ export const ImageField: React.FC<{
     <div className="flex gap-4 items-start">
       <div
         className={twMerge(
-          "w-28 shrink-0 bg-skeleton rounded border border-dnd-gold overflow-hidden",
+          "w-28 shrink-0 bg-skeleton rounded-md border border-line overflow-hidden",
           square ? "aspect-square" : "aspect-[3/4]",
         )}
       >

@@ -39,7 +39,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     (levelInfo.grantableIn.length > 0 ||
       levelInfo.grants.some((g) => g.canUndo));
   return (
-    <div className="group h-full flex flex-col bg-dnd-bg border border-dnd-gold rounded-lg shadow-md overflow-hidden transition-all hover:border-dnd-red-dark hover:shadow-lg">
+    <div className="group h-full flex flex-col rounded-2xl border border-line bg-surface shadow-lg shadow-black/20 overflow-hidden transition-colors hover:border-zinc-500">
       <Link
         href={`/characters/${character.id}`}
         className="flex-1 flex flex-col text-dnd-ink no-underline hover:no-underline"
@@ -60,7 +60,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           )}
         </div>
         <div className="p-2.5 flex-1">
-          <p className="libre font-bold text-dnd-red leading-tight">
+          <p className="font-semibold text-zinc-100 leading-tight">
             {character.name}
           </p>
           <p className="text-xs text-dnd-ink/75 font-bold mt-0.5">

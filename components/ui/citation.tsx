@@ -11,7 +11,7 @@ const Citation: React.FC<{ credit: Credit; dict: Dict }> = ({ credit: c, dict })
   const where = imprint(c);
   return (
     <p className="leading-relaxed">
-      {c.authors && <strong className="text-dnd-red libre">{c.authors}</strong>}
+      {c.authors && <strong className="font-semibold text-zinc-100 in-[.paper]:font-libre-baskerville in-[.paper]:text-dnd-red">{c.authors}</strong>}
       <span className="text-dnd-ink/60"> ({c.year || t.noDate}) </span>
       <cite className="italic font-bold text-dnd-ink">{c.title}</cite>
       {c.medium && <span className="text-dnd-ink/60"> [{c.medium}]</span>}

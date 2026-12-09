@@ -69,7 +69,7 @@ export const Section: React.FC<{
   const intro = useContext(StepIntro);
   return (
     <section id={id} className="mb-16 scroll-mt-28">
-      <Heading level={2} className="border-b-2 border-dnd-gold pb-2">
+      <Heading level={2}>
         {title}
       </Heading>
       {intro && <p className="libre italic text-sm max-w-3xl mb-8 whitespace-pre-line">{intro}</p>}
@@ -117,7 +117,7 @@ export const CharacterHeader: React.FC<HeaderProps> = ({
   const total = build.body + build.soul + build.charisma;
 
   return (
-    <div className="flex flex-col md:flex-row bg-dnd-bg border border-dnd-red-dark rounded-lg shadow-md overflow-hidden mb-16">
+    <div className="flex flex-col md:flex-row rounded-2xl border border-line bg-surface shadow-lg shadow-black/20 overflow-hidden mb-16">
       <div className="relative w-full md:w-64 aspect-[3/4] md:aspect-auto md:min-h-80 shrink-0 bg-skeleton">
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -157,7 +157,7 @@ export const CharacterHeader: React.FC<HeaderProps> = ({
             placeholder={s.namePlaceholder}
             value={name}
             onChange={(e) => onNameChange(e.target.value)}
-            className="libre text-2xl font-bold text-dnd-red-dark"
+            className="text-2xl font-semibold tracking-tight text-zinc-100"
           />
         ) : (
           <Heading level={1} className="mb-0 border-b-0 pb-0">
@@ -171,7 +171,7 @@ export const CharacterHeader: React.FC<HeaderProps> = ({
           {classes.length === 0
             ? s.noClasses
             : classes.map((c) => (
-                <span key={c.id} className="font-bold libre">
+                <span key={c.id} className="font-semibold">
                   {c.name} {build.classes[c.id]} <MagicBadge magic={c.magic} />
                 </span>
               ))}
@@ -405,7 +405,7 @@ const FortuneChoice: React.FC<{
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {FORTUNE_SECTIONS.map((section) => (
           <fieldset key={section} className={`${panelClass} p-3`}>
-            <legend className="font-bold libre text-dnd-red px-1">{f.sections[section]}</legend>
+            <legend className="font-semibold text-zinc-100 px-1">{f.sections[section]}</legend>
             <div className="flex flex-col gap-2 text-sm">
               {FORTUNES.map((fortune) => {
                 const checked = fortunes[section] === fortune;
@@ -465,7 +465,7 @@ const LoadNote: React.FC = () => {
       <img
         src="/img/rulebook/load.png"
         alt={l.alt}
-        className="w-full md:w-auto md:max-w-md rounded-lg border border-dnd-gold shadow-md"
+        className="w-full md:w-auto md:max-w-md rounded-2xl border border-line shadow-lg shadow-black/20"
       />
     </div>
   );
@@ -497,7 +497,7 @@ export const BackgroundSection: React.FC<BackgroundProps> = ({
           {background ? (
             <dl className="text-sm flex flex-col gap-2">
               <div>
-                <dt className="font-bold libre text-dnd-red">
+                <dt className="font-semibold text-zinc-100">
                   {background.name}
                   {variant?.label && <span className="font-normal text-dnd-ink/70"> · {variant.label}</span>}
                 </dt>

@@ -26,11 +26,11 @@ export const ChoiceCard: React.FC<ChoiceCardProps> = ({
 }) => (
   <label
     className={twMerge(
-      "block p-4 rounded-lg border bg-dnd-bg cursor-pointer transition-colors",
+      "block p-4 rounded-xl border bg-surface cursor-pointer transition-colors",
       checked
-        ? "border-dnd-red ring-2 ring-dnd-red"
-        : "border-dnd-gold hover:border-dnd-red",
-      disabled && "opacity-50 cursor-not-allowed hover:border-dnd-gold",
+        ? "border-dnd-red ring-2 ring-dnd-red/60"
+        : "border-line hover:border-zinc-500",
+      disabled && "opacity-50 cursor-not-allowed hover:border-line",
     )}
   >
     <input
@@ -43,10 +43,10 @@ export const ChoiceCard: React.FC<ChoiceCardProps> = ({
     <div className="flex flex-col gap-2">
       {image}
       <div className="min-w-0">
-        <p className="font-bold text-dnd-red libre">{title}</p>
-        {note && <p className="text-xs text-dnd-ink/60 mb-1">{note}</p>}
+        <p className="font-semibold text-zinc-100">{title}</p>
+        {note && <p className="text-xs text-zinc-500 mb-1">{note}</p>}
         {description && (
-          <div className="text-xs text-dnd-ink/75">{description}</div>
+          <div className="text-xs text-zinc-400">{description}</div>
         )}
       </div>
     </div>

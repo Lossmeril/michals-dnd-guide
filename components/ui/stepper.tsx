@@ -35,10 +35,10 @@ const Stepper: React.FC<{
           >
             <span
               className={twMerge(
-                "flex items-center justify-center w-7 h-7 rounded-full border-2 text-xs font-bold libre shrink-0 transition-colors",
+                "flex items-center justify-center w-7 h-7 rounded-full border-2 text-xs font-semibold shrink-0 transition-colors",
                 active
                   ? "bg-dnd-red border-dnd-red text-white"
-                  : "bg-dnd-bg border-dnd-gold text-dnd-ink hover:border-dnd-red",
+                  : "bg-surface border-line text-zinc-300 hover:border-dnd-red",
                 step.flagged &&
                   (active
                     ? "ring-2 ring-offset-1 ring-dnd-red"

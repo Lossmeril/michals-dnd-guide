@@ -61,7 +61,7 @@ const ProfilePage = async ({ searchParams }: PageProps<"/profile">) => {
               <AvatarUpload />
             </div>
           </div>
-          <p className="libre font-bold text-dnd-red-dark text-lg text-center">
+          <p className="font-semibold text-zinc-100 text-lg text-center">
             {name}
           </p>
           {profile?.role && (

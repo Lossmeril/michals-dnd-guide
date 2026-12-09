@@ -25,7 +25,7 @@ export const UpdatePost: React.FC<UpdatePostProps> = ({
   const name = author?.display_name || t.unknown;
 
   return (
-    <article className="flex gap-4 py-6 border-b border-dnd-gold/50">
+    <article className="flex gap-4 py-6 border-b border-line">
       <Avatar name={name} imgSrc={author?.avatar_url || undefined} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-2">

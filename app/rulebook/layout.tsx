@@ -16,21 +16,24 @@ const RulebookLayout = async ({ children }: LayoutProps<"/rulebook">) => {
     })),
   }));
   return (
-    <div className="flex gap-10">
+    <div className="flex gap-6">
       <div className="hidden lg:block print:hidden">
         <SidebarNav items={items} />
       </div>
-      <article className="paper parchment-top flex-1 min-w-0 max-w-4xl rounded-2xl p-5 sm:p-8 lg:p-12 shadow-xl shadow-black/40">
+      <div className="flex-1 min-w-0 max-w-4xl">
+        {/* On phones and tablets the contents fold into a card above the page */}
         <div className="lg:hidden print:hidden">
           <MobileNav items={items} label={dict.site.rulebookContents} />
         </div>
-        {notice && (
-          <Alert kind="warning" className="print:hidden">
-            <strong>{notice.title}.</strong> {notice.text}
-          </Alert>
-        )}
-        {children}
-      </article>
+        <article className="paper parchment-top rounded-2xl p-5 sm:p-8 lg:p-12 shadow-xl shadow-black/40">
+          {notice && (
+            <Alert kind="warning" className="print:hidden">
+              <strong>{notice.title}.</strong> {notice.text}
+            </Alert>
+          )}
+          {children}
+        </article>
+      </div>
     </div>
   );
 };

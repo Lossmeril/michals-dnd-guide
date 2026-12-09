@@ -6,12 +6,13 @@ import SortLink from "./sortLink";
 
 // Also used by the Markdown renderer for tables written in a page
 export const tableClasses = {
-  wrap: "overflow-x-auto bg-dnd-bg border border-dnd-gold rounded-lg shadow-md",
+  // A UI card in the app; on parchment, the rulebook's gold-ruled table
+  wrap: "overflow-x-auto bg-surface border border-line rounded-2xl shadow-lg shadow-black/20 in-[.paper]:rounded-lg in-[.paper]:shadow-md",
   table: "w-full text-sm",
-  headRow: "text-left border-b-2 border-dnd-gold",
-  th: "px-2 sm:px-3 py-2 libre font-bold text-dnd-red-dark",
-  row: "border-b border-dnd-gold/40 last:border-b-0 align-top",
-  td: "px-2 sm:px-3 py-2",
+  headRow: "text-left border-b border-line in-[.paper]:border-b-2 in-[.paper]:border-dnd-gold",
+  th: "px-3 sm:px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-zinc-400 in-[.paper]:px-2 in-[.paper]:sm:px-3 in-[.paper]:py-2 in-[.paper]:normal-case in-[.paper]:tracking-normal in-[.paper]:text-sm in-[.paper]:font-libre-baskerville in-[.paper]:font-bold in-[.paper]:text-dnd-red-dark",
+  row: "border-b border-line last:border-b-0 align-top in-[.paper]:border-dnd-gold/40",
+  td: "px-3 sm:px-4 py-2.5 in-[.paper]:px-2 in-[.paper]:sm:px-3 in-[.paper]:py-2",
 };
 
 export interface Column<T> {

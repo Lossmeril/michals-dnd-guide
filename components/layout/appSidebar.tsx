@@ -21,6 +21,7 @@ import {
   FaXmark,
 } from "react-icons/fa6";
 import { twMerge } from "tailwind-merge";
+import { cardClass } from "@/components/ui/panel";
 import { logout } from "@/app/(auth)/actions";
 import { useDict } from "@/lib/i18n/client";
 import { Avatar } from "../ui/avatar";
@@ -131,7 +132,7 @@ const Menu: React.FC<Props & { onToggle?: () => void; onNavigate?: () => void }>
       <div className={twMerge("flex items-center gap-2", collapsed && "flex-col")}>
         <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-2" aria-label={s.name}>
           <Image src="/img/neidhart.webp" alt="" width={32} height={32} loading="eager" />
-          {!collapsed && <span className="libre truncate text-sm font-bold text-zinc-100">{s.name}</span>}
+          {!collapsed && <span className="truncate text-sm font-semibold text-zinc-100">{s.name}</span>}
         </Link>
         {onToggle && (
           <button
@@ -224,21 +225,23 @@ const AppSidebar: React.FC<Props> = (props) => {
 
   return (
     <>
-      {/* Tablets and up: a sidebar that stays in place */}
+      {/* Tablets and up: a card that stays in place beside the page */}
       <aside
         className={twMerge(
-          "print:hidden sticky top-0 hidden h-screen shrink-0 border-r border-line bg-chrome md:block",
-          collapsed ? "w-16" : "w-60",
+          "print:hidden sticky top-0 hidden h-screen shrink-0 py-3 pl-3 md:block",
+          collapsed ? "w-[4.75rem]" : "w-[15.75rem]",
         )}
       >
-        <Menu {...props} collapsed={collapsed} onToggle={toggle} />
+        <div className={twMerge(cardClass, "h-full overflow-hidden bg-chrome")}>
+          <Menu {...props} collapsed={collapsed} onToggle={toggle} />
+        </div>
       </aside>
 
       {/* Phones: a top bar, and the menu over the page */}
       <div className="print:hidden sticky top-0 z-40 flex h-12 items-center justify-between border-b border-line bg-app px-3 md:hidden">
         <Link href="/" className="flex items-center gap-2" aria-label={s.name}>
           <Image src="/img/neidhart.webp" alt="" width={28} height={28} />
-          <span className="libre text-sm font-bold text-zinc-100">{s.name}</span>
+          <span className="text-sm font-semibold text-zinc-100">{s.name}</span>
         </Link>
         <button
           type="button"
@@ -253,7 +256,7 @@ const AppSidebar: React.FC<Props> = (props) => {
       {open && (
         <div className="print:hidden fixed inset-0 z-50 md:hidden">
           <button type="button" aria-label={close} onClick={() => setOpen(false)} className="absolute inset-0 h-full w-full rounded-none bg-black/70 p-0 hover:bg-black/70" />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-line bg-app">
+          <aside className="absolute inset-y-2 left-2 w-72 max-w-[85vw] overflow-hidden rounded-2xl border border-line bg-app shadow-2xl">
             <button
               type="button"
               onClick={() => setOpen(false)}

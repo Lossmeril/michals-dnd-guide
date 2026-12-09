@@ -60,11 +60,11 @@ Each device picks a **mode** and a **colour theme** (cookies `mode` and `theme`,
 
 ## Typography
 
-- **Headings:** Libre Baskerville (`.libre`), uppercase with a larger first letter (`.caps`). `h1` is dark red with a 2px gold underline; `h2`/`h3` are red. Use the `Heading` component.
-- **Body:** Merriweather, small (`text-sm`), ink colour.
-- **Story text:** Libre Baskerville italic, inside a story box.
+- **The app is sans-serif** *(2026-12-09)*: the system UI font for everything around the content, like the play view. Headings (`Heading`) are semibold sans, sentence case, no underline.
+- **Parchment is serif:** inside `.paper` (rulebook pages, the journal, stat blocks, the printed sheet) the body text is Merriweather and `Heading` turns back into the rulebook's Libre Baskerville capitals with the gold underline. Components that appear on both write their paper look as `in-[.paper]:` variants (`Heading`, breadcrumbs, tables, citations).
+- **Story text** stays Libre Baskerville italic, in a story box: the DM's voice is the book's voice.
 - **Flavour text:** the one-line gist of a perk or trait, in bold italics before its rules text (`Flavour` in `components/ui/typography.tsx`).
-- **Links in text:** red, dotted underline (`.link`).
+- **Links in text:** the accent colour, dotted underline (`.link`).
 
 ## Components
 
@@ -117,6 +117,10 @@ guide2.0 also had `inverted` (outline that fills on hover) and `monochrome` (ink
 - Rich text: `RichTextEditor` (`components/ui/richTextEditor.tsx`, TipTap, writes Markdown, optional picture upload) and `MarkdownText` to show it; both use the `.rich-text` styles.
 - Buttons fade out on their own when disabled; no `disabled:opacity-*` classes needed. `FileButton` opens a file picker.
 - Check as the user types where it helps (password confirmation), and validate again on the server.
+
+### UI cards *(2026-12-09)*
+
+Everything in the app that isn't parchment is a **UI card** on the backdrop: `cardClass` in `components/ui/panel.tsx` (`rounded-2xl border-line bg-surface`, a soft shadow). The sidebar and the footer are cards too (`bg-chrome`), the rulebook and campaign menus (`SidebarNav`, `MobileNav`, `TabsNav`), panels, tables, choice cards and every grid card. Inside `.paper` the same classes turn paper and gold by themselves (`.paper` resets `surface` and `line`). Menus: grey text, the current item on a `zinc-800` pill. Hover on a card lightens its border; no scaling.
 
 ### Cards
 

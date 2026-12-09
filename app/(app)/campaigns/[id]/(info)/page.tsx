@@ -214,7 +214,7 @@ const CampaignDetailsPage = ({ params }: PageProps<"/campaigns/[id]">) => {
       </CardGrid>
 
       {isDm && (
-        <section className="border-t border-dnd-gold pt-6 mb-10">
+        <section className="border-t border-line pt-6 mb-10">
           <Heading level={2}>{t.deleteHeading}</Heading>
           <p className="text-sm mb-4">
             {t.deleteText}

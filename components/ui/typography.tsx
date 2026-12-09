@@ -14,14 +14,16 @@ export const Heading: React.FC<HeadingProps> = ({
   className = "",
   children,
 }) => {
-  const baseStyles = "libre text-dnd-red";
+  // The app's headings are modern sans-serif; on parchment (.paper) they turn
+  // back into the rulebook's serif capitals
+  const baseStyles = "font-sans font-semibold tracking-tight text-zinc-100 in-[.paper]:font-libre-baskerville in-[.paper]:tracking-normal in-[.paper]:text-dnd-red";
   const headingStyles: Record<number, string> = {
-    1: "text-3xl text-dnd-red-dark mb-10 caps font-bold border-b-2 border-dnd-gold pb-2",
-    2: "text-xl mb-8 caps font-bold",
-    3: "text-lg mb-6 caps border-b-2 border-dnd-gold pb-2",
-    4: "text-base caps",
-    5: "text-sm caps",
-    6: "text-sm caps text-dnd-ink",
+    1: "text-2xl mb-6 in-[.paper]:text-3xl in-[.paper]:text-dnd-red-dark in-[.paper]:mb-10 in-[.paper]:uppercase in-[.paper]:first-letter:text-[1.2em] in-[.paper]:font-bold in-[.paper]:border-b-2 in-[.paper]:border-dnd-gold in-[.paper]:pb-2",
+    2: "text-lg mb-4 in-[.paper]:text-xl in-[.paper]:mb-8 in-[.paper]:uppercase in-[.paper]:first-letter:text-[1.2em] in-[.paper]:font-bold",
+    3: "text-base mb-3 in-[.paper]:text-lg in-[.paper]:mb-6 in-[.paper]:uppercase in-[.paper]:first-letter:text-[1.2em] in-[.paper]:font-normal in-[.paper]:border-b-2 in-[.paper]:border-dnd-gold in-[.paper]:pb-2",
+    4: "text-sm in-[.paper]:text-base in-[.paper]:uppercase in-[.paper]:first-letter:text-[1.2em] in-[.paper]:font-normal",
+    5: "text-sm text-zinc-300 in-[.paper]:uppercase in-[.paper]:first-letter:text-[1.2em] in-[.paper]:font-normal",
+    6: "text-sm text-zinc-400 in-[.paper]:uppercase in-[.paper]:first-letter:text-[1.2em] in-[.paper]:font-normal in-[.paper]:text-dnd-ink",
   };
 
   const combinedClassName = twMerge(
