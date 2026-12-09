@@ -10,14 +10,7 @@ import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
 import { PerkCost } from "@/components/game/perkCard";
 import RuleText from "@/components/game/ruleText";
-import {
-  chosenIn,
-  coreSpells,
-  findPerk,
-  heldAspects,
-  type Build,
-  type Rulebook,
-} from "@/lib/rules/character";
+import { chosenIn, coreSpells, findPerk, heldAspects, type Build, type Rulebook } from "@/lib/rules/character";
 import type { Tables } from "@/lib/types/database.types";
 import { useDict } from "@/lib/i18n/client";
 import type { Dict } from "@/lib/i18n/dictionaries";
@@ -48,7 +41,11 @@ const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string }> = ({ perk, ta
 );
 
 /** A skill: its resource, name and bonus on one line, and what it covers below */
-const SkillRow: React.FC<{ skill: Tables<"skills">; level: number; unique: string }> = ({ skill, level, unique }) => (
+const SkillRow: React.FC<{
+  skill: Tables<"skills">;
+  level: number;
+  unique: string;
+}> = ({ skill, level, unique }) => (
   <li className="border-b border-dotted border-dnd-ink/30 py-1.5">
     <div className="flex items-baseline gap-2">
       <span className={RESOURCE_STYLES[skill.resource as Pool]?.text}>
@@ -60,9 +57,7 @@ const SkillRow: React.FC<{ skill: Tables<"skills">; level: number; unique: strin
       </span>
       <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
     </div>
-    {skill.description && (
-      <RuleText className="mt-0.5 pl-6 leading-relaxed text-dnd-ink/80" text={skill.description} />
-    )}
+    {skill.description && <RuleText className="mt-0.5 pl-6 leading-relaxed text-dnd-ink/80" text={skill.description} />}
   </li>
 );
 
@@ -83,8 +78,16 @@ const spreadsOf = (
     .map((p) => findPerk(rb, p.perkId))
     .filter((p) => p !== undefined);
 
-  const front: Spread = { id: "front", tab: t.front, ...frontPages(rb, build, character, dict) };
-  const equipment: Spread = { id: "equipment", tab: t.equipment, ...equipmentPages(rb, build, inventory, dict) };
+  const front: Spread = {
+    id: "front",
+    tab: t.front,
+    ...frontPages(rb, build, character, dict),
+  };
+  const equipment: Spread = {
+    id: "equipment",
+    tab: t.equipment,
+    ...equipmentPages(rb, build, inventory, dict),
+  };
 
   const raceSpread: Spread[] = race
     ? [
@@ -101,7 +104,9 @@ const spreadsOf = (
           right: (
             <>
               <RunningHead>{t.racialPerk}</RunningHead>
-              {racial.length ? racial.map((p) => <PerkEntry key={p.id} perk={p} />) : (
+              {racial.length ? (
+                racial.map((p) => <PerkEntry key={p.id} perk={p} />)
+              ) : (
                 <p className="italic text-dnd-ink/60">{t.nonePicked}</p>
               )}
             </>
@@ -124,9 +129,7 @@ const spreadsOf = (
       colour: c.color,
       left: (
         <>
-          <RunningHead>
-            {t.classLevel(c.name, level)}
-          </RunningHead>
+          <RunningHead>{t.classLevel(c.name, level)}</RunningHead>
           <div className="mb-4 flex gap-4">
             {c.image_url && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -181,7 +184,7 @@ const spreadsOf = (
 const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({ children, side }) => (
   <div
     className={twMerge(
-      "paper parchment book-page text-dnd-ink",
+      "paper book-paper book-page text-dnd-ink",
       side === "left"
         ? "xl:shadow-[inset_-18px_0_24px_-18px_rgba(74,65,56,0.45)]"
         : "xl:shadow-[inset_18px_0_24px_-18px_rgba(74,65,56,0.45)]",
@@ -191,6 +194,39 @@ const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({
       {children}
     </div>
   </div>
+);
+
+/** The closed book: the character's name in gold on leather. A click opens it. */
+const Cover: React.FC<{
+  character: Tables<"characters">;
+  subtitle: string;
+  label: string;
+  onOpen: () => void;
+}> = ({ character, subtitle, label, onOpen }) => (
+  <button
+    type="button"
+    onClick={onOpen}
+    aria-label={label}
+    title={label}
+    className="book-cover relative aspect-[2/3] h-auto w-[min(calc(100cqw-2.5rem),calc(100cqh*2/3))] self-start rounded-l-md rounded-r-xl p-0 font-normal [container-type:inline-size] hover:brightness-110"
+  >
+    {/* Tooled frame and the lettering, sitting right of the spine */}
+    <span className="absolute inset-y-[6%] left-[14%] right-[7%] rounded-sm border-2 border-double border-[#b28c47]/60" />
+    <span className="absolute inset-y-[6%] left-[8%] w-px bg-black/40" />
+    <span className="absolute inset-y-[6%] left-[14%] right-[7%] flex flex-col items-center justify-center gap-[4cqw] px-[6cqw] text-center">
+      <span className="libre caps gold-leaf text-[11cqw] font-bold leading-tight [text-wrap:balance]">
+        {character.name}
+      </span>
+      <svg viewBox="0 0 136 9" className="w-[38%]" aria-hidden>
+        <g fill="#b28c47">
+          <rect x="0" y="4" width="56" height="1.1" />
+          <path d="M68 0.6 72.6 4.5 68 8.4 63.4 4.5Z" />
+          <rect x="80" y="4" width="56" height="1.1" />
+        </g>
+      </svg>
+      <span className="libre gold-leaf text-[4.6cqw] italic leading-snug">{subtitle}</span>
+    </span>
+  </button>
 );
 
 /** A spread on wide screens (two pages side by side), one page at a time below */
@@ -223,6 +259,10 @@ const Journal: React.FC<{
   const spreads = spreadsOf(rb, build, character, items, dict);
   // Counted in pages: a spread is two
   const [page, setPage] = useState(0);
+  // The book starts closed, as a book on the table would
+  const [open, setOpen] = useState(false);
+  const race = rb.races.find((r) => r.id === build.raceId);
+  const subtitle = [t.levelN(character.level), race?.name].filter(Boolean).join(" · ");
   const last = spreads.length * 2 - 1;
   const at = Math.min(page, last);
   const spreadIndex = Math.floor(at / 2);
@@ -233,58 +273,83 @@ const Journal: React.FC<{
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-2">
       <div className="flex min-h-0 flex-1 justify-center [container-type:size]">
-        <div
-          className={twMerge(
-            "grid h-fit min-w-0 gap-px self-start rounded-md border-4 border-[#3b2a22] bg-[#3b2a22] shadow-xl shadow-black/40",
-            wide
-              ? "w-[min(calc(100cqw-2.5rem),calc((100cqh-8px)*4/3))] grid-cols-2"
-              : "w-[min(calc(100cqw-2.5rem),calc((100cqh-8px)*2/3))] grid-cols-1",
-          )}
-        >
-          {wide || at % 2 === 0 ? <Page side="left">{spread.left}</Page> : null}
-          {wide || at % 2 === 1 ? <Page side="right">{spread.right}</Page> : null}
-        </div>
+        {!open ? (
+          <Cover character={character} subtitle={subtitle} label={t.openBook} onOpen={() => setOpen(true)} />
+        ) : (
+          <div
+            className={twMerge(
+              "book-binding grid h-fit min-w-0 self-start gap-px rounded-md p-2 shadow-xl shadow-black/40",
+              wide
+                ? "w-[min(calc(100cqw-2.5rem),calc((100cqh-16px)*4/3+16px))] grid-cols-2"
+                : "w-[min(calc(100cqw-2.5rem),calc((100cqh-16px)*2/3+16px))] grid-cols-1",
+            )}
+          >
+            {wide || at % 2 === 0 ? <Page side="left">{spread.left}</Page> : null}
+            {wide || at % 2 === 1 ? <Page side="right">{spread.right}</Page> : null}
+          </div>
+        )}
         {/* Ribbons on the edge, one per spread */}
-        <nav aria-label={t.pages} className="flex flex-col gap-1 pt-6">
-          {spreads.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => go(i * 2)}
-              aria-current={i === spreadIndex ? "page" : undefined}
-              className={twMerge(
-                "h-auto rounded-l-none rounded-r-md px-1.5 py-2 text-[11px] font-medium font-sans text-white [writing-mode:vertical-rl]",
-                "transition-[padding] duration-100",
-                i === spreadIndex ? "pl-3 bg-dnd-red" : "bg-zinc-700 hover:bg-zinc-600",
-              )}
-              style={i === spreadIndex || !s.colour ? undefined : { backgroundColor: s.colour }}
-            >
-              {s.tab}
-            </button>
-          ))}
-        </nav>
+        {open && (
+          <nav aria-label={t.pages} className="flex flex-col gap-1 pt-6">
+            {spreads.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => go(i * 2)}
+                aria-current={i === spreadIndex ? "page" : undefined}
+                className={twMerge(
+                  "h-auto rounded-l-none rounded-r-md px-1.5 py-2 text-[11px] font-medium font-sans text-white [writing-mode:vertical-rl]",
+                  "transition-[padding] duration-100",
+                  i === spreadIndex ? "pl-3 bg-dnd-red" : "bg-zinc-700 hover:bg-zinc-600",
+                )}
+                style={i === spreadIndex || !s.colour ? undefined : { backgroundColor: s.colour }}
+              >
+                {s.tab}
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
-      <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-zinc-300">
-        <button
-          type="button"
-          onClick={() => go(at - step)}
-          disabled={at === 0}
-          className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
-        >
-          {t.previous}
-        </button>
-        <span className="tabular-nums">
-          {wide ? `${spreadIndex + 1} / ${spreads.length}` : `${at + 1} / ${last + 1}`}
-        </span>
-        <button
-          type="button"
-          onClick={() => go(at + step)}
-          disabled={wide ? spreadIndex === spreads.length - 1 : at === last}
-          className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
-        >
-          {t.next}
-        </button>
-      </div>
+      {open ? (
+        <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-zinc-300">
+          <button
+            type="button"
+            onClick={() => go(at - step)}
+            disabled={at === 0}
+            className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
+          >
+            {t.previous}
+          </button>
+          <span className="tabular-nums">
+            {wide ? `${spreadIndex + 1} / ${spreads.length}` : `${at + 1} / ${last + 1}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => go(at + step)}
+            disabled={wide ? spreadIndex === spreads.length - 1 : at === last}
+            className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
+          >
+            {t.next}
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
+          >
+            {t.closeBook}
+          </button>
+        </div>
+      ) : (
+        <div className="flex shrink-0 justify-center">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
+          >
+            {t.openBook}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

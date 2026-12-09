@@ -75,6 +75,28 @@ body:has(.full-bleed) footer {
   display: none;
 }
 
+/* The journal: leather binding, paper pages and the closed cover */
+.book-binding {
+  background: #2a1a12 url("/img/new-web/textures/leather.webp") center / cover;
+}
+.book-paper {
+  background: #efe2c4 url("/img/new-web/textures/paper.webp") center / 100% 100% no-repeat;
+}
+.book-cover {
+  background: #2a1a12 url("/img/new-web/textures/leather.webp") 30% center / cover;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    inset 10px 0 18px -6px rgb(0 0 0 / 0.6),
+    0 18px 40px -10px rgb(0 0 0 / 0.7);
+}
+/* Gold leaf lettering: a gradient behind clipped text, no filters */
+.gold-leaf {
+  background: linear-gradient(172deg, #ecd69c 0%, #cba659 24%, #a67f3b 50%, #d3b068 72%, #b28c47 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 /* A page of the journal: always 2 : 3 (the border's own shape), the border
    laid over it at 30% and the text scrolling inside. */
 .book-page {

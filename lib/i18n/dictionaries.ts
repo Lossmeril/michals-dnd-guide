@@ -807,6 +807,8 @@ const en = {
       placeholders: { body: "Slashed arm", soul: "Nightmares", charisma: "Mocked in the square" },
     },
     journal: {
+      openBook: "Open the book",
+      closeBook: "Close the book",
       pages: "Journal pages",
       previous: "← Previous",
       next: "Next →",
@@ -2012,6 +2014,8 @@ const cs: Dict = {
       placeholders: { body: "Rozseknutá paže", soul: "Noční můry", charisma: "Vysmáli se mi na náměstí" },
     },
     journal: {
+      openBook: "Otevřít knihu",
+      closeBook: "Zavřít knihu",
       pages: "Stránky deníku",
       previous: "← Předchozí",
       next: "Další →",
