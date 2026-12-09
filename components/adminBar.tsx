@@ -39,7 +39,7 @@ const Links = ({ kind }: { kind: string | null }) => {
       href={href}
       className={twMerge(
         "py-2 border-b-2 border-transparent shrink-0 hover:text-white transition-colors",
-        active(href) && "border-dnd-gold text-white font-bold",
+        active(href) && "border-dnd-red text-white",
       )}
     >
       {label}
@@ -54,9 +54,9 @@ const LinksWithQuery = () => <Links kind={useSearchParams().get("kind")} />;
 const AdminBar = () => (
   <nav
     aria-label="Admin"
-    className="print:hidden w-full bg-dnd-ink text-dnd-bg px-4 flex items-center gap-6 overflow-x-auto text-sm"
+    className="print:hidden w-full bg-zinc-900 text-zinc-400 border-b border-white/10 px-4 sm:px-6 flex items-center gap-6 overflow-x-auto font-sans text-sm"
   >
-    <span className="libre caps font-bold text-dnd-gold py-2 shrink-0">
+    <span className="py-2 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
       Admin
     </span>
     <Suspense fallback={<Links kind={null} />}>

@@ -5,7 +5,8 @@ Claude loads this file every session (imported from `CLAUDE.md`), so keep it cur
 
 ## Principles
 
-1. **A printed rulebook, not a web app.** Warm parchment, ink-coloured text, serif headings, gold rules under headings. Think of a 5E Player's Handbook page, not a dashboard.
+1. **Parchment pages on a dark desk** *(redesign in progress on the `player-experience` branch, 2026-12-09; after vvd.world)*. The app around the content (navbar, admin bar, footer, play tools) is modern and dark, in the clean style of shadcn/ui: zinc greys, rounded-lg controls, system sans-serif for UI text. What's read (rulebook pages, forms, the character's journal) lies on a parchment sheet: warm paper, ink text, serif headings, gold rules.
+1. **Performance first.** No `backdrop-filter` blur, no fixed background pictures, no 3D or page-turn animation, no physics dice. Colour fades only. Server-rendered HTML wherever nothing changes live; no component library (the shadcn look is plain Tailwind on native elements).
 2. **Story and rules look different.** The DM's voice (story beats, examples, flavour, the guard at the gate) goes in a **story box** (in-character intros) or an **example card** (rulebook examples). Rules, forms and numbers stay plain. A reader should be able to skim only the rules, or only the story.
 3. **Red means "you can act".** Buttons, links and selected things are red. Ink is for reading, gold for structure (dividers, card borders).
 4. **Resources have fixed colours.** Body, Soul and Charisma keep their colours everywhere: stat blocks, perk costs, skill tags.
@@ -30,7 +31,9 @@ Defined in `app/globals.scss` under `@theme`; use them as Tailwind colours (`bg-
 | `coin` / `material` | khaki / lightgray | Secondary resources |
 | `accent-*` | red, blue, green, yellow, purple | Eyebrow tags and badges only |
 
-The page background is the parchment texture `public/img/bg.webp`, fixed behind everything.
+- `app` (`#0c0c10`): the dark ground behind everything. The old fixed parchment texture (`public/img/bg.webp`) is gone: it repainted on every scroll.
+- **Dark surfaces** use Tailwind's `zinc` scale: `bg-zinc-900` cards with `border-white/10`, `text-zinc-100`, labels `text-zinc-400`.
+- **The page sheet** (`.page-sheet` in `globals.scss`, put on `<main>` by `MainBox`): parchment, rounded-2xl, a faint gold border and a deep shadow. A page that brings its own ground (the play view) marks its root `full-bleed`, and the sheet steps aside.
 
 ## Typography
 
@@ -72,9 +75,11 @@ A story example in the rulebook, modelled on the old site's `HorizontalCard` (th
 
 ### Buttons
 
+`Button` (`components/ui/button.tsx`; `buttonClass()` for links) has the variants: `primary` (red), `secondary` (red outline) and `ghost` on parchment; `light`, `dark` and `dark-ghost` on dark surfaces; `danger`. Sizes `sm`, `md`, `icon`. All are rounded-lg with sans-serif labels.
+
 | Style | Class | Use |
 |---|---|---|
-| Primary | any `<button>`, or `.button` on links | The main action: red pill, white text |
+| Primary | any `<button>`, or `.button` on links | The main action: red, rounded-lg |
 | Secondary | `.button-secondary` | The lesser of two actions: red outline |
 | Text link with arrow | `.button-link` + "→" in the label | Moving elsewhere: "Create an account →" (guide2.0's `transparent` mode) |
 
@@ -137,6 +142,14 @@ The app speaks English and Czech (`CZECH_PUBLISHED` in `lib/i18n/localize.ts` tu
 - **Machine-translation notice:** Czech readers see a yellow alert at the top of every rulebook page and a line in the footer: the Czech is machine-translated and in progress, and the English wording is the official one (`site.translationNotice` in the dictionaries; null in English).
 - **Every page follows the reader's language:** account, character, campaign and credits pages, toasts and server-action errors all read the dictionaries. Admin pages stay English. Credits' *Used for* and *Medium* are stored as `English |cs| Czech` like other data.
 - **Czech dice** are written k6, k20 (2k6 + 1); the die icon recognises both. Inside `:roll[…]` the die stays `d6`.
+
+### Tone: paper or dark
+
+Shared components that appear on both grounds take `tone="paper" | "dark"`: `Modal` (also `size="sm"`, `description`, `footer`, `bodyClassName`), `NumberStepper`, `Alert`, `Overline`, `Segmented` (`components/ui/segmented.tsx`, a row of options like shadcn's Tabs). `Surface` (`components/ui/surface.tsx`) is the dark card.
+
+### The play view *(test page `/dev/play`)*
+
+The player's screen at the table (`components/play`): a dark character panel (pools as boxes, Scars as units, armour, Danger Level, skills, gear) beside the **journal**, a parchment book with one spread per topic (front: who the character is and their story; equipment: the rules in effect, then the inventory; the race; one spread per class with its skills and perks). Ribbons on the book's edge switch spreads; each page scrolls on its own.
 
 ### Alerts
 

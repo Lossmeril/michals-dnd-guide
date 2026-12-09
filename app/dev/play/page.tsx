@@ -56,8 +56,8 @@ const PlayTestPage = () => {
   const id = picked ?? live[0]?.id ?? null;
 
   return (
-    // Full width of the content box, on a dark ground: a plain gradient, no images or blur
-    <div className="-mx-4 -my-6 bg-gradient-to-br from-zinc-950 via-slate-900 to-indigo-950 px-4 py-6 font-sans text-zinc-100 sm:-mx-8 sm:px-6 lg:-mx-20 lg:rounded-3xl xl:-mx-30">
+    // Brings its own ground, so the page sheet steps aside: a plain gradient, no images or blur
+    <div className="full-bleed rounded-3xl bg-gradient-to-br from-zinc-950 via-slate-900 to-indigo-950 p-4 font-sans text-zinc-100 sm:p-6">
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Test · play view</span>
         <select

@@ -11,6 +11,9 @@
   --color-dnd-ink: #4a4138;
 
   --color-dnd-bg: #fff7df;
+
+  // The app around the page: a dark desk the parchment lies on
+  --color-app: #0c0c10;
   --color-skeleton: #cbc8bc;
 
   --color-dnd-accent-red: #edabab;
@@ -60,13 +63,12 @@
 
   html {
     scroll-behavior: smooth;
-
-    background-color: white;
+    background-color: var(--color-app);
   }
 
+  // A flat dark ground: no fixed background picture, which repaints on every scroll
   body {
-    @apply bg-white text-dnd-ink font-merriweather text-sm;
-    background: url("../public/img/bg.webp") no-repeat center center fixed;
+    @apply bg-app text-dnd-ink font-merriweather text-sm;
   }
 
   // -------------------------------------
@@ -103,13 +105,14 @@
   input,
   select,
   textarea {
-    @apply bg-white/80 rounded-none border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-dnd-red focus:border-dnd-red;
+    @apply bg-white rounded-lg border border-dnd-gold/70 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-dnd-red/40 focus:border-dnd-red;
   }
 
+  // Plain buttons are the primary action; components/ui/button.tsx has the rest
   button,
   a.button,
   label.button {
-    @apply bg-dnd-red text-white px-4 py-2 hover:bg-dnd-red/80 transition-colors duration-200 hover:cursor-pointer rounded-full;
+    @apply inline-flex items-center justify-center gap-1.5 bg-dnd-red text-white px-4 py-2 text-sm font-sans font-medium rounded-lg hover:bg-dnd-red-dark transition-colors duration-150 hover:cursor-pointer;
   }
   // Every button fades out while it can't be used
   button:disabled {
@@ -131,6 +134,18 @@
   // On a <button>, drop the red pill it would otherwise get
   button.button-link {
     @apply bg-transparent hover:bg-transparent p-0 rounded-none;
+  }
+
+  // -------------------------------------
+  // The page: a parchment sheet on the dark ground (components/layout/mainBox.tsx).
+  // A page that brings its own ground (the play view, the printable sheet)
+  // marks its root .full-bleed, and the sheet steps aside.
+  // -------------------------------------
+  .page-sheet {
+    @apply bg-dnd-bg text-dnd-ink rounded-2xl border border-dnd-gold/40 shadow-2xl shadow-black/50 p-5 sm:p-8 lg:p-12 xl:p-16;
+  }
+  .page-sheet:has(> .full-bleed) {
+    @apply bg-transparent border-0 shadow-none p-0;
   }
 
   // -------------------------------------
@@ -334,8 +349,15 @@
     size: A4 portrait;
     margin: 10mm;
   }
-  body {
+  body,
+  html {
     background: white;
+  }
+  .page-sheet {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
   }
   // Keep the parchment and resource colours on paper
   .stat-block {
