@@ -1,7 +1,7 @@
 // The look of each resource, used everywhere it appears: stat blocks, perk
 // prices, rulebook text. Names live in lib/rules/format.ts.
 
-import { GiBiceps, GiDramaMasks, GiSheikahEye } from "react-icons/gi";
+import { GiBiceps, GiDramaMasks, GiSheikahEye, GiSwapBag } from "react-icons/gi";
 import { RESOURCE_NAMES } from "@/lib/rules/format";
 
 export type Pool = "body" | "soul" | "charisma";
@@ -41,6 +41,7 @@ export const RESOURCE_STYLES: Record<
     text: "text-dnd-ink",
     border: "border-dnd-ink/40",
     pill: "text-dnd-ink border-dnd-ink/40 bg-material/40",
+    icon: <GiSwapBag />,
   },
   coin: {
     text: "text-[#9a7d1a]",

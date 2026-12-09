@@ -5,6 +5,7 @@
 // coppers turn into a silver on their own.
 
 import { twMerge } from "tailwind-merge";
+import { RESOURCE_STYLES } from "@/components/game/resources";
 import { useDict } from "@/lib/i18n/client";
 import { formatCoins } from "@/lib/rules/format";
 import { changeCoins, COIN_VALUE, coinsInUse, splitCoins } from "@/lib/rules/purse";
@@ -39,7 +40,9 @@ const Pouch: React.FC<{ tone?: "dark" | "paper"; className?: string }> = ({ tone
           </li>
         ))}
         <li className="flex items-center gap-2">
-          <span className="inline-block h-[18px] w-[22px] rounded-sm border-2 border-zinc-500 bg-zinc-300" aria-hidden />
+          <span className={twMerge("inline-flex w-[22px] justify-center text-xl", dark ? "text-zinc-300" : "text-dnd-ink")} aria-hidden>
+            {RESOURCE_STYLES.material.icon}
+          </span>
           <span className={twMerge("flex-1", dark ? "text-sm text-zinc-300" : "")}>{t.material}</span>
           <MiniStepper tone={tone} value={play.material} label={t.material} onChange={(d) => play.setMaterial(play.material + d)} />
         </li>

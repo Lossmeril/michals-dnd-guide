@@ -10,7 +10,16 @@ import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
 import { PerkCost } from "@/components/game/perkCard";
 import RuleText from "@/components/game/ruleText";
-import { chosenIn, coreSpells, findPerk, heldAspects, type Build, type Rulebook } from "@/lib/rules/character";
+import {
+  aspectsOf,
+  chosenIn,
+  coreSpells,
+  describeRequirements,
+  findPerk,
+  heldAspects,
+  type Build,
+  type Rulebook,
+} from "@/lib/rules/character";
 import type { Tables } from "@/lib/types/database.types";
 import { useDict } from "@/lib/i18n/client";
 import type { Dict } from "@/lib/i18n/dictionaries";
@@ -122,7 +131,8 @@ const spreadsOf = (
     const chosen = chosenIn(build, c.id)
       .map((p) => findPerk(rb, p.perkId))
       .filter((p) => p !== undefined);
-    const classAspects = aspects.filter((a) => rb.classPerks.some((cp) => cp.class_id === c.id && cp.perk_id === a.id));
+    // Every aspect of the class, the ones not held yet greyed out
+    const classAspects = aspectsOf(rb, c.id).map((a) => ({ aspect: a, held: aspects.some((h) => h.id === a.id) }));
     return {
       id: c.id,
       tab: c.name,
@@ -157,7 +167,30 @@ const spreadsOf = (
           {classAspects.length > 0 && (
             <>
               <SubHead>{t.aspects}</SubHead>
-              <p>{classAspects.map((a) => a.name).join(", ")}</p>
+              <ul className="grid grid-cols-3 gap-2">
+                {classAspects.map(({ aspect, held }) => (
+                  <li
+                    key={aspect.id}
+                    className={twMerge("flex flex-col items-center gap-1 text-center", !held && "opacity-45 grayscale")}
+                    title={held ? undefined : describeRequirements(rb, aspect.id, dict.lang)}
+                  >
+                    {aspect.image_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={aspect.image_url}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="aspect-square w-full rounded-sm border border-dnd-gold object-cover"
+                      />
+                    )}
+                    <span className="libre text-xs font-bold leading-tight text-dnd-red-dark">{aspect.name}</span>
+                    <span className="text-[11px] leading-tight text-dnd-ink/70">
+                      {describeRequirements(rb, aspect.id, dict.lang)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </>
           )}
         </>
@@ -224,16 +257,17 @@ const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({
     <div
       aria-hidden
       className={twMerge(
-        "book-stack absolute -inset-y-[1.6%]",
-        side === "left" ? "-left-[2.2%] right-0 [background-position:left]" : "-right-[2.2%] left-0 [background-position:right]",
+        "book-stack absolute -inset-y-[2.2%]",
+        side === "left" ? "-left-[4.5%] right-0 [background-position:left]" : "-right-[3%] left-0 [background-position:right]",
       )}
     />
     <div
       className={twMerge(
         "paper parchment book-page absolute inset-0 text-dnd-ink",
+        // The paper bends into the spine: a soft shade along the inner edge
         side === "left"
-          ? "xl:shadow-[inset_-18px_0_24px_-18px_rgba(74,65,56,0.45)]"
-          : "xl:shadow-[inset_18px_0_24px_-18px_rgba(74,65,56,0.45)]",
+          ? "xl:shadow-[inset_-26px_0_26px_-20px_rgba(60,45,30,0.55)]"
+          : "xl:shadow-[inset_26px_0_26px_-20px_rgba(60,45,30,0.55)]",
       )}
       style={{ clipPath: EDGES[side] }}
     >
@@ -326,10 +360,10 @@ const Journal: React.FC<{
         ) : (
           <div
             className={twMerge(
-              "book-binding grid h-fit min-w-0 self-start gap-1.5 rounded-md p-2.5 shadow-xl shadow-black/40",
+              "book-binding grid h-fit min-w-0 self-start gap-0 rounded-md px-5 py-4 shadow-xl shadow-black/40",
               wide
-                ? "w-[min(calc(100cqw-2.5rem),calc((100cqh-20px)*4/3+26px))] grid-cols-2"
-                : "w-[min(calc(100cqw-2.5rem),calc((100cqh-20px)*2/3+20px))] grid-cols-1",
+                ? "w-[min(calc(100cqw-2.5rem),calc((100cqh-32px)*4/3+40px))] grid-cols-2"
+                : "w-[min(calc(100cqw-2.5rem),calc((100cqh-32px)*2/3+40px))] grid-cols-1",
             )}
           >
             {wide || at % 2 === 0 ? <Page side="left">{spread.left}</Page> : null}
