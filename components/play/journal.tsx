@@ -180,18 +180,53 @@ const spreadsOf = (
   return [front, equipment, ...raceSpread, ...classSpreads];
 };
 
-/** One page: 2 : 3 like a real one, the border over it, the text scrolling inside the border */
+/**
+ * A torn edge as a clip-path: small, uneven bites along all four sides. Worked
+ * out once from a fixed seed, so every render draws the same page and nothing
+ * is computed while scrolling.
+ */
+const tornEdge = (seed: number, depth = 0.9, steps = 36) => {
+  let x = seed;
+  const rand = () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646;
+  const bite = () => (rand() * depth).toFixed(2);
+  const pts: string[] = [];
+  for (let i = 0; i < steps; i++) pts.push(`${((i / steps) * 100).toFixed(2)}% ${bite()}%`);
+  for (let i = 0; i < steps; i++) pts.push(`${(100 - Number(bite()) * 0.67).toFixed(2)}% ${((i / steps) * 100).toFixed(2)}%`);
+  for (let i = steps; i > 0; i--) pts.push(`${((i / steps) * 100).toFixed(2)}% ${(100 - Number(bite())).toFixed(2)}%`);
+  for (let i = steps; i > 0; i--) pts.push(`${(Number(bite()) * 0.67).toFixed(2)}% ${((i / steps) * 100).toFixed(2)}%`);
+  return `polygon(${pts.join(",")})`;
+};
+
+const EDGES = {
+  left: tornEdge(11),
+  right: tornEdge(29),
+  under: [tornEdge(47, 1.4), tornEdge(83, 1.4)],
+};
+
+/** Loose sheets behind a page, a little askew, so their torn edges peek out */
+const UNDER = [
+  { className: "-inset-[3px] rotate-[0.8deg] brightness-[0.82]", clip: EDGES.under[0] },
+  { className: "-inset-[2px] -rotate-[0.6deg] brightness-[0.9]", clip: EDGES.under[1] },
+];
+
+/** One page: 2 : 3 like a real one, torn edges, the border over it, the text scrolling inside the border */
 const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({ children, side }) => (
-  <div
-    className={twMerge(
-      "paper book-paper book-page text-dnd-ink",
-      side === "left"
-        ? "xl:shadow-[inset_-18px_0_24px_-18px_rgba(74,65,56,0.45)]"
-        : "xl:shadow-[inset_18px_0_24px_-18px_rgba(74,65,56,0.45)]",
-    )}
-  >
-    <div className="absolute inset-0 overflow-y-auto overscroll-contain px-[11%] py-[10%] text-sm leading-relaxed">
-      {children}
+  <div className="relative aspect-[2/3]">
+    {UNDER.map((u, i) => (
+      <div key={i} aria-hidden className={twMerge("parchment absolute", u.className)} style={{ clipPath: u.clip }} />
+    ))}
+    <div
+      className={twMerge(
+        "paper parchment book-page absolute inset-0 text-dnd-ink",
+        side === "left"
+          ? "xl:shadow-[inset_-18px_0_24px_-18px_rgba(74,65,56,0.45)]"
+          : "xl:shadow-[inset_18px_0_24px_-18px_rgba(74,65,56,0.45)]",
+      )}
+      style={{ clipPath: EDGES[side] }}
+    >
+      <div className="absolute inset-0 overflow-y-auto overscroll-contain px-[11%] py-[10%] text-sm leading-relaxed">
+        {children}
+      </div>
     </div>
   </div>
 );
@@ -278,10 +313,10 @@ const Journal: React.FC<{
         ) : (
           <div
             className={twMerge(
-              "book-binding grid h-fit min-w-0 self-start gap-px rounded-md p-2 shadow-xl shadow-black/40",
+              "book-binding grid h-fit min-w-0 self-start gap-1.5 rounded-md p-2.5 shadow-xl shadow-black/40",
               wide
-                ? "w-[min(calc(100cqw-2.5rem),calc((100cqh-16px)*4/3+16px))] grid-cols-2"
-                : "w-[min(calc(100cqw-2.5rem),calc((100cqh-16px)*2/3+16px))] grid-cols-1",
+                ? "w-[min(calc(100cqw-2.5rem),calc((100cqh-20px)*4/3+26px))] grid-cols-2"
+                : "w-[min(calc(100cqw-2.5rem),calc((100cqh-20px)*2/3+20px))] grid-cols-1",
             )}
           >
             {wide || at % 2 === 0 ? <Page side="left">{spread.left}</Page> : null}
