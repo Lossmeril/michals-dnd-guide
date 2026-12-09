@@ -22,8 +22,12 @@ const host = () => {
   return el;
 };
 
-/** Pixel density the dice are drawn at: the screen's, capped for speed */
-const MAX_RATIO = 2;
+/**
+ * Pixel density the dice are drawn at: half again the screen's (supersampled,
+ * so edges and the face numbers come out crisp), capped for speed
+ */
+const SUPERSAMPLE = 1.5;
+const MAX_RATIO = 3;
 
 /**
  * The library sizes its drawing buffer from the canvas's clientWidth and
@@ -32,7 +36,7 @@ const MAX_RATIO = 2;
  * the size in device pixels draws them sharp; the CSS size stays as it is.
  */
 const sharpen = (canvas: HTMLCanvasElement) => {
-  const ratio = () => Math.min(window.devicePixelRatio || 1, MAX_RATIO);
+  const ratio = () => Math.min((window.devicePixelRatio || 1) * SUPERSAMPLE, MAX_RATIO);
   for (const prop of ["clientWidth", "clientHeight"] as const) {
     const css = Object.getOwnPropertyDescriptor(Element.prototype, prop)?.get;
     if (!css) continue;

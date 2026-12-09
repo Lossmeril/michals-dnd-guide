@@ -3926,8 +3926,10 @@ The database's user roles are **player**, **dm** and **admin**.
 **Play, saved** *(2026-12-09)*:
 - **Pools, Scars, Danger Level and dying** are kept per campaign and character (`character_play_state`). The row stays when the character leaves the campaign, so it's still there if it comes back. The owner (while the character is put forward there) and the DM can change it; everyone in the campaign can see it.
 - **Coins and Material** are on the character (`characters.coins_copper`, `material`), shared across campaigns like the inventory. Empty means the background's starting purse; the owner or a DM of a campaign the character is in changes them (`set_character_purse`).
-- **Each player's options** in a campaign are on their seat (`campaign_players.settings`, set only by that player through `set_player_settings`): round silver now, the book's looks later.
+- **Each player's options** in a campaign are on their seat (`campaign_players.settings`, set only by that player through `set_player_settings`): round silver, 3D dice, and the journal's cover (leather, leaf, title, subtitle, symbol, stickers). Players' own sticker pictures are in the public `stickers` bucket under their user id.
 - **Items** in play (one more, one fewer, broken, left behind, removed) change `character_items` directly.
+- **Ink and stickers on the journal's pages** (`journal_marks`): one row per page of a character's book in a campaign, keyed by the page's key, so a page that moves keeps its marks. Same rights as the notes: the owner draws, the DM sees, other players don't.
+- **The journal's notes** (`journal_notes`): per campaign and character, a title, a Markdown body and an optional category (`journal_note_categories`, the player's own; deleting one leaves its notes without one). Only the character's owner writes them (while it's put forward there, `owns_seat`); the campaign's DM reads them; other players can't see them. How they're sorted is in the seat's settings (`notesSort`).
 - **Live:** changes show on every open screen at once. The player and the DM saving the same thing at the same moment: the later save wins.
 - **The DM table** (`/campaigns/[id]/table`) shows everyone's pools, Scars, dying and Danger Level, and sets the Danger Level for one character or all at once.
 

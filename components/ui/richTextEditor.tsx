@@ -35,6 +35,11 @@ interface RichTextEditorProps {
   onUploadImage?: (file: File) => Promise<string | null>;
   /** Uploads any picked file and returns its URL; the post gets a link to it */
   onUploadFile?: (file: File) => Promise<string | null>;
+  /**
+   * Straight on the page (the journal): no field box, the toolbar faint until
+   * the editor is in use, the text without padding
+   */
+  bare?: boolean;
   className?: string;
 }
 
@@ -43,8 +48,10 @@ const ToolButton: React.FC<{
   active?: boolean;
   disabled?: boolean;
   onClick: () => void;
+  /** On the dark floating toolbar (bare) */
+  dark?: boolean;
   children: React.ReactNode;
-}> = ({ label, active, disabled, onClick, children }) => (
+}> = ({ label, active, disabled, onClick, dark, children }) => (
   <button
     type="button"
     title={label}
@@ -58,7 +65,10 @@ const ToolButton: React.FC<{
       "w-8 h-8 p-0 inline-flex items-center justify-center rounded text-xs",
       active
         ? "bg-dnd-red text-white"
-        : "bg-transparent text-dnd-ink hover:bg-dnd-gold/30",
+        : dark
+          ? "bg-transparent text-zinc-200 hover:bg-zinc-700"
+          : "bg-transparent text-dnd-ink hover:bg-dnd-gold/30",
+      dark && "rounded-lg",
     )}
   >
     {children}
@@ -68,9 +78,10 @@ const ToolButton: React.FC<{
 const Toolbar: React.FC<{
   editor: Editor;
   disabled?: boolean;
+  bare?: boolean;
   onUploadImage?: RichTextEditorProps["onUploadImage"];
   onUploadFile?: RichTextEditorProps["onUploadFile"];
-}> = ({ editor, disabled, onUploadImage, onUploadFile }) => {
+}> = ({ editor, disabled, bare, onUploadImage, onUploadFile }) => {
   const [uploading, setUploading] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   // Re-render the buttons when the selection's marks change
@@ -111,12 +122,19 @@ const Toolbar: React.FC<{
   ];
 
   return (
-    <div className="flex flex-wrap items-center gap-1 px-2 py-1 border-b border-dnd-gold/60">
+    <div
+      className={twMerge(
+        "flex flex-wrap items-center gap-1 px-2 py-1 border-b border-dnd-gold/60",
+        // Bare: a small dark floating bar, like the journal's drawing toolbar, not a line across the page
+        bare && "mb-3 w-fit gap-0.5 rounded-xl border border-zinc-700 bg-zinc-900 p-1 font-sans shadow-lg",
+      )}
+    >
       {tools.map((tool) => (
         <ToolButton
           key={tool.label}
           label={tool.label}
           active={tool.on}
+          dark={bare}
           disabled={disabled}
           onClick={tool.run}
         >
@@ -179,6 +197,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   disabled,
   onUploadImage,
   onUploadFile,
+  bare,
   className,
 }) => {
   const editor = useEditor({
@@ -199,7 +218,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     // Rendered in the browser only; avoids a hydration mismatch in Next
     immediatelyRender: false,
     editorProps: {
-      attributes: { class: "rich-text min-h-24 px-3 py-2 outline-none" },
+      attributes: { class: twMerge("rich-text min-h-24 px-3 py-2 outline-none", bare && "min-h-40 px-0 py-0") },
     },
     onUpdate: ({ editor: e }) => onChange(e.getMarkdown()),
   });
@@ -207,7 +226,9 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   return (
     <div
       className={twMerge(
-        "bg-dnd-field border border-dnd-gold focus-within:ring-2 focus-within:ring-dnd-red focus-within:border-dnd-red",
+        bare
+          ? "group"
+          : "bg-dnd-field border border-dnd-gold focus-within:ring-2 focus-within:ring-dnd-red focus-within:border-dnd-red",
         disabled && "opacity-60",
         className,
       )}
@@ -217,6 +238,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           <Toolbar
             editor={editor}
             disabled={disabled}
+            bare={bare}
             onUploadImage={onUploadImage}
             onUploadFile={onUploadFile}
           />

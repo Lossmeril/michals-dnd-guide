@@ -13,6 +13,12 @@ import { useCharacterSheet } from "@/app/(app)/characters/[id]/useCharacterSheet
 import Segmented from "@/components/ui/segmented";
 import type { Seat } from "@/lib/endpoints/play";
 import { useDict } from "@/lib/i18n/client";
+import { useBoxSize } from "@/lib/hooks/useBoxSize";
+import { spreadFits } from "./bookSize";
+
+/** The character panel beside the book (24rem), and the gap between them */
+const PANEL_W = 384;
+const GAP = 16;
 import CharacterPanel from "./characterPanel";
 import Journal from "./journal";
 import OptionsDialog from "./optionsDialog";
@@ -26,8 +32,13 @@ const SeatPlay: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () 
 }) => {
   const t = useDict().play;
   const { loading, sheet } = useCharacterSheet(seat.characterId);
-  // Below lg there's room for one: the panel or the book
+  // The panel and the book side by side only when the book's two pages fit
+  // beside the panel at a readable size; otherwise a switch shows one or the
+  // other, on any device. Measured, not guessed from the screen.
+  const [area, box] = useBoxSize(!loading && !!sheet);
+  const split = !!box && !spreadFits(box.w - PANEL_W - GAP, box.h);
   const [view, setView] = useState<"character" | "journal">("character");
+  const show = (which: typeof view, display: "block" | "flex") => (!split || view === which ? display : "hidden");
   if (loading) return <p className="text-zinc-400">{t.loading}</p>;
   if (!sheet) return <p className="text-zinc-400">{t.notFound}</p>;
   const { rb, character, build, inventory } = sheet;
@@ -42,13 +53,13 @@ const SeatPlay: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () 
           { value: "character", label: t.views.character },
           { value: "journal", label: t.views.journal },
         ]}
-        className="mb-3 shrink-0 self-start lg:hidden"
+        className={twMerge("mb-3 shrink-0 self-start", !split && "hidden")}
       />
-      <div className="flex min-h-0 flex-1 gap-4">
-        <div className={twMerge("min-h-0 w-full lg:block lg:w-auto", view === "character" ? "block" : "hidden")}>
+      <div ref={area} className="flex min-h-0 flex-1 gap-4">
+        <div className={twMerge("min-h-0", split ? "w-full" : "w-[24rem] shrink-0", show("character", "block"))}>
           <CharacterPanel rb={rb} character={character} build={build} />
         </div>
-        <div className={twMerge("min-h-0 min-w-0 flex-1 lg:flex", view === "journal" ? "flex" : "hidden")}>
+        <div className={twMerge("min-h-0 min-w-0 flex-1", show("journal", "flex"))}>
           <Journal rb={rb} build={build} character={character} />
         </div>
       </div>

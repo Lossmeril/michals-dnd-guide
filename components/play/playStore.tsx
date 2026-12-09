@@ -10,17 +10,30 @@
 // its way: then the later save wins, as anywhere else.
 //
 // Pools and Scars belong to the character in this campaign; the purse and
-// the items to the character everywhere; the options to the player's seat.
+// the items to the character everywhere; the options to the player's seat;
+// the journal's notes to the character in this campaign, written only by its
+// owner (their edits are saved after a pause in typing).
 
+import { readMarks, type PageMarks } from "@/lib/rules/journalMarks";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  createNote,
+  createNoteCategory,
+  deleteNoteCategory,
+  fetchNoteCategories,
+  renameNoteCategory,
+  fetchMarks,
+  saveMarks,
   deleteInventoryRow,
+  deleteNote,
+  fetchNotes,
   fetchPlayState,
   savePlayState,
   setPlayerSettings,
   setPurse,
   updateInventoryRow,
+  updateNote,
   type Seat,
 } from "@/lib/endpoints/play";
 import { useDict } from "@/lib/i18n/client";
@@ -31,6 +44,14 @@ import type { Tables } from "@/lib/types/database.types";
 import { createClient } from "@/utils/supabase/client";
 
 type Row = Tables<"character_items">;
+export type Note = Tables<"journal_notes">;
+/** Ink and stickers, by page key */
+export type Marks = Record<string, PageMarks>;
+type NotePatch = { title?: string; body?: string; category_id?: number | null };
+export type NoteCategory = Tables<"journal_note_categories">;
+
+/** How long typing has to pause before a note is saved */
+const NOTE_SAVE_DELAY = 800;
 
 const usePlaySession = ({
   seat,
@@ -49,7 +70,7 @@ const usePlaySession = ({
   const failed = (e: unknown) => toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
 
   // Saves still on their way, per kind; live changes of that kind wait for them
-  const pending = useRef({ state: 0, purse: 0, items: 0 });
+  const pending = useRef({ state: 0, purse: 0, items: 0, notes: 0, marks: 0 });
   const track = <T,>(kind: keyof typeof pending.current, saving: Promise<T>) => {
     pending.current[kind]++;
     return saving.finally(() => pending.current[kind]--);
@@ -130,9 +151,180 @@ const usePlaySession = ({
     });
   };
 
+  // --- Ink and stickers on the pages: the owner's, saved from drawing mode ----
+  const [marks, setMarks] = useState<Marks>({});
+  const marksRef = useRef(marks);
+  const putMarks = (next: Marks) => {
+    marksRef.current = next;
+    setMarks(next);
+  };
+  useEffect(() => {
+    let live = true;
+    fetchMarks(seat.campaignId, seat.characterId).then(
+      (all) => live && putMarks(all),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [seat]);
+  /** The pages drawing mode changed; shown at once, saved page by page. Resolves false if any failed (those go back). */
+  const saveAllMarks = async (changes: Marks) => {
+    if (!seat.isMine) return false;
+    const before = marksRef.current;
+    putMarks({ ...before, ...changes });
+    const results = await Promise.allSettled(
+      Object.entries(changes).map(([key, m]) =>
+        track("marks", saveMarks(seat.campaignId, seat.characterId, key, m)).then(() => key),
+      ),
+    );
+    const lost = results.flatMap((r, i) => (r.status === "rejected" ? [Object.keys(changes)[i]] : []));
+    if (!lost.length) return true;
+    const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    failed(rejected.reason);
+    const back = { ...marksRef.current };
+    for (const key of lost) {
+      if (before[key]) back[key] = before[key];
+      else delete back[key];
+    }
+    putMarks(back);
+    return false;
+  };
+
+  // --- The journal's notes: this campaign's, the owner's to write -------------
+  const [notes, setNotes] = useState<Note[]>([]);
+  const notesRef = useRef(notes);
+  const putNotes = (list: Note[]) => {
+    notesRef.current = list;
+    setNotes(list);
+  };
+  useEffect(() => {
+    let live = true;
+    fetchNotes(seat.campaignId, seat.characterId).then(
+      (list) => live && putNotes(list),
+      (e) => live && failed(e),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per seat
+  }, [seat.campaignId, seat.characterId]);
+
+  // Edits not saved yet, per note, and the timers that will save them
+  const unsaved = useRef(new Map<number, NotePatch>());
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const flushNote = (id: number) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    const patch = unsaved.current.get(id);
+    unsaved.current.delete(id);
+    // The text stays on the page if saving fails; the toast says so
+    if (patch) track("notes", updateNote(id, patch)).catch(failed);
+  };
+  const editNote = (id: number, patch: NotePatch) => {
+    if (!seat.isMine) return;
+    putNotes(notesRef.current.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+    unsaved.current.set(id, { ...unsaved.current.get(id), ...patch });
+    clearTimeout(timers.current.get(id));
+    timers.current.set(
+      id,
+      setTimeout(() => flushNote(id), NOTE_SAVE_DELAY),
+    );
+  };
+  // Whatever is still waiting is saved on the way out
+  useEffect(() => {
+    const flushAll = () => [...unsaved.current.keys()].forEach(flushNote);
+    window.addEventListener("pagehide", flushAll);
+    return () => {
+      window.removeEventListener("pagehide", flushAll);
+      flushAll();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- flushNote only reads refs
+  }, []);
+  /** A new, empty note, saved at once; resolves to it (null if it failed) */
+  const addNote = async () => {
+    if (!seat.isMine) return null;
+    try {
+      const note = await track("notes", createNote(seat.campaignId, seat.characterId));
+      putNotes([...notesRef.current, note]);
+      return note;
+    } catch (e) {
+      failed(e);
+      return null;
+    }
+  };
+  const removeNote = (id: number) => {
+    if (!seat.isMine) return;
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    unsaved.current.delete(id);
+    const before = notesRef.current;
+    putNotes(before.filter((n) => n.id !== id));
+    track("notes", deleteNote(id)).catch((e) => {
+      putNotes(before);
+      failed(e);
+    });
+  };
+
+  /** Saves what's waiting for one note now (its Save button) */
+  const saveNote = (id: number) => flushNote(id);
+
+  // --- The notes' categories: the owner's own --------------------------------
+  const [categories, setCategories] = useState<NoteCategory[]>([]);
+  const categoriesRef = useRef(categories);
+  const putCategories = (list: NoteCategory[]) => {
+    categoriesRef.current = list;
+    setCategories(list);
+  };
+  useEffect(() => {
+    let live = true;
+    fetchNoteCategories(seat.campaignId, seat.characterId).then(
+      (list) => live && putCategories(list),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [seat.campaignId, seat.characterId]);
+  const addCategory = async (name: string) => {
+    if (!seat.isMine || !name.trim()) return null;
+    try {
+      const c = await createNoteCategory(seat.campaignId, seat.characterId, name);
+      putCategories([...categoriesRef.current, c]);
+      return c;
+    } catch (e) {
+      failed(e);
+      return null;
+    }
+  };
+  const renameCategory = (id: number, name: string) => {
+    if (!seat.isMine || !name.trim()) return;
+    const before = categoriesRef.current;
+    putCategories(before.map((c) => (c.id === id ? { ...c, name: name.trim() } : c)));
+    renameNoteCategory(id, name).catch((e) => {
+      putCategories(before);
+      failed(e);
+    });
+  };
+  /** Its notes stay, without a category */
+  const removeCategory = (id: number) => {
+    if (!seat.isMine) return;
+    const before = categoriesRef.current;
+    const notesBefore = notesRef.current;
+    putCategories(before.filter((c) => c.id !== id));
+    putNotes(notesBefore.map((n) => (n.category_id === id ? { ...n, category_id: null } : n)));
+    deleteNoteCategory(id).catch((e) => {
+      putCategories(before);
+      putNotes(notesBefore);
+      failed(e);
+    });
+  };
+
   // --- The player's options in this campaign --------------------------------
   const [settings, setSettings] = useState<PlayerSettings>(() => readSettings(seat.settings));
   const changeSettings = (patch: Partial<PlayerSettings>) => {
+    // The cover is the player's own: everyone else only looks at it
+    if (patch.cover && !seat.isMine) return;
     const before = settings;
     setSettings({ ...before, ...patch });
     // Only the player's own seat keeps them; a DM looking on changes their view only
@@ -176,6 +368,17 @@ const usePlaySession = ({
       )
       .on(
         "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "campaign_players", filter: `campaign_id=eq.${campaignId}` },
+        (e) => {
+          // Only the cover follows the player; the rest are each viewer's own choices
+          const row = e.new as Tables<"campaign_players">;
+          if (row.player !== seat.player) return;
+          const cover = readSettings(row.settings).cover;
+          setSettings((s) => ({ ...s, cover }));
+        },
+      )
+      .on(
+        "postgres_changes",
         { event: "*", schema: "public", table: "character_items", filter: `character_id=eq.${characterId}` },
         (e) => {
           if (pending.current.items) return;
@@ -191,6 +394,51 @@ const usePlaySession = ({
           setItems(next);
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "journal_notes", filter: `character_id=eq.${characterId}` },
+        (e) => {
+          // The owner is the only one who writes them, and has them already
+          if (seat.isMine) return;
+          const list = notesRef.current;
+          if (e.eventType === "DELETE") {
+            putNotes(list.filter((n) => n.id !== (e.old as Note).id));
+            return;
+          }
+          const row = e.new as Note;
+          if (row.campaign_id !== campaignId) return;
+          putNotes(list.some((n) => n.id === row.id) ? list.map((n) => (n.id === row.id ? row : n)) : [...list, row]);
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "journal_note_categories", filter: `character_id=eq.${characterId}` },
+        (e) => {
+          if (seat.isMine) return;
+          const list = categoriesRef.current;
+          if (e.eventType === "DELETE") {
+            putCategories(list.filter((c) => c.id !== (e.old as NoteCategory).id));
+            return;
+          }
+          const row = e.new as NoteCategory;
+          if (row.campaign_id !== campaignId) return;
+          putCategories(list.some((c) => c.id === row.id) ? list.map((c) => (c.id === row.id ? row : c)) : [...list, row]);
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "journal_marks", filter: `character_id=eq.${characterId}` },
+        (e) => {
+          // The owner draws them, and has them already
+          if (seat.isMine) return;
+          const row = (e.eventType === "DELETE" ? e.old : e.new) as { campaign_id: number; page_key: string; marks?: unknown };
+          if (row.campaign_id !== campaignId) return;
+          const next = { ...marksRef.current };
+          if (e.eventType === "DELETE") delete next[row.page_key];
+          else next[row.page_key] = readMarks(row.marks);
+          putMarks(next);
+        },
+      )
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
@@ -200,6 +448,8 @@ const usePlaySession = ({
   return {
     seat,
     loaded,
+    marks,
+    saveMarks: saveAllMarks,
     state,
     set,
     /** A change worked out from the latest state, for results that land later (a die still rolling) */
@@ -219,6 +469,15 @@ const usePlaySession = ({
     toggleBroken: (id: number) => changeItem(id, (r) => ({ ...r, broken: !r.broken })),
     toggleCarried: (id: number) => changeItem(id, (r) => ({ ...r, carried: !r.carried })),
     remove: (id: number) => changeItem(id, () => null),
+    notes,
+    addNote,
+    editNote,
+    saveNote,
+    removeNote,
+    categories,
+    addCategory,
+    renameCategory,
+    removeCategory,
   };
 };
 

@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { requireUser } from "@/lib/auth";
 import type { Json, TablesUpdate } from "@/lib/types/database.types";
+import { isEmpty, readMarks } from "@/lib/rules/journalMarks";
 
 const db = async () => createClient(await cookies());
 
@@ -112,4 +113,112 @@ export const setPlayerSettings = async (campaignId: number, settings: Record<str
   });
   if (error) throw error;
   return data;
+};
+
+// -----------------------------------------------------------------------------
+// The journal's notes: the player's own, for their character in a campaign.
+// The database lets only the character's owner write them; the DM reads.
+// -----------------------------------------------------------------------------
+
+export const fetchNotes = async (campaignId: number, characterId: number) => {
+  const { data, error } = await (await db())
+    .from("journal_notes")
+    .select()
+    .eq("campaign_id", campaignId)
+    .eq("character_id", characterId)
+    .order("created_at");
+  if (error) throw error;
+  return data;
+};
+
+/** A new, empty note; returns it */
+export const createNote = async (campaignId: number, characterId: number) => {
+  const { data, error } = await (await db())
+    .from("journal_notes")
+    .insert({ campaign_id: campaignId, character_id: characterId })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+};
+
+export const updateNote = async (
+  id: number,
+  patch: Pick<TablesUpdate<"journal_notes">, "title" | "body" | "category_id">,
+) => {
+  const { error } = await (await db()).from("journal_notes").update(patch).eq("id", id);
+  if (error) throw error;
+};
+
+export const deleteNote = async (id: number) => {
+  const { error } = await (await db()).from("journal_notes").delete().eq("id", id);
+  if (error) throw error;
+};
+
+// Ink and stickers on the journal's pages, one row per page. The database
+// lets only the character's owner write them; the DM reads.
+// -----------------------------------------------------------------------------
+
+/** Every page's marks, by page key */
+export const fetchMarks = async (campaignId: number, characterId: number) => {
+  const { data, error } = await (await db())
+    .from("journal_marks")
+    .select("page_key, marks")
+    .eq("campaign_id", campaignId)
+    .eq("character_id", characterId);
+  if (error) throw error;
+  return Object.fromEntries(data.map((r) => [r.page_key, readMarks(r.marks)]));
+};
+
+/** One page's marks; an empty page's row is removed */
+export const saveMarks = async (campaignId: number, characterId: number, pageKey: string, marks: unknown) => {
+  const clean = readMarks(marks);
+  const client = await db();
+  const key = { campaign_id: campaignId, character_id: characterId, page_key: pageKey.slice(0, 120) };
+  const { error } = isEmpty(clean)
+    ? await client
+        .from("journal_marks")
+        .delete()
+        .eq("campaign_id", key.campaign_id)
+        .eq("character_id", key.character_id)
+        .eq("page_key", key.page_key)
+    : await client.from("journal_marks").upsert({ ...key, marks: clean as unknown as Json });
+  if (error) throw error;
+};
+
+// The notes' categories, the player's own.
+// -----------------------------------------------------------------------------
+
+export const fetchNoteCategories = async (campaignId: number, characterId: number) => {
+  const { data, error } = await (await db())
+    .from("journal_note_categories")
+    .select()
+    .eq("campaign_id", campaignId)
+    .eq("character_id", characterId)
+    .order("created_at");
+  if (error) throw error;
+  return data;
+};
+
+export const createNoteCategory = async (campaignId: number, characterId: number, name: string) => {
+  const { data, error } = await (await db())
+    .from("journal_note_categories")
+    .insert({ campaign_id: campaignId, character_id: characterId, name: name.trim().slice(0, 80) })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+};
+
+export const renameNoteCategory = async (id: number, name: string) => {
+  const { error } = await (await db())
+    .from("journal_note_categories")
+    .update({ name: name.trim().slice(0, 80) })
+    .eq("id", id);
+  if (error) throw error;
+};
+
+export const deleteNoteCategory = async (id: number) => {
+  const { error } = await (await db()).from("journal_note_categories").delete().eq("id", id);
+  if (error) throw error;
 };

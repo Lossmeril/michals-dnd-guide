@@ -321,7 +321,7 @@ const DiceTray: React.FC<{
         </aside>
 
         {/* The tray */}
-        <section className="relative min-h-80 flex-1 overflow-hidden bg-[radial-gradient(ellipse_at_center,#27272a_0%,#09090b_80%)]">
+        <section className="felt relative min-h-80 flex-1 overflow-hidden">
           <div ref={trayRef} className="absolute inset-0" />
           {status === "loading" && <Notice>{t.loading}</Notice>}
           {(!animate || status === "failed") && !result && (
@@ -335,7 +335,7 @@ const DiceTray: React.FC<{
 };
 
 const Notice: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center text-sm text-zinc-500">{children}</p>
+  <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center text-sm text-white/60">{children}</p>
 );
 
 const ResultPanel: React.FC<{ setup: RollSetup; result: RollResult; recorded: boolean }> = ({

@@ -66,6 +66,11 @@ const Tile: React.FC<{ icon: React.ReactNode; label: string; children: React.Rea
   </div>
 );
 
+/** A column's heading, only when the tabs are columns */
+const ColumnHead: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <h2 className="hidden text-sm font-semibold text-zinc-300 @3xl:block">{children}</h2>
+);
+
 const CharacterPanel: React.FC<{
   rb: Rulebook;
   character: Tables<"characters">;
@@ -142,6 +147,16 @@ const CharacterPanel: React.FC<{
     dice.open(options[0].setup, { options });
   };
 
+  // A tab's content: shown when it's the open tab, always when the panel is wide enough for columns
+  const column = (which: Tab, gap: string) =>
+    twMerge(
+      "flex-col",
+      gap,
+      tab === which ? "flex" : "hidden",
+      // As columns, each is a card of its own
+      "@3xl:flex @3xl:rounded-2xl @3xl:border @3xl:border-line @3xl:bg-zinc-950/40 @3xl:p-4",
+    );
+
   const skills = skillsByPool(rb, build);
   const nameOf = (r: Tables<"character_items">) => r.name ?? itemName(rb.items, r.item_id ?? "");
   const supplies = inventory.filter(
@@ -149,7 +164,8 @@ const CharacterPanel: React.FC<{
   );
 
   return (
-    <Surface className="flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto overscroll-contain p-4 font-sans lg:w-[24rem] lg:shrink-0">
+    // A container: when the panel is wide (a tablet, with the journal in its own view), the tabs become columns
+    <Surface className="@container flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto overscroll-contain p-4 font-sans">
       {/* Who */}
       <header className="flex items-center gap-3">
         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-zinc-800">
@@ -216,11 +232,13 @@ const CharacterPanel: React.FC<{
           { value: "skills", label: t.tabs.skills },
           { value: "gear", label: t.tabs.gear },
         ]}
-        className="self-stretch [&>button]:flex-1"
+        className="self-stretch @3xl:hidden [&>button]:flex-1"
       />
 
-      {tab === "pools" && (
-        <>
+      {/* One tab at a time; when the panel is wide, Resources and Skills side by side and Equipment across the full width below */}
+      <div className="flex flex-col gap-4 @3xl:grid @3xl:grid-cols-2 @3xl:gap-6">
+      <div className={column("pools", "gap-4")}>
+          <ColumnHead>{t.tabs.pools}</ColumnHead>
           {POOLS.map((p) => (
             <PoolCard
               key={p}
@@ -257,11 +275,10 @@ const CharacterPanel: React.FC<{
             <Button variant="dark" onClick={() => setResting(true)}>{t.poorRest}</Button>
             <Button variant="dark" onClick={() => onChange(qualityRest(state))}>{t.qualityRest}</Button>
           </div>
-        </>
-      )}
+      </div>
 
-      {tab === "skills" && (
-        <div className="flex flex-col gap-3">
+        <div className={column("skills", "gap-3")}>
+          <ColumnHead>{t.tabs.skills}</ColumnHead>
           {POOLS.map((p) => {
             const list = skills[p];
             return (
@@ -286,10 +303,9 @@ const CharacterPanel: React.FC<{
             );
           })}
         </div>
-      )}
 
-      {tab === "gear" && (
-        <div className="flex flex-col gap-2">
+        <div className={twMerge(column("gear", "gap-2"), "@3xl:col-span-2")}>
+          <ColumnHead>{t.tabs.gear}</ColumnHead>
           {supplies.length > 0 && (
             <>
               <Overline tone="dark">{t.supplies}</Overline>
@@ -335,7 +351,7 @@ const CharacterPanel: React.FC<{
             ))}
           </ul>
         </div>
-      )}
+      </div>
 
       <ActionDialog
         pool={acting}

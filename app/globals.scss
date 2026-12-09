@@ -77,6 +77,7 @@
 
 html {
   // Ember, the default
+  --felt: #7f1d1d;
   --accent-d: #dc2626;
   --accent-l: #b91c1c;
   --title-d: #f87171;
@@ -87,6 +88,7 @@ html {
   --color-dnd-red-dark: var(--title-d);
 }
 html[data-theme="arcane"] {
+  --felt: #312e81;
   --accent-d: #6366f1;
   --accent-l: #4f46e5;
   --title-d: #a5b4fc;
@@ -94,6 +96,7 @@ html[data-theme="arcane"] {
   --tint: rgb(49 46 129 / 0.35);
 }
 html[data-theme="verdant"] {
+  --felt: #065f46;
   --accent-d: #059669;
   --accent-l: #047857;
   --title-d: #6ee7b7;
@@ -101,6 +104,7 @@ html[data-theme="verdant"] {
   --tint: rgb(6 78 59 / 0.3);
 }
 html[data-theme="gilded"] {
+  --felt: #78350f;
   --accent-d: #d97706;
   --accent-l: #b45309;
   --title-d: #fcd34d;
@@ -108,6 +112,7 @@ html[data-theme="gilded"] {
   --tint: rgb(120 53 15 / 0.3);
 }
 html[data-theme="dusk"] {
+  --felt: #581c87;
   --accent-d: #9333ea;
   --accent-l: #7e22ce;
   --title-d: #d8b4fe;
@@ -191,29 +196,87 @@ body:has(.full-bleed) footer {
   display: none;
 }
 
-/* The journal: leather binding, paper pages and the closed cover */
+/* The dice tray's felt: the photo's grain (greyscale) in the theme's --felt
+   colour, the same luminosity blend as the leather */
+.felt {
+  background: var(--felt) url("/img/new-web/textures/felt.webp") center / cover no-repeat;
+  background-blend-mode: luminosity;
+}
+
+/* The journal: leather binding, paper pages and the closed cover.
+   The leather takes its colour from --leather: the photo's lightness over the
+   colour's hue (luminosity blend), so it stays leather. Brown is the photo as is. */
+.book-binding,
+.book-cover {
+  --leather: #2a1a12;
+  --leather-blend: normal;
+  background-color: var(--leather);
+  background-image: url("/img/new-web/textures/leather.webp");
+  background-size: cover;
+  background-blend-mode: var(--leather-blend);
+}
 .book-binding {
-  background: #2a1a12 url("/img/new-web/textures/leather.webp") center / cover;
+  background-position: center;
 }
 .book-cover {
-  background: #2a1a12 url("/img/new-web/textures/leather.webp") 30% center / cover;
+  background-position: 30% center;
   box-shadow:
     inset 0 0 0 1px rgb(0 0 0 / 0.5),
     inset 10px 0 18px -6px rgb(0 0 0 / 0.6),
     0 18px 40px -10px rgb(0 0 0 / 0.7);
 }
-/* Gold leaf lettering: a gradient behind clipped text, no filters */
-.gold-leaf {
-  background: linear-gradient(172deg, #ecd69c 0%, #cba659 24%, #a67f3b 50%, #d3b068 72%, #b28c47 100%);
+[data-leather="black"] { --leather: #2b2b2e; --leather-blend: luminosity; }
+[data-leather="crimson"] { --leather: #8c1a1a; --leather-blend: luminosity; }
+[data-leather="green"] { --leather: #1f5a35; --leather-blend: luminosity; }
+[data-leather="navy"] { --leather: #1d3466; --leather-blend: luminosity; }
+[data-leather="plum"] { --leather: #5c2457; --leather-blend: luminosity; }
+
+/* Leaf (gold or silver) for the cover's lettering, frame and symbol: a gradient
+   behind clipped text or a masked symbol, no filters. --leaf-line is the solid
+   colour for the frame and the rule. */
+.book-cover,
+[data-leaf] {
+  --leaf: linear-gradient(172deg, #ecd69c 0%, #cba659 24%, #a67f3b 50%, #d3b068 72%, #b28c47 100%);
+  --leaf-line: #b28c47;
+}
+[data-leaf="silver"] {
+  --leaf: linear-gradient(172deg, #f4f4f2 0%, #c4c6c8 24%, #8e9195 50%, #d6d8da 72%, #a3a6aa 100%);
+  --leaf-line: #a3a6aa;
+}
+.leaf {
+  background: var(--leaf);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+/* A symbol in leaf: the gradient showing through the symbol's shape */
+.leaf-symbol {
+  background: var(--leaf);
+  -webkit-mask: var(--symbol) center / contain no-repeat;
+  mask: var(--symbol) center / contain no-repeat;
 }
 
 /* A page of the journal: always 2 : 3 (the border's own shape), the border
    laid over it at 30% and the text scrolling inside. */
 .book-page {
   overflow: hidden;
+  container-type: size;
+}
+/* The text area carries its own copy of the page's parchment, lined up with
+   it, because its fade (a mask) isolates what's inside: pictures can only
+   multiply with a background inside the same group. The page's parchment is
+   the photo (1000 × 1712) scaled to the page's width and centred, and the
+   text area sits 6% in and 5.5% down (the classes on it in journal.tsx), so
+   this lands on exactly the same spot. Where the text fades, the page's own
+   parchment shows, which is the same picture. */
+.book-page .page-scroll {
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp") no-repeat;
+  background-size: 100cqw auto;
+  background-position: 0 calc(50cqh - 85.6cqw);
+}
+/* Pictures on a page multiply with the parchment */
+.page-scroll img {
+  mix-blend-mode: multiply;
 }
 /* The stack of pages under a journal page: VVD's open spread, each page showing its own half */
 .book-stack {
@@ -235,10 +298,10 @@ body:has(.full-bleed) footer {
   scrollbar-color: rgb(74 65 56 / 0.3) transparent;
 }
 .page-scroll[data-more-above] {
-  --fade-above: 3.5rem;
+  --fade-above: calc(5.5% + 3.5rem);
 }
 .page-scroll[data-more-below] {
-  --fade-below: 3.5rem;
+  --fade-below: calc(5.5% + 3.5rem);
 }
 .page-scroll::-webkit-scrollbar {
   width: 6px;
@@ -249,6 +312,90 @@ body:has(.full-bleed) footer {
 }
 .page-scroll::-webkit-scrollbar-track {
   background: transparent;
+}
+/* The tarot font, for the names on tarot cards */
+@font-face {
+  font-family: "Tarotheque";
+  src: url("/fonts/Tarotheque-Michal.otf") format("opentype");
+  font-display: swap;
+}
+/* A tarot card (the character's portrait, a class): the card at 3 : 5 in the
+   hand-drawn frame (frame-tarot.png, a black line on transparent) stretched
+   with border-image so its corners keep their shape; the picture takes what
+   the black line and the name's strip leave. Frame, padding and line are
+   variables, thinner on small cards. */
+.tarot-card {
+  --tarot-frame: 10px;
+  --tarot-pad: 7px;
+  --tarot-line: 2px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 3 / 5;
+  padding: var(--tarot-pad);
+  container-type: inline-size;
+}
+.tarot-card-small {
+  --tarot-frame: 5px;
+  --tarot-pad: 3px;
+  --tarot-line: 1px;
+}
+/* The portrait: as wide as the page allows */
+.tarot-portrait {
+  width: min(82cqw, calc(100cqh * 3 / 5));
+}
+.tarot-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: var(--tarot-frame) solid transparent;
+  border-image: url("/img/new-web/frame-tarot.png") 40 / var(--tarot-frame) stretch;
+  opacity: 0.85;
+  mix-blend-mode: multiply;
+}
+/* A locked class: grey and faint. Set on the picture, the line and the name
+   rather than the card, since opacity or a filter on the card would isolate
+   it and the picture couldn't multiply with the page. */
+.tarot-faded img {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+.tarot-faded::after,
+.tarot-faded figcaption {
+  opacity: 0.35;
+}
+.tarot-line {
+  border-top: var(--tarot-line) solid #000;
+}
+/* The name's strip: one size and one baseline for every name. Sized as if
+   every name had accents: Tarotheque's accented capitals reach 0.96 em, so
+   0.9 / 0.9615 × the strip's height puts their top 5% below the strip's top
+   and the baseline 5% above its bottom; plain capitals (0.75 em, about 70%
+   of the strip) sit on that baseline with room above. Letters below the line
+   (J drops 0.36 em) hang past the strip. With line-height 1 the baseline is
+   0.7355 em below the line's top. */
+.tarot-name {
+  --strip: 14cqw;
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: flex-start;
+  height: var(--strip);
+  overflow: visible;
+  white-space: nowrap;
+  font-family: "Tarotheque", var(--font-libre-baskerville);
+  font-size: calc(var(--strip) * 0.9 / 0.9615);
+  line-height: 1;
+  text-transform: uppercase;
+  color: #000;
+}
+.tarot-name > span {
+  display: inline-block;
+  position: relative;
+  top: calc(var(--strip) * 0.95 - 0.7355em);
+  transform-origin: center;
 }
 .book-page::after {
   content: "";
@@ -603,4 +750,39 @@ body:has(.full-bleed) footer {
     margin: 0;
     max-width: none;
   }
+}
+/* Stickers on a journal page stay stickers: they don't multiply like the pictures printed on it */
+.page-scroll .ink-sticker img {
+  mix-blend-mode: normal;
+}
+/* A turned page: the new pages slide in from the side they came from */
+@keyframes page-in-next {
+  from {
+    opacity: 0;
+    transform: translateX(4%);
+  }
+}
+@keyframes page-in-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-4%);
+  }
+}
+.page-in-next {
+  animation: page-in-next 0.22s ease-out;
+}
+.page-in-prev {
+  animation: page-in-prev 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-in-next,
+  .page-in-prev {
+    animation: none;
+  }
+}
+/* A page's buttons and fields always stay above its ink and stickers (the
+   ink layer is z-10), so a drawing or a sticker never covers one */
+.page-scroll :where(button, a, input, select, textarea, [contenteditable]):not(.absolute) {
+  position: relative;
+  z-index: 20;
 }

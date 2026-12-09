@@ -1,9 +1,9 @@
 "use client";
 
-// The journal's front and equipment pages. Information first: everything the
-// player may need at the table, set like a printed page, no decoration.
+// The journal's character and equipment pages. Information first: everything
+// the player may need at the table, set like a printed page, no decoration.
 
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import MarkdownText from "@/components/ui/markdownText";
 import { isArmourPiece } from "@/lib/rules/armour";
@@ -68,15 +68,117 @@ const RuleLine: React.FC<{ rule: ItemRule }> = ({ rule }) => (
 );
 
 // -----------------------------------------------------------------------------
-// The front: who the character is
+// A section's pages
 // -----------------------------------------------------------------------------
 
-export const frontPages = (
+/** One page of the journal: its title (for the contents) and what's on it */
+export type JournalPage = {
+  id: string;
+  title: string;
+  /** Pages of one group (a class) show under its name in the contents */
+  group?: string;
+  body: React.ReactNode;
+  /** The body fills the page instead of scrolling (the portrait) */
+  fill?: boolean;
+  /** False: left out of the contents (the portrait) */
+  listed?: boolean;
+};
+
+// -----------------------------------------------------------------------------
+// Character: the portrait, who they are, and their story
+// -----------------------------------------------------------------------------
+
+/** How much of the strip's width the name may take before it's squeezed */
+const WIDTH_FILL = 0.92;
+
+/**
+ * The name on the tarot card, in capitals at one size and on one baseline
+ * for every name (the CSS sets both: room above for accents, the letters
+ * sitting low; J and Q may hang below). A name too long for the strip is
+ * squeezed sideways rather than shrunk, measured when the strip changes size
+ * or the font loads.
+ */
+const TarotName: React.FC<{ name: string }> = ({ name }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
+  const [squeeze, setSqueeze] = useState(1);
+  useEffect(() => {
+    const fit = () => {
+      if (!box.current || !text.current) return;
+      const room = box.current.clientWidth * WIDTH_FILL;
+      const natural = text.current.offsetWidth;
+      const next = natural > room ? room / natural : 1;
+      setSqueeze((s) => (Math.abs(s - next) < 0.005 ? s : next));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (box.current) ro.observe(box.current);
+    document.fonts.load('16px "Tarotheque"').then(fit);
+    return () => ro.disconnect();
+  }, [name]);
+  return (
+    <div ref={box} className="tarot-name">
+      <span ref={text} style={squeeze < 1 ? { transform: `scaleX(${squeeze})` } : undefined}>
+        {name}
+      </span>
+    </div>
+  );
+};
+
+/** 1–5 (class levels) in Roman numerals; anything else as it is */
+export const roman = (n: number) => ["", "I", "II", "III", "IV", "V"][n] ?? String(n);
+
+/** A class's name on its tarot card: the level in Roman numerals after a middle dot (Juggler · V); the name alone without a level */
+export const classCardName = (name: string, level: number) => (level ? `${name} · ${roman(level)}` : name);
+
+/**
+ * A tarot card: the picture above a black line and the name below it in
+ * Tarotheque, at 3 : 5 in the hand-drawn frame. The width comes from
+ * `className`; `small` thins the frame and the line. The initials of `name`
+ * stand in for a missing picture.
+ */
+export const TarotCard: React.FC<{
+  image?: string | null;
+  name: string;
+  small?: boolean;
+  /** Grey and faint (a locked class); the picture still multiplies */
+  faded?: boolean;
+  className?: string;
+}> = ({ image, name, small, faded, className }) => (
+  <figure className={twMerge("tarot-card", small && "tarot-card-small", faded && "tarot-faded", className)}>
+    <div className="min-h-0 flex-1 overflow-hidden">
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
+      ) : (
+        <div className="libre flex h-full w-full items-center justify-center text-[30cqw] font-bold text-dnd-ink/40">
+          {name
+            .split(/\s+/)
+            .map((w) => w[0])
+            .slice(0, 2)
+            .join("")}
+        </div>
+      )}
+    </div>
+    <figcaption className="tarot-line">
+      <TarotName name={name} />
+    </figcaption>
+  </figure>
+);
+
+/** The character as a tarot card, as big as the page allows (with a margin) */
+const Portrait: React.FC<{ character: Tables<"characters"> }> = ({ character }) => (
+  <div className="flex h-full items-center justify-center [container-type:size]">
+    <TarotCard image={character.image_url} name={character.name} className="tarot-portrait" />
+  </div>
+);
+
+export const characterPages = (
   rb: Rulebook,
   build: Build,
   character: Tables<"characters">,
   dict: Dict,
-) => {
+): JournalPage[] => {
   const t = dict.play.journal;
   const race = rb.races.find((r) => r.id === build.raceId);
   const background = rb.backgrounds.find((b) => b.id === build.backgroundId);
@@ -90,38 +192,27 @@ export const frontPages = (
     .map((id) => rb.traits.find((t) => t.id === id))
     .filter((t) => t !== undefined);
 
-  const left = (
+  const details = (
     <>
-      <RunningHead>{t.journal}</RunningHead>
-      <div className="mb-4 flex gap-4">
-        {character.image_url && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={character.image_url}
-            alt=""
-            decoding="async"
-            className="h-40 w-30 shrink-0 rounded-sm border border-dnd-gold object-cover object-top"
-          />
-        )}
-        <div className="min-w-0">
-          <PageTitle sub={t.levelN(character.level)}>{character.name}</PageTitle>
-          <Facts
-            rows={[
-              [t.race, race?.name],
-              [t.classes, classes.map((c) => `${c.name} ${build.classes[c.id]}`).join(", ")],
-              [t.background, background && `${background.name}${variant?.label ? `, ${variant.label}` : ""}`],
-              [t.speed, race && `${race.speed} m`],
-            ]}
-          />
-        </div>
-      </div>
+      <RunningHead>{t.character}</RunningHead>
+      <PageTitle sub={t.levelN(character.level)}>{character.name}</PageTitle>
       <Facts
         rows={[
-          [t.languages, languages],
-          [t.knows, background?.known_settings],
-          [t.wears, character.clothes],
+          [t.race, race?.name],
+          [t.classes, classes.map((c) => `${c.name} ${build.classes[c.id]}`).join(", ")],
+          [t.background, background && `${background.name}${variant?.label ? `, ${variant.label}` : ""}`],
+          [t.speed, race && `${race.speed} m`],
         ]}
       />
+      <div className="mt-4">
+        <Facts
+          rows={[
+            [t.languages, languages],
+            [t.knows, background?.known_settings],
+            [t.wears, character.clothes],
+          ]}
+        />
+      </div>
       {character.personality && (
         <>
           <SubHead className="mt-5">{t.personality}</SubHead>
@@ -140,7 +231,7 @@ export const frontPages = (
           <SubHead className="mt-5">{t.traits}</SubHead>
           <ul className="space-y-2">
             {traits.map((t) => (
-              <li key={t.id} className="">
+              <li key={t.id}>
                 <strong className="libre text-dnd-red">{t.name}.</strong>{" "}
                 <span className="text-emerald-800">+ {t.upside}</span>{" "}
                 <span className="text-dnd-red-dark">− {t.downside}</span>
@@ -152,7 +243,7 @@ export const frontPages = (
     </>
   );
 
-  const right = (
+  const backstory = (
     <>
       <RunningHead>{t.backstory}</RunningHead>
       {character.backstory ? (
@@ -163,7 +254,11 @@ export const frontPages = (
     </>
   );
 
-  return { left, right };
+  return [
+    { id: "portrait", title: t.portrait, body: <Portrait character={character} />, fill: true, listed: false },
+    { id: "details", title: t.details, body: details },
+    { id: "backstory", title: t.backstory, body: backstory },
+  ];
 };
 
 // -----------------------------------------------------------------------------
@@ -198,7 +293,7 @@ const InventoryLine: React.FC<{ row: Row; item?: Item; t: Dict["play"]["journal"
   );
 };
 
-export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dict: Dict) => {
+export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dict: Dict): JournalPage[] => {
   const t = dict.play.journal;
   const lang = dict.lang;
   const itemOf = (row: Row) => rb.items.find((i) => i.id === row.item_id);
@@ -313,5 +408,8 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
     </>
   );
 
-  return { left, right };
+  return [
+    { id: "in-effect", title: t.inEffect, body: left },
+    { id: "inventory", title: t.inventory, body: right },
+  ];
 };

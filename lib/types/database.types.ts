@@ -855,6 +855,139 @@ export type Database = {
         }
         Relationships: []
       }
+      journal_marks: {
+        Row: {
+          campaign_id: number
+          character_id: number
+          marks: Json
+          page_key: string
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: number
+          character_id: number
+          marks?: Json
+          page_key: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: number
+          character_id?: number
+          marks?: Json
+          page_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_marks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_marks_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journal_note_categories: {
+        Row: {
+          campaign_id: number
+          character_id: number
+          created_at: string
+          id: number
+          name: string
+        }
+        Insert: {
+          campaign_id: number
+          character_id: number
+          created_at?: string
+          id?: never
+          name: string
+        }
+        Update: {
+          campaign_id?: number
+          character_id?: number
+          created_at?: string
+          id?: never
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_note_categories_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_note_categories_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journal_notes: {
+        Row: {
+          body: string
+          campaign_id: number
+          category_id: number | null
+          character_id: number
+          created_at: string
+          id: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          campaign_id: number
+          category_id?: number | null
+          character_id: number
+          created_at?: string
+          id?: never
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          campaign_id?: number
+          category_id?: number | null
+          character_id?: number
+          created_at?: string
+          id?: never
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_notes_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "journal_note_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_notes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_notes_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       language_relations: {
         Row: {
           language_id: string
@@ -1329,6 +1462,10 @@ export type Database = {
           id: string
           role: Database["public"]["Enums"]["user_role"]
         }[]
+      }
+      owns_seat: {
+        Args: { p_campaign_id: number; p_character_id: number }
+        Returns: boolean
       }
       set_signup_password: {
         Args: { p_password: string }

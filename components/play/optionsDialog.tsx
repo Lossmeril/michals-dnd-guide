@@ -1,7 +1,7 @@
 "use client";
 
 // The player's options in a campaign: things that would only clutter the
-// book. Round silver for now; the book's leather, leaf and cover text later.
+// book: round silver, 3D dice and the theme. The cover has its own dialog.
 
 import Modal from "@/components/ui/modal";
 import Alert from "@/components/ui/alert";

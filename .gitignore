@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Source art (big originals; the app uses the converted copies in public)
+/assets-src/
