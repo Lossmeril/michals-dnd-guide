@@ -4,21 +4,27 @@
 // Theme tokens
 // =============================================================================
 
+// The dnd-* colours are the app's palette. They default to the dark app
+// (zinc greys, a clear red), and .paper switches them back to parchment for
+// what's read like a book: rulebook pages, the journal, stat blocks, the
+// printed sheet. Components use the same classes on both grounds.
 @theme {
-  --color-dnd-red: oklch(44.4% 0.177 26.899);
-  --color-dnd-red-dark: #68211b;
-  --color-dnd-gold: #cdb37a;
-  --color-dnd-ink: #4a4138;
+  --color-dnd-red: #dc2626;
+  --color-dnd-red-dark: #f87171;
+  --color-dnd-gold: #3f3f46;
+  --color-dnd-ink: #d4d4d8;
 
-  --color-dnd-bg: #fff7df;
+  --color-dnd-bg: #18181b;
+  // Inputs and other white-on-paper fields
+  --color-dnd-field: #09090b;
 
-  // The app around the page: a dark desk the parchment lies on
+  // The ground behind everything
   --color-app: #0c0c10;
-  --color-skeleton: #cbc8bc;
+  --color-skeleton: #27272a;
 
-  --color-dnd-accent-red: #edabab;
-  --color-dnd-accent-yellow: #f5ebd1;
-  --color-dnd-accent-green: #d1e2b6;
+  --color-dnd-accent-red: #3f1d1d;
+  --color-dnd-accent-yellow: #2c2717;
+  --color-dnd-accent-green: #1b2a20;
 
   --color-body: palevioletred;
   --color-soul: mediumslateblue;
@@ -37,6 +43,21 @@
   --font-merriweather: "Merriweather", serif;
 }
 
+// Parchment: the palette of the printed rulebook
+.paper {
+  --color-dnd-red: oklch(44.4% 0.177 26.899);
+  --color-dnd-red-dark: #68211b;
+  --color-dnd-gold: #cdb37a;
+  --color-dnd-ink: #4a4138;
+  --color-dnd-bg: #fff7df;
+  --color-dnd-field: #ffffff;
+  --color-skeleton: #cbc8bc;
+  --color-dnd-accent-red: #edabab;
+  --color-dnd-accent-yellow: #f5ebd1;
+  --color-dnd-accent-green: #d1e2b6;
+  color: var(--color-dnd-ink);
+}
+
 // =============================================================================
 // Base styles
 // =============================================================================
@@ -48,7 +69,7 @@
 
   ::selection,
   ::-moz-selection {
-    background: var(--color-dnd-accent-red);
+    background: #edabab;
     color: black;
     text-shadow: none;
   }
@@ -105,14 +126,14 @@
   input,
   select,
   textarea {
-    @apply bg-white rounded-lg border border-dnd-gold/70 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-dnd-red/40 focus:border-dnd-red;
+    @apply bg-dnd-field rounded-lg border border-dnd-gold px-3 py-2 focus:outline-none focus:ring-2 focus:ring-dnd-red/40 focus:border-dnd-red;
   }
 
   // Plain buttons are the primary action; components/ui/button.tsx has the rest
   button,
   a.button,
   label.button {
-    @apply inline-flex items-center justify-center gap-1.5 bg-dnd-red text-white px-4 py-2 text-sm font-sans font-medium rounded-lg hover:bg-dnd-red-dark transition-colors duration-150 hover:cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 bg-dnd-red text-white px-4 py-2 text-sm font-sans font-medium rounded-lg hover:bg-dnd-red/85 transition-colors duration-150 hover:cursor-pointer;
   }
   // Every button fades out while it can't be used
   button:disabled {
@@ -134,18 +155,6 @@
   // On a <button>, drop the red pill it would otherwise get
   button.button-link {
     @apply bg-transparent hover:bg-transparent p-0 rounded-none;
-  }
-
-  // -------------------------------------
-  // The page: a parchment sheet on the dark ground (components/layout/mainBox.tsx).
-  // A page that brings its own ground (the play view, the printable sheet)
-  // marks its root .full-bleed, and the sheet steps aside.
-  // -------------------------------------
-  .page-sheet {
-    @apply bg-dnd-bg text-dnd-ink rounded-2xl border border-dnd-gold/40 shadow-2xl shadow-black/50 p-5 sm:p-8 lg:p-12 xl:p-16;
-  }
-  .page-sheet:has(> .full-bleed) {
-    @apply bg-transparent border-0 shadow-none p-0;
   }
 
   // -------------------------------------
@@ -352,12 +361,6 @@
   body,
   html {
     background: white;
-  }
-  .page-sheet {
-    background: none;
-    border: 0;
-    box-shadow: none;
-    padding: 0;
   }
   // Keep the parchment and resource colours on paper
   .stat-block {

@@ -38,8 +38,8 @@ const Card: React.FC<CardProps> = ({
           )}
         />
       ) : (
-        <div className="w-full h-48 bg-gray-200 border-b border-b-gray-300 flex items-center justify-center">
-          <FaImage aria-hidden className="text-gray-400 text-4xl" />
+        <div className="w-full h-48 bg-dnd-field border-b border-b-dnd-gold flex items-center justify-center">
+          <FaImage aria-hidden className="text-dnd-ink/30 text-4xl" />
         </div>
       )}
       <div className="p-4">

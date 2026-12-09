@@ -6,7 +6,7 @@ import { twMerge } from "tailwind-merge";
 
 const VARIANTS = {
   /** The main action, on any surface */
-  primary: "bg-dnd-red text-white hover:bg-dnd-red-dark border border-transparent",
+  primary: "bg-dnd-red text-white hover:bg-dnd-red/85 border border-transparent",
   /** The lesser of two actions, on parchment */
   secondary: "bg-transparent text-dnd-red border border-dnd-red/60 hover:bg-dnd-red/10",
   /** Quiet, on parchment */

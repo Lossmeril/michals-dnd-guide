@@ -5,7 +5,8 @@
 // points avert a hit, or when the Scar comes from a hit's damage.
 
 import { useState } from "react";
-import { RESOURCE_NAMES } from "@/lib/rules/format";
+import { useDict } from "@/lib/i18n/client";
+import { resourceName } from "@/lib/rules/format";
 import {
   exhaustCost,
   SCAR_POINTS,
@@ -48,6 +49,8 @@ const Form: React.FC<{
   onClose: () => void;
   onApply: (pool: Pool, action: PoolAction) => void;
 }> = ({ pool, view, dangerLevel, armourRating, onClose, onApply }) => {
+  const dict = useDict();
+  const t = dict.play.dialog;
   const isBody = pool === "body";
   const [mode, setMode] = useState<Mode>("exhaust");
   // Exhaust
@@ -59,7 +62,7 @@ const Form: React.FC<{
   const [damage, setDamage] = useState(4);
   const [note, setNote] = useState("");
 
-  const name = RESOURCE_NAMES[pool];
+  const name = resourceName(pool, dict.lang);
   const cost = exhaustCost(amount, armourRating, isBody && hit);
   const missing = Math.max(0, cost - view.fresh);
   // One Scar covers the rest: each level gives 2 points
@@ -77,11 +80,11 @@ const Form: React.FC<{
       isOpen
       onClose={onClose}
       title={name}
-      description={`${view.fresh} of ${view.size} points left · Danger Level ${dangerLevel}`}
+      description={`${dict.play.pointsLeft(view.fresh, view.size)} · ${dict.play.dangerLevel} ${dangerLevel}`}
       footer={
         <>
           <Button variant="dark-ghost" onClick={onClose}>
-            Cancel
+            {dict.play.cancel}
           </Button>
           {mode === "exhaust" ? (
             missing > 0 ? (
@@ -91,11 +94,11 @@ const Form: React.FC<{
                   apply({ kind: "exhaust-and-scar", amount: view.fresh, level: coverLevel, note })
                 }
               >
-                Exhaust {view.fresh}, Scar {coverLevel}
+                {t.exhaustAndScar(view.fresh, coverLevel)}
               </Button>
             ) : (
               <Button variant="light" onClick={() => apply({ kind: "exhaust", amount: cost })} disabled={cost === 0}>
-                Exhaust {cost}
+                {t.exhaustN(cost)}
               </Button>
             )
           ) : (
@@ -104,7 +107,7 @@ const Form: React.FC<{
               onClick={() => apply({ kind: "scar", level: scarLevel, note })}
               disabled={scarLevel === 0}
             >
-              {scarLevel > 0 ? `Take a level-${scarLevel} Scar` : "Absorbed"}
+              {scarLevel > 0 ? t.takeScar(scarLevel) : t.absorbed}
             </Button>
           )}
         </>
@@ -114,8 +117,8 @@ const Form: React.FC<{
         value={mode}
         onChange={setMode}
         options={[
-          { value: "exhaust", label: "Exhaust" },
-          { value: "scar", label: "Scar" },
+          { value: "exhaust", label: t.exhaust },
+          { value: "scar", label: t.scar },
         ]}
         className="self-start"
       />
@@ -123,21 +126,20 @@ const Form: React.FC<{
       {mode === "exhaust" ? (
         <>
           <div className="flex items-center justify-between">
-            <Overline tone="dark">Points to exhaust</Overline>
-            <NumberStepper tone="dark" value={amount} onChange={setAmount} min={0} max={20} label="Points to exhaust" />
+            <Overline tone="dark">{t.pointsToExhaust}</Overline>
+            <NumberStepper tone="dark" value={amount} onChange={setAmount} min={0} max={20} label={t.pointsToExhaust} />
           </div>
           {isBody && (
             <label className="flex items-center gap-2 text-sm text-zinc-300">
               <input type="checkbox" checked={hit} onChange={(e) => setHit(e.target.checked)} className="accent-zinc-100" />
-              Averting a hit (armour −{armourRating}, at least 1)
+              {t.avertingHit(armourRating)}
             </label>
           )}
-          {cost !== amount && <Alert tone="dark">Armour takes it down to {cost}.</Alert>}
+          {cost !== amount && <Alert tone="dark">{t.armourTakes(cost)}</Alert>}
           {missing > 0 && (
             <Alert tone="dark" kind={overflows(coverLevel) ? "danger" : "warning"}>
-              {view.fresh} left, {missing} short. A level-{coverLevel} Scar gives {coverLevel * SCAR_POINTS}{" "}
-              points to cover the rest; anything over is lost.
-              {overflows(coverLevel) && " It's bigger than the boxes left: the pool overflows and dying begins."}
+              {t.short(view.fresh, missing, coverLevel, coverLevel * SCAR_POINTS)}
+              {overflows(coverLevel) && t.overflowsToo}
             </Alert>
           )}
         </>
@@ -148,8 +150,8 @@ const Form: React.FC<{
               value={fromHit ? "hit" : "level"}
               onChange={(v) => setFromHit(v === "hit")}
               options={[
-                { value: "level", label: "By level" },
-                { value: "hit", label: "From a hit" },
+                { value: "level", label: t.byLevel },
+                { value: "hit", label: t.fromHit },
               ]}
               className="self-start"
             />
@@ -157,25 +159,23 @@ const Form: React.FC<{
           {isBody && fromHit ? (
             <>
               <div className="flex items-center justify-between">
-                <Overline tone="dark">Damage roll</Overline>
-                <NumberStepper tone="dark" value={damage} onChange={setDamage} min={0} max={40} label="Damage roll" />
+                <Overline tone="dark">{t.damageRoll}</Overline>
+                <NumberStepper tone="dark" value={damage} onChange={setDamage} min={0} max={40} label={t.damageRoll} />
               </div>
               <Alert tone="dark">
-                ({damage} − armour {armourRating}) ÷ 2, rounded up ={" "}
-                {scarLevel > 0 ? `a level-${scarLevel} Scar` : "absorbed, no Scar"}.
+                {t.hitMaths(damage, armourRating, scarLevel)}
               </Alert>
             </>
           ) : (
             <div className="flex items-center justify-between">
-              <Overline tone="dark">Scar level</Overline>
-              <NumberStepper tone="dark" value={level} onChange={setLevel} min={1} max={20} label="Scar level" />
+              <Overline tone="dark">{t.scarLevel}</Overline>
+              <NumberStepper tone="dark" value={level} onChange={setLevel} min={1} max={20} label={t.scarLevel} />
             </div>
           )}
-          <Alert tone="dark">Taken to avert a failure, it gives {SCAR_POINTS} points to spend at once.</Alert>
+          <Alert tone="dark">{t.scarPoints(SCAR_POINTS)}</Alert>
           {overflows(scarLevel) && (
             <Alert tone="dark" kind="danger">
-              Only {view.open} {view.open === 1 ? "box is" : "boxes are"} open: the Scar overflows the pool and
-              dying begins.
+              {t.overflow(view.open)}
             </Alert>
           )}
         </>
@@ -183,11 +183,11 @@ const Form: React.FC<{
 
       {(mode === "scar" || missing > 0) && (
         <label className="flex flex-col gap-1">
-          <Overline tone="dark">What happened</Overline>
+          <Overline tone="dark">{t.whatHappened}</Overline>
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={pool === "body" ? "Slashed arm" : pool === "soul" ? "Nightmares" : "Mocked in the square"}
+            placeholder={t.placeholders[pool]}
             className="h-9 rounded-lg border border-white/10 bg-zinc-950 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-2 focus:outline-zinc-400"
           />
         </label>

@@ -10,14 +10,15 @@ import { setLang } from "@/lib/i18n/actions";
 import { useDict, useLang } from "@/lib/i18n/client";
 import { LANG_NAMES, LANGS } from "@/lib/i18n/localize";
 
-const LangSwitch = () => {
+/** Flags side by side, or stacked in the collapsed sidebar */
+const LangSwitch = ({ vertical = false }: { vertical?: boolean }) => {
   const current = useLang();
   const dict = useDict();
   const router = useRouter();
   const [pending, start] = useTransition();
 
   return (
-    <div role="group" aria-label={dict.site.language} className="flex items-center gap-1">
+    <div role="group" aria-label={dict.site.language} className={twMerge("flex items-center gap-1", vertical && "flex-col")}>
       {LANGS.map((lang) => (
         <button
           key={lang}
@@ -32,7 +33,7 @@ const LangSwitch = () => {
             })
           }
           className={twMerge(
-            "p-1 rounded-sm border-2 bg-transparent transition",
+            "p-1 rounded-sm border-2 bg-transparent hover:bg-transparent transition",
             lang === current
               ? "border-dnd-red"
               : "border-transparent opacity-50 grayscale hover:opacity-100 hover:grayscale-0",

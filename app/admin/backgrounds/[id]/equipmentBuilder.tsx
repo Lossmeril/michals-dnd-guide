@@ -88,7 +88,7 @@ const EntryRow: React.FC<{
           {entry.items.map((id) => (
             <span
               key={id}
-              className="inline-flex items-center gap-1 rounded-full border border-dnd-gold bg-white/50 px-2 py-0.5 text-xs"
+              className="inline-flex items-center gap-1 rounded-full border border-dnd-gold bg-dnd-field/50 px-2 py-0.5 text-xs"
             >
               {items.find((i) => i.id === id)?.name ?? id}
               <button

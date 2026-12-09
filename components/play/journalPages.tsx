@@ -16,12 +16,9 @@ import {
 } from "@/lib/rules/character";
 import { groupByBundle, itemName } from "@/lib/rules/equipment";
 import { damageTypeName, formatCoins } from "@/lib/rules/format";
-import {
-  rulesOf,
-  UNARMED_RULE,
-  type ItemRule,
-} from "@/lib/rules/weaponRules";
+import { rulesOf, unarmedRule, type ItemRule } from "@/lib/rules/weaponRules";
 import type { Tables } from "@/lib/types/database.types";
+import type { Dict } from "@/lib/i18n/dictionaries";
 
 type Item = Tables<"items">;
 type Row = Tables<"character_items">;
@@ -76,7 +73,9 @@ export const frontPages = (
   rb: Rulebook,
   build: Build,
   character: Tables<"characters">,
+  dict: Dict,
 ) => {
+  const t = dict.play.journal;
   const race = rb.races.find((r) => r.id === build.raceId);
   const background = rb.backgrounds.find((b) => b.id === build.backgroundId);
   const variant = backgroundVariant(rb, build);
@@ -91,7 +90,7 @@ export const frontPages = (
 
   const left = (
     <>
-      <RunningHead>Journal</RunningHead>
+      <RunningHead>{t.journal}</RunningHead>
       <div className="mb-4 flex gap-4">
         {character.image_url && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -103,33 +102,33 @@ export const frontPages = (
           />
         )}
         <div className="min-w-0">
-          <PageTitle sub={`Level ${character.level}`}>{character.name}</PageTitle>
+          <PageTitle sub={t.levelN(character.level)}>{character.name}</PageTitle>
           <Facts
             rows={[
-              ["Race", race?.name],
-              ["Classes", classes.map((c) => `${c.name} ${build.classes[c.id]}`).join(", ")],
-              ["Background", background && `${background.name}${variant?.label ? `, ${variant.label}` : ""}`],
-              ["Speed", race && `${race.speed} m`],
+              [t.race, race?.name],
+              [t.classes, classes.map((c) => `${c.name} ${build.classes[c.id]}`).join(", ")],
+              [t.background, background && `${background.name}${variant?.label ? `, ${variant.label}` : ""}`],
+              [t.speed, race && `${race.speed} m`],
             ]}
           />
         </div>
       </div>
       <Facts
         rows={[
-          ["Languages", languages],
-          ["Knows", background?.known_settings],
-          ["Wears", character.clothes],
+          [t.languages, languages],
+          [t.knows, background?.known_settings],
+          [t.wears, character.clothes],
         ]}
       />
       {character.personality && (
         <>
-          <SubHead className="mt-5">Personality</SubHead>
+          <SubHead className="mt-5">{t.personality}</SubHead>
           <p className="libre whitespace-pre-line text-sm italic leading-relaxed">{character.personality}</p>
         </>
       )}
       {traits.length > 0 && (
         <>
-          <SubHead className="mt-5">Traits</SubHead>
+          <SubHead className="mt-5">{t.traits}</SubHead>
           <ul className="space-y-2">
             {traits.map((t) => (
               <li key={t.id} className="text-xs leading-relaxed">
@@ -146,11 +145,11 @@ export const frontPages = (
 
   const right = (
     <>
-      <RunningHead>Backstory</RunningHead>
+      <RunningHead>{t.backstory}</RunningHead>
       {character.backstory ? (
         <MarkdownText text={character.backstory} className="text-sm leading-relaxed" />
       ) : (
-        <p className="libre italic text-dnd-ink/60">Not written yet.</p>
+        <p className="libre italic text-dnd-ink/60">{t.notWritten}</p>
       )}
     </>
   );
@@ -163,23 +162,7 @@ export const frontPages = (
 // -----------------------------------------------------------------------------
 
 const KIND_ORDER = ["weapon", "shield", "armour", "clothing", "tool", "gear"] as const;
-const KIND_NAMES: Record<string, string> = {
-  weapon: "Weapons",
-  shield: "Shields",
-  armour: "Armour",
-  clothing: "Clothing",
-  tool: "Tools and kits",
-  gear: "Gear",
-};
-const CATEGORY_NAMES: Record<string, string> = {
-  ammunition: "Ammunition",
-  mount: "Mounts",
-  instrument: "Instruments",
-  kit: "Kits",
-  craft: "Craft tools",
-};
-
-const InventoryLine: React.FC<{ row: Row; item?: Item }> = ({ row, item }) => (
+const InventoryLine: React.FC<{ row: Row; item?: Item; t: Dict["play"]["journal"] }> = ({ row, item, t }) => (
   <li
     className={twMerge(
       "flex items-baseline gap-2 border-b border-dotted border-dnd-ink/25 py-0.5 text-sm",
@@ -191,12 +174,14 @@ const InventoryLine: React.FC<{ row: Row; item?: Item }> = ({ row, item }) => (
       {row.name ?? item?.name ?? row.item_id}
       {row.note && <span className="ml-1 text-xs italic text-dnd-ink/70">({row.note})</span>}
     </span>
-    {!row.carried && <span className="text-[10px] uppercase tracking-wider text-dnd-ink/50">left behind</span>}
-    {row.broken && <span className="text-[10px] uppercase tracking-wider no-underline">broken</span>}
+    {!row.carried && <span className="text-[10px] uppercase tracking-wider text-dnd-ink/50">{t.leftBehind}</span>}
+    {row.broken && <span className="text-[10px] uppercase tracking-wider no-underline">{t.broken}</span>}
   </li>
 );
 
-export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[]) => {
+export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dict: Dict) => {
+  const t = dict.play.journal;
+  const lang = dict.lang;
   const itemOf = (row: Row) => rb.items.find((i) => i.id === row.item_id);
   const armour = characterArmour(rb, build, inventory);
   const { rating, bison, arms } = armour;
@@ -205,31 +190,30 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[]) => 
 
   const left = (
     <>
-      <RunningHead>Equipment · in effect</RunningHead>
-      <SubHead>Armour</SubHead>
+      <RunningHead>{t.inEffect}</RunningHead>
+      <SubHead>{t.armour}</SubHead>
       <p className="mb-1 text-sm">
-        <strong className="text-dnd-red-dark">Rating {rating}</strong>
-        {bison ? " (Bison skin: your hide, with no armour worn)" : ` from Protection ${armour.protection}`}.
+        <strong className="text-dnd-red-dark">{t.rating(rating)}</strong>
+        {bison ? t.fromBison : t.fromProtection(armour.protection)}.
         {armour.encumbrance > 0 && (
           <>
             {" "}
-            Burden {armour.burden}: exhaust <strong>{armour.encumbrance} Body</strong> before stealth, acrobatics,
-            swimming or anything else it hinders.
+            {t.burdenCost(armour.burden, armour.encumbrance)}
           </>
         )}
       </p>
       <ul className="mb-1 list-disc pl-5 text-xs leading-relaxed">
-        <li>A Scar from a hit is (damage − {rating}) ÷ 2, rounded up; 0 or less is absorbed.</li>
-        <li>Exhausting Body to avert a hit costs {rating} less, at least 1.</li>
+        <li>{t.scarFormula(rating)}</li>
+        <li>{t.avertFormula(rating)}</li>
       </ul>
       {pieces.length > 0 && (
         <p className="text-xs text-dnd-ink/70">
-          Worn: {pieces.map((p) => `${p.name} (${p.protection}/${p.burden})`).join(", ")}
-          {armour.fullHarness && ". A full fitted harness: Burden −3"}.
+          {t.worn}: {pieces.map((p) => `${p.name} (${p.protection}/${p.burden})`).join(", ")}
+          {armour.fullHarness && t.harness}.
         </p>
       )}
 
-      <SubHead className="mt-5">Weapons</SubHead>
+      <SubHead className="mt-5">{t.weapons}</SubHead>
       <ul className="space-y-3">
         {arms.map((w) => (
           <li key={w.id}>
@@ -237,21 +221,21 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[]) => 
               <span className="libre font-bold text-dnd-red">{w.name}</span>
               {w.damage && (
                 <span className="ml-auto text-sm tabular-nums">
-                  {w.damage} + level{w.damage_type ? ` ${damageTypeName(w.damage_type)}` : ""}
+                  {lang === "cs" ? w.damage.replace(/(\d)d(\d)/g, "$1k$2") : w.damage} {t.plusLevel}{w.damage_type ? ` ${damageTypeName(w.damage_type, lang)}` : ""}
                 </span>
               )}
             </div>
             <ul className="mt-0.5 space-y-0.5">
-              {rulesOf(w).map((r) => (
+              {rulesOf(w, lang).map((r) => (
                 <RuleLine key={r.name} rule={r} />
               ))}
             </ul>
           </li>
         ))}
         <li>
-          <span className="libre font-bold text-dnd-red">Fists</span>
+          <span className="libre font-bold text-dnd-red">{t.fists}</span>
           <ul className="mt-0.5">
-            <RuleLine rule={UNARMED_RULE} />
+            <RuleLine rule={unarmedRule(lang)} />
           </ul>
         </li>
       </ul>
@@ -269,21 +253,21 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[]) => 
     }
     return [...byCategory].map(([cat, list]) => ({
       key: `${kind}-${cat}`,
-      title: CATEGORY_NAMES[cat] ?? KIND_NAMES[kind],
+      title: t.kinds[cat] ?? t.kinds[kind],
       rows: list,
     }));
   });
 
   const right = (
     <>
-      <RunningHead>Equipment · inventory</RunningHead>
+      <RunningHead>{t.inventory}</RunningHead>
       {variant && (
         <p className="mb-3 text-sm">
-          <strong className="text-dnd-red-dark">Starting purse:</strong> {formatCoins(variant.coins_copper)},{" "}
-          {variant.material} Material
+          <strong className="text-dnd-red-dark">{t.purse}:</strong> {formatCoins(variant.coins_copper, lang)},{" "}
+          {variant.material} {t.material}
         </p>
       )}
-      {inventory.length === 0 && <p className="libre italic text-dnd-ink/60">Nothing yet.</p>}
+      {inventory.length === 0 && <p className="libre italic text-dnd-ink/60">{t.nothing}</p>}
       <div className="columns-1 gap-6 2xl:columns-2">
         {groups.map((g) => (
           <section key={g.key} className="mb-3 break-inside-avoid">
@@ -294,14 +278,14 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[]) => 
                   <p className="text-xs font-bold">{itemName(rb.items, b.bundle)}</p>
                   <ul className="pl-3">
                     {b.rows.map((r) => (
-                      <InventoryLine key={r.id} row={r} item={itemOf(r)} />
+                      <InventoryLine key={r.id} row={r} item={itemOf(r)} t={t} />
                     ))}
                   </ul>
                 </div>
               ) : (
                 <ul key={i}>
                   {b.rows.map((r) => (
-                    <InventoryLine key={r.id} row={r} item={itemOf(r)} />
+                    <InventoryLine key={r.id} row={r} item={itemOf(r)} t={t} />
                   ))}
                 </ul>
               ),
@@ -310,7 +294,7 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[]) => 
         ))}
       </div>
       <p className="mt-4 text-xs italic text-dnd-ink/60">
-        Struck through: broken. Rules for each weapon are on the facing page.
+        {t.footnote}
       </p>
     </>
   );

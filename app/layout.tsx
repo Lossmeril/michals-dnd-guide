@@ -33,7 +33,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang={lang}
       className={`h-full antialiased scroll-smooth ${libreBaskerville.variable} ${merriweather.variable}`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full">
         {/* Toasts look like story boxes; styles: .story-toast in globals.scss */}
         <Toaster
           gap={36}
@@ -49,9 +49,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
         <LangProvider lang={lang}>
-          <Navbar />
-          <MainBox>{children}</MainBox>
-          <Footer />
+          {/* The menu at the side (on phones, a bar on top), the page beside it */}
+          <div className="flex min-h-screen flex-col md:flex-row">
+            <Navbar />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <MainBox>{children}</MainBox>
+              <Footer />
+            </div>
+          </div>
           {showAlphaNotice && <AlphaNotice />}
         </LangProvider>
       </body>

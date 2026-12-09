@@ -71,8 +71,8 @@ export const PerkCost: React.FC<{ perk: Tables<"perks"> }> = ({ perk }) => {
 };
 
 const RIBBONS = {
-  core: { text: "core", color: "bg-dnd-red-dark text-white" },
-  corePerk: { text: "corePerk", color: "bg-dnd-red-dark text-white" },
+  core: { text: "core", color: "bg-dnd-red text-white" },
+  corePerk: { text: "corePerk", color: "bg-dnd-red text-white" },
   spell: { text: "spell", color: "bg-soul text-white" },
 } as const;
 

@@ -17,11 +17,11 @@ const RulebookLayout = async ({ children }: LayoutProps<"/rulebook">) => {
   }));
   return (
     <div className="flex gap-10">
-      <div className="hidden md:block print:hidden">
+      <div className="hidden lg:block print:hidden">
         <SidebarNav items={items} />
       </div>
-      <article className="flex-1 min-w-0 max-w-3xl">
-        <div className="md:hidden print:hidden">
+      <article className="paper flex-1 min-w-0 max-w-4xl rounded-2xl bg-dnd-bg p-5 sm:p-8 lg:p-12 shadow-xl shadow-black/40">
+        <div className="lg:hidden print:hidden">
           <MobileNav items={items} label={dict.site.rulebookContents} />
         </div>
         {notice && (

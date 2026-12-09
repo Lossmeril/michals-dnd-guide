@@ -634,7 +634,7 @@ const StoryPage: React.FC<Props> = ({ rb, character, build, inventory, dict }) =
 };
 
 const PrintSheet: React.FC<Props> = (props) => (
-  <div className="char-sheet">
+  <div className="char-sheet paper">
     <Front {...props} />
     <PerkPages {...props} />
     <StoryPage {...props} />

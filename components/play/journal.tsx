@@ -1,8 +1,9 @@
 "use client";
 
-// The character's journal: a book with one spread per class (its skills and
-// the class level they add, then its perks and core spells), the race, and a
-// contents page. Flat parchment and static CSS: no 3D, no page-turn animation.
+// The character's journal: a book with a front spread (who they are), the
+// equipment, the race, and one spread per class (its skills with what they
+// cover and the class level they add, then its perks and core spells).
+// Flat parchment and static CSS: no 3D, no page-turn animation.
 
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
@@ -18,6 +19,8 @@ import {
   type Rulebook,
 } from "@/lib/rules/character";
 import type { Tables } from "@/lib/types/database.types";
+import { useDict } from "@/lib/i18n/client";
+import type { Dict } from "@/lib/i18n/dictionaries";
 import type { Pool } from "@/lib/rules/play";
 import { equipmentPages, frontPages, PageTitle, RunningHead, SubHead } from "./journalPages";
 
@@ -43,16 +46,22 @@ const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string }> = ({ perk, ta
   </article>
 );
 
-const SkillRow: React.FC<{ skill: Tables<"skills">; level: number }> = ({ skill, level }) => (
-  <li className="flex items-baseline gap-2 border-b border-dotted border-dnd-ink/30 py-1 text-sm">
-    <span className={twMerge("text-base", RESOURCE_STYLES[skill.resource as Pool]?.text)}>
-      {RESOURCE_STYLES[skill.resource as Pool]?.icon}
-    </span>
-    <span className="flex-1">
-      {skill.name}
-      {skill.is_unique && <span className="ml-1 text-[10px] uppercase text-dnd-ink/50">unique</span>}
-    </span>
-    <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
+/** A skill: its resource, name and bonus on one line, and what it covers below */
+const SkillRow: React.FC<{ skill: Tables<"skills">; level: number; unique: string }> = ({ skill, level, unique }) => (
+  <li className="border-b border-dotted border-dnd-ink/30 py-1.5">
+    <div className="flex items-baseline gap-2 text-sm">
+      <span className={twMerge("text-base", RESOURCE_STYLES[skill.resource as Pool]?.text)}>
+        {RESOURCE_STYLES[skill.resource as Pool]?.icon}
+      </span>
+      <span className="flex-1 font-bold">
+        {skill.name}
+        {skill.is_unique && <span className="ml-1 text-[10px] font-normal uppercase text-dnd-ink/50">{unique}</span>}
+      </span>
+      <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
+    </div>
+    {skill.description && (
+      <RuleText className="mt-0.5 pl-6 text-xs leading-relaxed text-dnd-ink/80" text={skill.description} />
+    )}
   </li>
 );
 
@@ -62,7 +71,9 @@ const spreadsOf = (
   build: Build,
   character: Tables<"characters">,
   inventory: Tables<"character_items">[],
+  dict: Dict,
 ): Spread[] => {
+  const t = dict.play.journal;
   const classes = rb.classes.filter((c) => build.classes[c.id]);
   const aspects = heldAspects(rb, build);
   const race = rb.races.find((r) => r.id === build.raceId);
@@ -71,8 +82,8 @@ const spreadsOf = (
     .map((p) => findPerk(rb, p.perkId))
     .filter((p) => p !== undefined);
 
-  const front: Spread = { id: "front", tab: "Front", ...frontPages(rb, build, character) };
-  const equipment: Spread = { id: "equipment", tab: "Equipment", ...equipmentPages(rb, build, inventory) };
+  const front: Spread = { id: "front", tab: t.front, ...frontPages(rb, build, character, dict) };
+  const equipment: Spread = { id: "equipment", tab: t.equipment, ...equipmentPages(rb, build, inventory, dict) };
 
   const raceSpread: Spread[] = race
     ? [
@@ -81,16 +92,16 @@ const spreadsOf = (
           tab: race.name,
           left: (
             <>
-              <RunningHead>Race</RunningHead>
-              <PageTitle sub={`Speed ${race.speed} m`}>{race.name}</PageTitle>
+              <RunningHead>{t.race}</RunningHead>
+              <PageTitle sub={`${t.speed} ${race.speed} m`}>{race.name}</PageTitle>
               {race.description && <RuleText className="text-sm leading-relaxed" text={race.description} />}
             </>
           ),
           right: (
             <>
-              <RunningHead>Racial perk</RunningHead>
+              <RunningHead>{t.racialPerk}</RunningHead>
               {racial.length ? racial.map((p) => <PerkEntry key={p.id} perk={p} />) : (
-                <p className="italic text-dnd-ink/60">None picked.</p>
+                <p className="italic text-dnd-ink/60">{t.nonePicked}</p>
               )}
             </>
           ),
@@ -113,7 +124,7 @@ const spreadsOf = (
       left: (
         <>
           <RunningHead>
-            {c.name} · level {level}
+            {t.classLevel(c.name, level)}
           </RunningHead>
           <div className="mb-4 flex gap-4">
             {c.image_url && (
@@ -127,21 +138,21 @@ const spreadsOf = (
               />
             )}
             <div>
-              <PageTitle sub={`Level ${level} of 5`}>{c.name}</PageTitle>
+              <PageTitle sub={t.levelOf5(level)}>{c.name}</PageTitle>
               <p className="text-xs text-dnd-ink/70">
-                Rolls with these skills add <strong className="text-dnd-red-dark">+{level}</strong>.
+                {t.rollsAdd} <strong className="text-dnd-red-dark">+{level}</strong>.
               </p>
             </div>
           </div>
-          <SubHead>Skills</SubHead>
+          <SubHead>{t.skills}</SubHead>
           <ul className="mb-4">
             {skills.map((s) => (
-              <SkillRow key={s.id} skill={s} level={level} />
+              <SkillRow key={s.id} skill={s} level={level} unique={t.unique} />
             ))}
           </ul>
           {classAspects.length > 0 && (
             <>
-              <SubHead>Aspects</SubHead>
+              <SubHead>{t.aspects}</SubHead>
               <p className="text-sm">{classAspects.map((a) => a.name).join(", ")}</p>
             </>
           )}
@@ -149,14 +160,14 @@ const spreadsOf = (
       ),
       right: (
         <>
-          <RunningHead>Perks and abilities</RunningHead>
+          <RunningHead>{t.perks}</RunningHead>
           {core.map((p) => (
-            <PerkEntry key={p.id} perk={p} tag={p.kind === "spell" ? "Core spell" : "Core perk"} />
+            <PerkEntry key={p.id} perk={p} tag={p.kind === "spell" ? t.coreSpell : t.corePerk} />
           ))}
           {chosen.map((p) => (
-            <PerkEntry key={p.id} perk={p} tag={p.kind === "spell" ? "Spell" : undefined} />
+            <PerkEntry key={p.id} perk={p} tag={p.kind === "spell" ? t.spell : undefined} />
           ))}
-          {core.length + chosen.length === 0 && <p className="italic text-dnd-ink/60">No perks yet.</p>}
+          {core.length + chosen.length === 0 && <p className="italic text-dnd-ink/60">{t.noPerks}</p>}
         </>
       ),
     };
@@ -169,7 +180,7 @@ const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({
   <div
     className={twMerge(
       // Each page scrolls on its own; the book keeps its size
-      "h-full overflow-y-auto overscroll-contain bg-dnd-bg px-6 py-5 text-dnd-ink sm:px-8",
+      "paper h-full overflow-y-auto overscroll-contain bg-dnd-bg px-6 py-5 text-dnd-ink sm:px-8",
       side === "left"
         ? "xl:rounded-l-md xl:shadow-[inset_-18px_0_24px_-18px_rgba(74,65,56,0.35)]"
         : "xl:rounded-r-md xl:shadow-[inset_18px_0_24px_-18px_rgba(74,65,56,0.35)]",
@@ -185,7 +196,9 @@ const Journal: React.FC<{
   character: Tables<"characters">;
   inventory: Tables<"character_items">[];
 }> = ({ rb, build, character, inventory }) => {
-  const spreads = spreadsOf(rb, build, character, inventory);
+  const dict = useDict();
+  const t = dict.play.journal;
+  const spreads = spreadsOf(rb, build, character, inventory, dict);
   const [index, setIndex] = useState(0);
   const at = Math.min(index, spreads.length - 1);
   const spread = spreads[at];
@@ -199,7 +212,7 @@ const Journal: React.FC<{
           <Page side="right">{spread.right}</Page>
         </div>
         {/* Ribbons on the edge, one per spread */}
-        <nav aria-label="Journal pages" className="flex flex-col gap-1 pt-6">
+        <nav aria-label={t.pages} className="flex flex-col gap-1 pt-6">
           {spreads.map((s, i) => (
             <button
               key={s.id}
@@ -225,7 +238,7 @@ const Journal: React.FC<{
           disabled={at === 0}
           className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
         >
-          ← Previous
+          {t.previous}
         </button>
         <span className="tabular-nums">
           {at + 1} / {spreads.length}
@@ -236,7 +249,7 @@ const Journal: React.FC<{
           disabled={at === spreads.length - 1}
           className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
         >
-          Next →
+          {t.next}
         </button>
       </div>
     </div>

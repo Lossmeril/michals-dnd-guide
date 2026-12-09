@@ -207,7 +207,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   return (
     <div
       className={twMerge(
-        "bg-white/80 border border-gray-300 focus-within:ring-2 focus-within:ring-dnd-red focus-within:border-dnd-red",
+        "bg-dnd-field border border-dnd-gold focus-within:ring-2 focus-within:ring-dnd-red focus-within:border-dnd-red",
         disabled && "opacity-60",
         className,
       )}

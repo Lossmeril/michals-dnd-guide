@@ -147,7 +147,7 @@ const Frame: React.FC<{
     <article
       data-printable
       className={twMerge(
-        "stat-block clear-both relative my-8 flex flex-col sm:flex-row bg-dnd-bg text-dnd-ink",
+        "paper stat-block clear-both relative my-8 flex flex-col sm:flex-row bg-dnd-bg text-dnd-ink",
         "border-y-[6px] border-dnd-gold shadow-[0_0_10px_rgba(0,0,0,0.25)]",
         compact ? "max-w-md" : wide ? "w-full" : image ? "max-w-3xl" : "max-w-2xl",
       )}

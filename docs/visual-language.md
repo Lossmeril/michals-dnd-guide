@@ -5,7 +5,7 @@ Claude loads this file every session (imported from `CLAUDE.md`), so keep it cur
 
 ## Principles
 
-1. **Parchment pages on a dark desk** *(redesign in progress on the `player-experience` branch, 2026-12-09; after vvd.world)*. The app around the content (navbar, admin bar, footer, play tools) is modern and dark, in the clean style of shadcn/ui: zinc greys, rounded-lg controls, system sans-serif for UI text. What's read (rulebook pages, forms, the character's journal) lies on a parchment sheet: warm paper, ink text, serif headings, gold rules.
+1. **Parchment pages on a dark desk** *(redesign in progress on the `player-experience` branch, 2026-12-09; after vvd.world)*. The app around the content (the sidebar, footer, play tools, forms and lists) is modern and dark, in the clean style of shadcn/ui: zinc greys, rounded-lg controls, system sans-serif for UI text. What's read (rulebook pages, stat blocks, the character's journal, the printed sheet) lies on parchment: warm paper, ink text, serif headings, gold rules.
 1. **Performance first.** No `backdrop-filter` blur, no fixed background pictures, no 3D or page-turn animation, no physics dice. Colour fades only. Server-rendered HTML wherever nothing changes live; no component library (the shadcn look is plain Tailwind on native elements).
 2. **Story and rules look different.** The DM's voice (story beats, examples, flavour, the guard at the gate) goes in a **story box** (in-character intros) or an **example card** (rulebook examples). Rules, forms and numbers stay plain. A reader should be able to skim only the rules, or only the story.
 3. **Red means "you can act".** Buttons, links and selected things are red. Ink is for reading, gold for structure (dividers, card borders).
@@ -33,7 +33,9 @@ Defined in `app/globals.scss` under `@theme`; use them as Tailwind colours (`bg-
 
 - `app` (`#0c0c10`): the dark ground behind everything. The old fixed parchment texture (`public/img/bg.webp`) is gone: it repainted on every scroll.
 - **Dark surfaces** use Tailwind's `zinc` scale: `bg-zinc-900` cards with `border-white/10`, `text-zinc-100`, labels `text-zinc-400`.
-- **The page sheet** (`.page-sheet` in `globals.scss`, put on `<main>` by `MainBox`): parchment, rounded-2xl, a faint gold border and a deep shadow. A page that brings its own ground (the play view) marks its root `full-bleed`, and the sheet steps aside.
+- **Dark by default, `.paper` for parchment** *(2026-12-09)*: the `dnd-*` tokens hold dark values (red `#dc2626`, ink `#d4d4d8`, bg `#18181b`, gold `#3f3f46`, `dnd-field` `#09090b` for inputs), so every page and form that uses them is dark. Put `.paper` on an element and the same tokens switch back to the parchment values inside it (the table above): the rulebook article, stat blocks, the journal's pages, the printed sheet.
+- **Page padding:** `MainBox` gives 16px on phones, 24px on tablets, 32px on desktops, up to `max-w-7xl`. A page that brings its own ground (the play view) marks its root `full-bleed` and gets no padding or width limit.
+- **Sidebar** (`components/layout/appSidebar.tsx`, drawn by `components/navbar.tsx`): the menu on the left from `md` up, 240px open or 64px as icons; the choice is kept in the `sidebar` cookie so the server draws it the same. It holds Home, Rulebook, Characters, Campaigns, the admin links (one icon when collapsed), the flags, the profile and Log out. On phones it's a top bar with a menu button that opens it over the page. No width animation.
 
 ## Typography
 
@@ -119,7 +121,7 @@ guide2.0 also had `inverted` (outline that fills on hover) and `monochrome` (ink
 - **Printed character sheet** (`/characters/[id]/print`): white A4 pages. Page 1 is the front and fills one sheet: pools as boxes to strike in pencil (/ exhausted, X scarred) with the character's skills listed under their resource, a Danger Level track (1–5+) at their side for a token, armour, weapons, purse, Scars and dying. No player name, merits or rules crib (a separate rules sheet is planned). Perks and spells flow on in two columns over as many sheets as needed; gear, an Incantor's ritual item card, traits and story close it. The front and the last page each fill one A4 sheet: the Scars and the notes stretch or shrink to take what's left. The gear list has a blank second column, *Gathered on the way*, for items picked up in play; items left behind are marked in the first. Above the sheet, *Picture for this print* and *Coat of arms for this print* swap in a picture and add a coat of arms beside it, for that printout only: they stay in the browser and are never uploaded. All printing is A4 (`@page` in `globals.scss`); the navbar and the admin bar are `print:hidden`.
 - **Breadcrumbs** (`components/ui/breadcrumbs.tsx`) open every page except home and the auth pages: `Home › Characters › Zara › Edit`. Pass the trail from the top down; Home is added for you and the last crumb is the current page. Admin pages start with `Admin` (`ADMIN_CRUMB`), via `AdminHeader`'s `crumbs`.
 
-- **Phones** *(2026-11-15)*: desktop comes first, phones just have to work. Below `md` the rulebook sidebar folds into a *Contents* dropdown (`MobileNav`) and short sidebars become tabs (`TabsNav`), both in `components/layout/sidebarNav.tsx`. The navbar shows the logo without the name and icons for Rulebook and Log out. Page padding is 16px on phones. Wide tables scroll sideways.
+- **Phones** *(2026-11-15)*: desktop comes first, phones just have to work. Below `lg` the rulebook's contents fold into a *Contents* dropdown (`MobileNav`), so tablets keep the room for the page and short sidebars become tabs (`TabsNav`), both in `components/layout/sidebarNav.tsx`. The app's menu becomes a top bar with a menu button. Wide tables scroll sideways.
 - **Auth pages** (`app/(auth)/authShell.tsx`, from guide2.0's `EditorShell` with sidebar): an image card on the side (the city gate) with the link to the other auth page, and the title, story box and form panel in the main column.
 - **Footer** (`components/layout/footer.tsx`) on every page, linking the rulebook and the public **credits** page (`/credits`). Credits are listed in `lib/credits.ts`; add an entry for every borrowed picture, rule or library.
 - **Editors and sheets** share their sections; editing only adds controls (see the character sheet).
@@ -149,7 +151,7 @@ Shared components that appear on both grounds take `tone="paper" | "dark"`: `Mod
 
 ### The play view *(test page `/dev/play`)*
 
-The player's screen at the table (`components/play`): a dark character panel (pools as boxes, Scars as units, armour, Danger Level, skills, gear) beside the **journal**, a parchment book with one spread per topic (front: who the character is and their story; equipment: the rules in effect, then the inventory; the race; one spread per class with its skills and perks). Ribbons on the book's edge switch spreads; each page scrolls on its own.
+The player's screen at the table (`components/play`): a dark character panel (pools as boxes, Scars as units, armour, Danger Level, skills, gear) beside the **journal**, a parchment book with one spread per topic (front: who the character is and their story; equipment: the rules in effect, then the inventory; the race; one spread per class with its skills, each with what it covers, and its perks). Ribbons on the book's edge switch spreads; each page scrolls on its own. All its text is in the `play` section of the dictionaries, English and Czech; the weapon rules are in `lib/rules/weaponRules.ts` in both languages.
 
 ### Alerts
 

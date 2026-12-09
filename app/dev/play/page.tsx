@@ -5,6 +5,7 @@
 // its own table per campaign. Not linked from anywhere.
 
 import { useEffect, useState } from "react";
+import { useDict } from "@/lib/i18n/client";
 import { useCharacterSheet } from "@/app/(app)/characters/[id]/useCharacterSheet";
 import CharacterPanel from "@/components/play/characterPanel";
 import Journal from "@/components/play/journal";
@@ -29,10 +30,11 @@ const usePlayState = (characterId: number) => {
 };
 
 const Play: React.FC<{ characterId: number }> = ({ characterId }) => {
+  const dict = useDict();
   const { loading, sheet } = useCharacterSheet(characterId);
   const [state, setState] = usePlayState(characterId);
-  if (loading) return <p className="p-6 text-zinc-400">Loading…</p>;
-  if (!sheet) return <p className="p-6 text-zinc-400">Character not found.</p>;
+  if (loading) return <p className="p-6 text-zinc-400">{dict.play.loading}</p>;
+  if (!sheet) return <p className="p-6 text-zinc-400">{dict.play.notFound}</p>;
   const { rb, character, build, inventory } = sheet;
   return (
     <div className="flex flex-col items-start gap-6 lg:flex-row">
@@ -50,6 +52,7 @@ const Play: React.FC<{ characterId: number }> = ({ characterId }) => {
 };
 
 const PlayTestPage = () => {
+  const dict = useDict();
   const { data: characters } = useLoad(() => fetchCharacters(), []);
   const [picked, setPicked] = useState<number | null>(null);
   const live = characters?.filter((c) => !c.deleted_at) ?? [];
@@ -57,9 +60,9 @@ const PlayTestPage = () => {
 
   return (
     // Brings its own ground, so the page sheet steps aside: a plain gradient, no images or blur
-    <div className="full-bleed rounded-3xl bg-gradient-to-br from-zinc-950 via-slate-900 to-indigo-950 p-4 font-sans text-zinc-100 sm:p-6">
+    <div className="full-bleed min-h-screen bg-gradient-to-br from-zinc-950 via-slate-900 to-indigo-950 p-3 font-sans text-zinc-100 sm:p-4">
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">Test · play view</span>
+        <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">{dict.play.testTitle}</span>
         <select
           value={id ?? ""}
           onChange={(e) => setPicked(Number(e.target.value))}
@@ -80,11 +83,11 @@ const PlayTestPage = () => {
             }}
             className="h-9 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
           >
-            Reset this character
+            {dict.play.reset}
           </button>
         )}
       </div>
-      {id !== null ? <Play key={id} characterId={id} /> : <p className="text-zinc-400">No characters.</p>}
+      {id !== null ? <Play key={id} characterId={id} /> : <p className="text-zinc-400">{dict.play.noCharacters}</p>}
     </div>
   );
 };

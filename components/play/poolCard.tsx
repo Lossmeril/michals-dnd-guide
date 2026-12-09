@@ -5,9 +5,9 @@
 
 import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
-import { RESOURCE_NAMES } from "@/lib/rules/format";
+import { useDict } from "@/lib/i18n/client";
+import { resourceName } from "@/lib/rules/format";
 import {
-  DYING_NAMES,
   type DyingSaves,
   type Pool,
   type PoolView,
@@ -43,7 +43,7 @@ const Box: React.FC<{ pool: Pool; kind: "fresh" | "exhausted" | "scarred" }> = (
 );
 
 const Circles: React.FC<{ filled: number; tone: string; label: string }> = ({ filled, tone, label }) => (
-  <span className="flex items-center gap-1" aria-label={`${label}: ${filled} of 3`}>
+  <span className="flex items-center gap-1" aria-label={`${label}: ${filled}/3`}>
     {[0, 1, 2].map((i) => (
       <span
         key={i}
@@ -63,6 +63,8 @@ const PoolCard: React.FC<{
   onRestore: () => void;
   onDyingRoll: () => void;
 }> = ({ pool, view, scars, dying, onAct, onScarClick, onRestore, onDyingRoll }) => {
+  const dict = useDict();
+  const t = dict.play;
   const style = RESOURCE_STYLES[pool];
   // A Scar draws only the boxes still inside the pool
   const shown = scars.map((s, i) => {
@@ -79,7 +81,7 @@ const PoolCard: React.FC<{
     >
       <div className="mb-2 flex items-center gap-2">
         <span className={twMerge("text-lg", style.text)}>{style.icon}</span>
-        <span className="font-semibold">{RESOURCE_NAMES[pool]}</span>
+        <span className="font-semibold">{resourceName(pool, dict.lang)}</span>
         <span className="ml-auto text-sm tabular-nums text-zinc-400">
           <span className="text-lg font-semibold text-zinc-100">{view.fresh}</span> / {view.size}
         </span>
@@ -97,7 +99,7 @@ const PoolCard: React.FC<{
             key={scar.id}
             type="button"
             onClick={() => onScarClick(scar)}
-            title={`Level ${scar.level} Scar${scar.note ? `: ${scar.note}` : ""}. Click to heal.`}
+            title={t.scarTitle(scar.level, scar.note)}
             className="flex flex-col items-center gap-0.5 rounded-md bg-transparent p-0 hover:bg-zinc-800"
           >
             <span className="flex gap-1">
@@ -113,17 +115,17 @@ const PoolCard: React.FC<{
       {dying && (
         <div className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 p-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-red-200">Dying: {DYING_NAMES[pool]}</span>
+            <span className="text-sm font-semibold text-red-200">{t.dying(t.dyingNames[pool])}</span>
             <Button size="sm" variant="danger" onClick={onDyingRoll}>
-              Roll d20
+              {t.rollD20}
             </Button>
           </div>
           <div className="mt-2 flex gap-4 text-xs text-zinc-300">
             <span className="flex items-center gap-2">
-              Saved <Circles filled={dying.successes} tone="border-emerald-400 bg-emerald-400" label="Successes" />
+              {t.saved} <Circles filled={dying.successes} tone="border-emerald-400 bg-emerald-400" label={t.saved} />
             </span>
             <span className="flex items-center gap-2">
-              Failed <Circles filled={dying.failures} tone="border-red-400 bg-red-400" label="Failures" />
+              {t.failed} <Circles filled={dying.failures} tone="border-red-400 bg-red-400" label={t.failed} />
             </span>
           </div>
         </div>
@@ -131,9 +133,9 @@ const PoolCard: React.FC<{
 
       <div className="mt-3 flex gap-2">
         <Button size="sm" variant="light" className="flex-1" onClick={onAct}>
-          Exhaust or scar
+          {t.act}
         </Button>
-        <Button size="sm" variant="dark-ghost" onClick={onRestore} disabled={view.exhausted === 0} title="Restore 1 exhausted point">
+        <Button size="sm" variant="dark-ghost" onClick={onRestore} disabled={view.exhausted === 0} title={t.restoreOne}>
           +1
         </Button>
       </div>

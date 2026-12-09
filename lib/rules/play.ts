@@ -157,10 +157,3 @@ export const dyingRoll = (saves: DyingSaves, roll: number): DyingSaves => {
     ? { ...saves, successes: Math.min(3, saves.successes + 1) }
     : { ...saves, failures: Math.min(3, saves.failures + 1) };
 };
-
-export const DYING_NAMES: Record<Pool, string> = {
-  body: "Unconscious",
-  soul: "Catatonic state",
-  charisma: "Paralysing anxiety",
-};
-

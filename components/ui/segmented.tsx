@@ -40,8 +40,8 @@ const Segmented = <T extends string>({
                 ? "bg-zinc-100 text-zinc-900 hover:bg-zinc-100"
                 : "bg-transparent text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100"
               : on
-                ? "bg-white text-dnd-red-dark shadow-sm hover:bg-white"
-                : "bg-transparent text-dnd-ink/70 hover:bg-white/60 hover:text-dnd-ink",
+                ? "bg-dnd-field text-dnd-red-dark shadow-sm hover:bg-dnd-field"
+                : "bg-transparent text-dnd-ink/70 hover:bg-dnd-field/60 hover:text-dnd-ink",
           )}
         >
           {o.label}
