@@ -5,6 +5,10 @@
 // the player's options. Every change shows at once and is saved behind it;
 // if a save fails, the change is rolled back and a toast says why.
 //
+// Changes made elsewhere (the DM, another tab) arrive live and replace what's
+// shown, except while one of this screen's own saves of the same kind is on
+// its way: then the later save wins, as anywhere else.
+//
 // Pools and Scars belong to the character in this campaign; the purse and
 // the items to the character everywhere; the options to the player's seat.
 
@@ -24,6 +28,7 @@ import { backgroundVariant, type Build, type Rulebook } from "@/lib/rules/charac
 import { emptyPlayState, playStateChanges, playStateFromRow, type PlayState } from "@/lib/rules/play";
 import { readSettings, type PlayerSettings } from "@/lib/rules/playerSettings";
 import type { Tables } from "@/lib/types/database.types";
+import { createClient } from "@/utils/supabase/client";
 
 type Row = Tables<"character_items">;
 
@@ -43,17 +48,24 @@ const usePlaySession = ({
   const t = useDict().play;
   const failed = (e: unknown) => toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
 
+  // Saves still on their way, per kind; live changes of that kind wait for them
+  const pending = useRef({ state: 0, purse: 0, items: 0 });
+  const track = <T,>(kind: keyof typeof pending.current, saving: Promise<T>) => {
+    pending.current[kind]++;
+    return saving.finally(() => pending.current[kind]--);
+  };
+
   // --- Pools, Scars, Danger Level, dying: this campaign's row ---------------
   const [state, setState] = useState<PlayState>(emptyPlayState);
   const [loaded, setLoaded] = useState(false);
-  const current = useRef(state);
+  const stateRef = useRef(state);
   useEffect(() => {
     let live = true;
     fetchPlayState(seat.campaignId, seat.characterId).then(
       (row) => {
         if (!live) return;
         const s = playStateFromRow(row);
-        current.current = s;
+        stateRef.current = s;
         setState(s);
         setLoaded(true);
       },
@@ -66,13 +78,13 @@ const usePlaySession = ({
   }, [seat.campaignId, seat.characterId]);
 
   const set = (next: PlayState) => {
-    const before = current.current;
+    const before = stateRef.current;
     const changes = playStateChanges(before, next);
-    current.current = next;
+    stateRef.current = next;
     setState(next);
     if (Object.keys(changes).length === 0) return;
-    savePlayState(seat.campaignId, seat.characterId, changes).catch((e) => {
-      current.current = before;
+    track("state", savePlayState(seat.campaignId, seat.characterId, changes)).catch((e) => {
+      stateRef.current = before;
       setState(before);
       failed(e);
     });
@@ -90,7 +102,7 @@ const usePlaySession = ({
     purseRef.current = next;
     setPurseState(next);
     // Both go in, so the first change also fixes the starting purse in place
-    setPurse(character.id, next.coins, next.material).catch((e) => {
+    track("purse", setPurse(character.id, next.coins, next.material)).catch((e) => {
       purseRef.current = before;
       setPurseState(before);
       failed(e);
@@ -111,7 +123,7 @@ const usePlaySession = ({
     const saving = next
       ? updateInventoryRow(id, { quantity: next.quantity, broken: next.broken, carried: next.carried })
       : deleteInventoryRow(id);
-    saving.catch((e) => {
+    track("items", saving).catch((e) => {
       itemsRef.current = before;
       setItems(before);
       failed(e);
@@ -130,6 +142,60 @@ const usePlaySession = ({
       failed(e);
     });
   };
+
+  // --- Live: what others change shows here --------------------------------
+  useEffect(() => {
+    const supabase = createClient();
+    const { campaignId, characterId } = seat;
+    const channel = supabase
+      .channel(`play-${campaignId}-${characterId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "character_play_state", filter: `character_id=eq.${characterId}` },
+        (e) => {
+          const row = e.new as Tables<"character_play_state">;
+          if (e.eventType === "DELETE" || row.campaign_id !== campaignId || pending.current.state) return;
+          const s = playStateFromRow(row);
+          stateRef.current = s;
+          setState(s);
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "characters", filter: `id=eq.${characterId}` },
+        (e) => {
+          const row = e.new as Tables<"characters">;
+          if (pending.current.purse) return;
+          const next = {
+            coins: row.coins_copper ?? purseRef.current.coins,
+            material: row.material ?? purseRef.current.material,
+          };
+          purseRef.current = next;
+          setPurseState(next);
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "character_items", filter: `character_id=eq.${characterId}` },
+        (e) => {
+          if (pending.current.items) return;
+          const list = itemsRef.current;
+          let next: Row[];
+          if (e.eventType === "DELETE") {
+            next = list.filter((r) => r.id !== (e.old as Row).id);
+          } else {
+            const row = e.new as Row;
+            next = list.some((r) => r.id === row.id) ? list.map((r) => (r.id === row.id ? row : r)) : [...list, row];
+          }
+          itemsRef.current = next;
+          setItems(next);
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [seat]);
 
   return {
     seat,

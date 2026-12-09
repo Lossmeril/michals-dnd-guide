@@ -24,7 +24,7 @@ const FILL: Record<Pool, string> = {
   charisma: "bg-charisma/80",
 };
 
-const Box: React.FC<{ pool: Pool; kind: "fresh" | "exhausted" | "scarred" | "overflow" }> = ({ pool, kind }) => (
+export const Box: React.FC<{ pool: Pool; kind: "fresh" | "exhausted" | "scarred" | "overflow" }> = ({ pool, kind }) => (
   <span
     className={twMerge(
       "relative block h-5 w-5 rounded-[5px] border",

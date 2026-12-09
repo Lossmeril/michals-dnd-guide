@@ -3,16 +3,18 @@ import { fetchCampaign } from "@/lib/endpoints/campaigns";
 import CampaignCrumbs from "./campaignCrumbs";
 import { getDict } from "@/lib/i18n/server";
 import { fetchPlaySeats } from "@/lib/endpoints/play";
+import { getUser } from "@/lib/auth";
 
 const CampaignLayout = async ({
   children,
   params,
 }: { children: React.ReactNode; params: Promise<{ id: string }> }) => {
   const { id } = await params;
-  const [campaign, dict, seats] = await Promise.all([
+  const [campaign, dict, seats, user] = await Promise.all([
     fetchCampaign(Number(id)),
     getDict(),
     fetchPlaySeats(Number(id)),
+    getUser(),
   ]);
   const t = dict.campaigns;
   const items = [
@@ -20,6 +22,7 @@ const CampaignLayout = async ({
     { label: t.updates, href: `/campaigns/${id}/updates` },
     // Players with a character here, and the DM once anyone has one
     ...(seats.length > 0 ? [{ label: t.play, href: `/campaigns/${id}/play` }] : []),
+    ...(campaign && user && campaign.dm === user.id ? [{ label: t.table, href: `/campaigns/${id}/table` }] : []),
   ];
 
   return (

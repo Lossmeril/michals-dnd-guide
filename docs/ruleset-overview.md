@@ -3926,7 +3926,8 @@ The database's user roles are **player**, **dm** and **admin**.
 - **Coins and Material** are on the character (`characters.coins_copper`, `material`), shared across campaigns like the inventory. Empty means the background's starting purse; the owner or a DM of a campaign the character is in changes them (`set_character_purse`).
 - **Each player's options** in a campaign are on their seat (`campaign_players.settings`, set only by that player through `set_player_settings`): round silver now, the book's looks later.
 - **Items** in play (one more, one fewer, broken, left behind, removed) change `character_items` directly.
-- The player and the DM saving the same thing at the same moment: the later save wins. Live updates (planned) will make it rare.
+- **Live:** changes show on every open screen at once. The player and the DM saving the same thing at the same moment: the later save wins.
+- **The DM table** (`/campaigns/[id]/table`) shows everyone's pools, Scars, dying and Danger Level, and sets the Danger Level for one character or all at once.
 
 **Same character in several campaigns:** a character can appear in more than one campaign as a shared **ghost**.
 - The **build is shared**: classes, levels, perks and resource split. A level granted by any campaign's DM applies everywhere.
@@ -3989,7 +3990,6 @@ Built so far: a campaign overview (cover, name, description, DM, characters) and
 - The database enforces the same: only the DM edits or deletes a campaign or changes its character list.
 
 **Priority:** campaign tools come after the character editor and the rulebook. Ideas parked for later:
-- A DM screen for setting each character's Danger Level, applying Scars and granting levels.
 - Session notes.
 - A shared loot list.
 - NPC and location notes.

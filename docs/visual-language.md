@@ -152,6 +152,8 @@ Shared components that appear on both grounds take `tone="paper" | "dark"`: `Mod
 ### The play view *(`/campaigns/[id]/play/[characterId]`)*
 
 The table view of one seat (`components/play/playView.tsx`), outside the campaign's navigation so it can fill the screen. A slim bar on top: back to the campaign, a switcher between the characters (the DM; a player only between their own), and the Options button. `/campaigns/[id]/play` opens the user's own character there, or the first one for the DM. Ways in: the *Play* tab in the campaign's navigation, *Play [name]* on the player's own card, *Open in play* on every card for the DM.
+- **Live:** the play view and the DM table listen for changes (Supabase Realtime on `character_play_state`, `characters`, `character_items`), so what the DM changes shows on the player's screen and back. While one of a screen's own saves is on its way, live changes of that kind wait.
+- **DM table** (`/campaigns/[id]/table`, `components/play/dmTable.tsx`; a tab for the DM only): a dark card per character with pools as boxes, Scars, dying and their Danger Level, and one control setting everyone's Danger Level at once. Exhausting, scarring and healing are done by opening the character in play.
 
 
 The player's screen at the table (`components/play`): a dark character panel (pools as boxes, Scars as units, armour, Danger Level, skills, gear) beside the **journal**, a parchment book with one spread per topic (front: who the character is and their story; equipment: the rules in effect, then the inventory; the race; one spread per class with its skills, each with what it covers, and its perks). Ribbons on the book's edge switch spreads; each page scrolls on its own.

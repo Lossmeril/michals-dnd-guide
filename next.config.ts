@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The browser's Supabase client (uploads, live updates) needs these; both
+  // are public by design (the publishable key only does what RLS allows)
+  env: {
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY,
+  },
   experimental: {
     serverActions: {
       // Room for 2MB image uploads (MAX_SIZE in lib/uploadImage.ts)

@@ -62,6 +62,13 @@ export const fetchPlayState = async (campaignId: number, characterId: number) =>
   return data;
 };
 
+/** Every saved state in a campaign, for the DM's table */
+export const fetchCampaignPlayStates = async (campaignId: number) => {
+  const { data, error } = await (await db()).from("character_play_state").select().eq("campaign_id", campaignId);
+  if (error) throw error;
+  return data;
+};
+
 /** Saves only the columns given; the row is made on the first save */
 export const savePlayState = async (
   campaignId: number,
