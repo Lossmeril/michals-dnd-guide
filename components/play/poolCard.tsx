@@ -1,0 +1,144 @@
+"use client";
+
+// One resource pool as a row of boxes: fresh, exhausted (one stroke), and
+// Scars (crossed out), each Scar drawn as one unit that heals as one unit.
+
+import { twMerge } from "tailwind-merge";
+import { RESOURCE_STYLES } from "@/components/game/resources";
+import { RESOURCE_NAMES } from "@/lib/rules/format";
+import {
+  DYING_NAMES,
+  type DyingSaves,
+  type Pool,
+  type PoolView,
+  type Scar,
+} from "@/lib/rules/play";
+import { Btn } from "./ui";
+
+const FILL: Record<Pool, string> = {
+  body: "bg-body/80",
+  soul: "bg-soul/80",
+  charisma: "bg-charisma/80",
+};
+
+const Box: React.FC<{ pool: Pool; kind: "fresh" | "exhausted" | "scarred" }> = ({ pool, kind }) => (
+  <span
+    className={twMerge(
+      "relative block h-5 w-5 rounded-[5px] border",
+      RESOURCE_STYLES[pool].border,
+      kind === "fresh" && FILL[pool],
+      kind === "exhausted" && "bg-zinc-800",
+      kind === "scarred" && "border-zinc-600 bg-zinc-950",
+    )}
+  >
+    {kind !== "fresh" && (
+      <svg viewBox="0 0 20 20" className="absolute inset-0 h-full w-full" aria-hidden>
+        <path d="M4 16 16 4" className="stroke-zinc-300" strokeWidth="2" strokeLinecap="round" />
+        {kind === "scarred" && (
+          <path d="M4 4 16 16" className="stroke-zinc-300" strokeWidth="2" strokeLinecap="round" />
+        )}
+      </svg>
+    )}
+  </span>
+);
+
+const Circles: React.FC<{ filled: number; tone: string; label: string }> = ({ filled, tone, label }) => (
+  <span className="flex items-center gap-1" aria-label={`${label}: ${filled} of 3`}>
+    {[0, 1, 2].map((i) => (
+      <span
+        key={i}
+        className={twMerge("h-3 w-3 rounded-full border", i < filled ? tone : "border-zinc-600")}
+      />
+    ))}
+  </span>
+);
+
+const PoolCard: React.FC<{
+  pool: Pool;
+  view: PoolView;
+  scars: Scar[];
+  dying?: DyingSaves;
+  onAct: () => void;
+  onScarClick: (scar: Scar) => void;
+  onRestore: () => void;
+  onDyingRoll: () => void;
+}> = ({ pool, view, scars, dying, onAct, onScarClick, onRestore, onDyingRoll }) => {
+  const style = RESOURCE_STYLES[pool];
+  // A Scar draws only the boxes still inside the pool
+  const shown = scars.map((s, i) => {
+    const before = scars.slice(0, i).reduce((sum, x) => sum + x.level, 0);
+    return { scar: s, boxes: Math.max(0, Math.min(s.level, view.size - before)) };
+  });
+
+  return (
+    <div
+      className={twMerge(
+        "rounded-xl border bg-zinc-950/60 p-3",
+        dying ? "border-red-500/60" : "border-white/10",
+      )}
+    >
+      <div className="mb-2 flex items-center gap-2">
+        <span className={twMerge("text-lg", style.text)}>{style.icon}</span>
+        <span className="font-semibold">{RESOURCE_NAMES[pool]}</span>
+        <span className="ml-auto text-sm tabular-nums text-zinc-400">
+          <span className="text-lg font-semibold text-zinc-100">{view.fresh}</span> / {view.size}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-1">
+        {Array.from({ length: view.fresh }, (_, i) => (
+          <Box key={`f${i}`} pool={pool} kind="fresh" />
+        ))}
+        {Array.from({ length: view.exhausted }, (_, i) => (
+          <Box key={`e${i}`} pool={pool} kind="exhausted" />
+        ))}
+        {shown.map(({ scar, boxes }) => (
+          <button
+            key={scar.id}
+            type="button"
+            onClick={() => onScarClick(scar)}
+            title={`Level ${scar.level} Scar${scar.note ? `: ${scar.note}` : ""}. Click to heal.`}
+            className="flex flex-col items-center gap-0.5 rounded-md bg-transparent p-0 hover:bg-zinc-800"
+          >
+            <span className="flex gap-1">
+              {Array.from({ length: Math.max(boxes, 1) }, (_, i) => (
+                <Box key={i} pool={pool} kind="scarred" />
+              ))}
+            </span>
+            <span className="h-1 w-full rounded-full bg-zinc-600" />
+          </button>
+        ))}
+      </div>
+
+      {dying && (
+        <div className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 p-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-red-200">Dying: {DYING_NAMES[pool]}</span>
+            <Btn size="sm" variant="danger" onClick={onDyingRoll}>
+              Roll d20
+            </Btn>
+          </div>
+          <div className="mt-2 flex gap-4 text-xs text-zinc-300">
+            <span className="flex items-center gap-2">
+              Saved <Circles filled={dying.successes} tone="border-emerald-400 bg-emerald-400" label="Successes" />
+            </span>
+            <span className="flex items-center gap-2">
+              Failed <Circles filled={dying.failures} tone="border-red-400 bg-red-400" label="Failures" />
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3 flex gap-2">
+        <Btn size="sm" variant="primary" className="flex-1" onClick={onAct}>
+          Exhaust or scar
+        </Btn>
+        <Btn size="sm" variant="ghost" onClick={onRestore} disabled={view.exhausted === 0} title="Restore 1 exhausted point">
+          +1
+        </Btn>
+      </div>
+    </div>
+  );
+};
+
+export default PoolCard;
