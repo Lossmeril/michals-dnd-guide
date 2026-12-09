@@ -22,12 +22,16 @@ import {
   qualityRest,
   restore,
   takeScar,
-  type PlayState,
   type Pool,
   type Scar,
 } from "@/lib/rules/play";
 import type { Tables } from "@/lib/types/database.types";
 import ActionDialog, { type PoolAction } from "./actionDialog";
+import { usePlay } from "./playStore";
+import Pouch from "./pouch";
+import { ItemActions, MiniStepper } from "./itemControls";
+import { isConsumable } from "@/lib/rules/purse";
+import { itemName } from "@/lib/rules/equipment";
 import PoolCard from "./poolCard";
 import Button from "@/components/ui/button";
 import { Overline } from "@/components/ui/typography";
@@ -56,10 +60,9 @@ const CharacterPanel: React.FC<{
   rb: Rulebook;
   character: Tables<"characters">;
   build: Build;
-  inventory: Tables<"character_items">[];
-  state: PlayState;
-  onChange: (s: PlayState) => void;
-}> = ({ rb, character, build, inventory, state, onChange }) => {
+}> = ({ rb, character, build }) => {
+  const play = usePlay();
+  const { state, set: onChange, items: inventory } = play;
   const dict = useDict();
   const t = dict.play;
   const name = (p: Pool) => resourceName(p, dict.lang);
@@ -103,9 +106,13 @@ const CharacterPanel: React.FC<{
   };
 
   const skills = skillsByPool(rb, build);
+  const nameOf = (r: Tables<"character_items">) => r.name ?? itemName(rb.items, r.item_id ?? "");
+  const supplies = inventory.filter(
+    (r) => r.carried && isConsumable(r.item_id, rb.items.find((i) => i.id === r.item_id)?.category),
+  );
 
   return (
-    <Surface className="flex w-full flex-col gap-4 p-4 font-sans lg:w-[24rem] lg:shrink-0">
+    <Surface className="flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto overscroll-contain p-4 font-sans lg:w-[24rem] lg:shrink-0">
       {/* Who */}
       <header className="flex items-center gap-3">
         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-zinc-800">
@@ -154,6 +161,11 @@ const CharacterPanel: React.FC<{
           max={10}
           label={t.dangerLevel}
         />
+      </div>
+
+      <div className="rounded-xl border border-white/10 bg-zinc-950/60 px-3 py-2">
+        <Overline tone="dark" className="mb-1.5 block">{t.pouch}</Overline>
+        <Pouch />
       </div>
 
       <Segmented<Tab> tone="dark"
@@ -233,6 +245,19 @@ const CharacterPanel: React.FC<{
 
       {tab === "gear" && (
         <div className="flex flex-col gap-2">
+          {supplies.length > 0 && (
+            <>
+              <Overline tone="dark">{t.supplies}</Overline>
+              <ul className="divide-y divide-white/5 rounded-lg border border-white/10 bg-zinc-950/60 px-3">
+                {supplies.map((r) => (
+                  <li key={r.id} className="flex items-center gap-2 py-1.5 text-sm">
+                    <span className="flex-1 truncate">{nameOf(r)}</span>
+                    <MiniStepper value={r.quantity} label={nameOf(r)} onChange={(d) => play.adjust(r.id, d)} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <Overline tone="dark">{t.weapons}</Overline>
           {weapons.length === 0 && <p className="text-sm text-zinc-500">{t.noWeapons}</p>}
           {weapons.map((w) => (
@@ -248,6 +273,21 @@ const CharacterPanel: React.FC<{
           <p className="text-sm text-zinc-300">
             {t.armourLine(armour.protection, rating, bison, armour.burden, armour.encumbrance)}
           </p>
+          <Overline tone="dark" className="mt-2">{t.allItems}</Overline>
+          <ul className="divide-y divide-white/5">
+            {inventory.map((r) => (
+              <li
+                key={r.id}
+                className={twMerge(
+                  "flex items-center gap-2 py-1.5 text-sm",
+                  (r.broken || !r.carried || r.quantity === 0) && "text-zinc-500",
+                )}
+              >
+                <span className={twMerge("min-w-0 flex-1 truncate", r.broken && "line-through")}>{nameOf(r)}</span>
+                <ItemActions row={r} name={nameOf(r)} />
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

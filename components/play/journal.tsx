@@ -5,7 +5,7 @@
 // cover and the class level they add, then its perks and core spells).
 // Flat parchment and static CSS: no 3D, no page-turn animation.
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
 import { PerkCost } from "@/components/game/perkCard";
@@ -22,6 +22,7 @@ import type { Tables } from "@/lib/types/database.types";
 import { useDict } from "@/lib/i18n/client";
 import type { Dict } from "@/lib/i18n/dictionaries";
 import type { Pool } from "@/lib/rules/play";
+import { usePlay } from "./playStore";
 import { equipmentPages, frontPages, PageTitle, RunningHead, SubHead } from "./journalPages";
 
 type Spread = {
@@ -192,27 +193,56 @@ const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({
   </div>
 );
 
+/** A spread on wide screens (two pages side by side), one page at a time below */
+const WIDE = "(min-width: 1280px)";
+const useWide = () =>
+  useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia(WIDE);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+
+/**
+ * The book fills the height it's given and never scrolls as a whole: its
+ * pages keep 2 : 3, so it's as wide as that height allows (or narrower, if
+ * the width runs out first). Only a page's own text scrolls.
+ */
 const Journal: React.FC<{
   rb: Rulebook;
   build: Build;
   character: Tables<"characters">;
-  inventory: Tables<"character_items">[];
-}> = ({ rb, build, character, inventory }) => {
+}> = ({ rb, build, character }) => {
   const dict = useDict();
   const t = dict.play.journal;
-  const spreads = spreadsOf(rb, build, character, inventory, dict);
-  const [index, setIndex] = useState(0);
-  const at = Math.min(index, spreads.length - 1);
-  const spread = spreads[at];
+  const { items } = usePlay();
+  const wide = useWide();
+  const spreads = spreadsOf(rb, build, character, items, dict);
+  // Counted in pages: a spread is two
+  const [page, setPage] = useState(0);
+  const last = spreads.length * 2 - 1;
+  const at = Math.min(page, last);
+  const spreadIndex = Math.floor(at / 2);
+  const spread = spreads[spreadIndex];
+  const step = wide ? 2 : 1;
+  const go = (p: number) => setPage(Math.max(0, Math.min(last, wide ? p - (p % 2) : p)));
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3">
-      <div className="flex min-h-0 justify-center">
-        {/* The book: pages stacked on smaller screens, a spread on wide ones. Pages
-            keep 2 : 3, so the spread is as wide as the screen's height allows. */}
-        <div className="grid w-full min-w-0 max-w-xl grid-cols-1 gap-px rounded-md border-4 border-[#3b2a22] bg-[#3b2a22] shadow-xl shadow-black/40 xl:max-w-[calc((100vh-6rem)*4/3)] xl:grid-cols-2">
-          <Page side="left">{spread.left}</Page>
-          <Page side="right">{spread.right}</Page>
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-h-0 flex-1 justify-center [container-type:size]">
+        <div
+          className={twMerge(
+            "grid h-fit min-w-0 gap-px self-start rounded-md border-4 border-[#3b2a22] bg-[#3b2a22] shadow-xl shadow-black/40",
+            wide
+              ? "w-[min(calc(100cqw-2.5rem),calc((100cqh-8px)*4/3))] grid-cols-2"
+              : "w-[min(calc(100cqw-2.5rem),calc((100cqh-8px)*2/3))] grid-cols-1",
+          )}
+        >
+          {wide || at % 2 === 0 ? <Page side="left">{spread.left}</Page> : null}
+          {wide || at % 2 === 1 ? <Page side="right">{spread.right}</Page> : null}
         </div>
         {/* Ribbons on the edge, one per spread */}
         <nav aria-label={t.pages} className="flex flex-col gap-1 pt-6">
@@ -220,36 +250,36 @@ const Journal: React.FC<{
             <button
               key={s.id}
               type="button"
-              onClick={() => setIndex(i)}
-              aria-current={i === at ? "page" : undefined}
+              onClick={() => go(i * 2)}
+              aria-current={i === spreadIndex ? "page" : undefined}
               className={twMerge(
                 "h-auto rounded-l-none rounded-r-md px-1.5 py-2 text-[11px] font-medium font-sans text-white [writing-mode:vertical-rl]",
                 "transition-[padding] duration-100",
-                i === at ? "pl-3 bg-dnd-red" : "bg-zinc-700 hover:bg-zinc-600",
+                i === spreadIndex ? "pl-3 bg-dnd-red" : "bg-zinc-700 hover:bg-zinc-600",
               )}
-              style={i === at || !s.colour ? undefined : { backgroundColor: s.colour }}
+              style={i === spreadIndex || !s.colour ? undefined : { backgroundColor: s.colour }}
             >
               {s.tab}
             </button>
           ))}
         </nav>
       </div>
-      <div className="flex items-center justify-center gap-3 text-sm text-zinc-300">
+      <div className="flex shrink-0 items-center justify-center gap-3 text-sm text-zinc-300">
         <button
           type="button"
-          onClick={() => setIndex(Math.max(0, at - 1))}
+          onClick={() => go(at - step)}
           disabled={at === 0}
           className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
         >
           {t.previous}
         </button>
         <span className="tabular-nums">
-          {at + 1} / {spreads.length}
+          {wide ? `${spreadIndex + 1} / ${spreads.length}` : `${at + 1} / ${last + 1}`}
         </span>
         <button
           type="button"
-          onClick={() => setIndex(Math.min(spreads.length - 1, at + 1))}
-          disabled={at === spreads.length - 1}
+          onClick={() => go(at + step)}
+          disabled={wide ? spreadIndex === spreads.length - 1 : at === last}
           className="h-8 rounded-lg bg-zinc-800 px-3 text-xs text-zinc-100 hover:bg-zinc-700"
         >
           {t.next}

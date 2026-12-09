@@ -58,10 +58,21 @@
   color: var(--color-dnd-ink);
 }
 
-/* Parchment with texture: the journal's pages and the rulebook's article. A small
-   WebP repeated, never fixed, so scrolling costs nothing. */
+/* Parchment with texture. The photo doesn't tile, so it's stood on end and
+   fills the page: a journal page (2 : 3) shows it whole. */
 .parchment {
-  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp") top left / 1200px auto repeat;
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp") center / cover no-repeat;
+}
+
+/* A page longer than the photo (the rulebook's article): the photo across the
+   top, fading into plain parchment where it ends. */
+.parchment-top {
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment-top.webp") top / 100% auto no-repeat;
+}
+
+/* A page that fills the screen (the play view) has no footer under it */
+body:has(.full-bleed) footer {
+  display: none;
 }
 
 /* A page of the journal: always 2 : 3 (the border's own shape), the border

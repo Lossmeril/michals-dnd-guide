@@ -15,10 +15,12 @@ import {
   type Rulebook,
 } from "@/lib/rules/character";
 import { groupByBundle, itemName } from "@/lib/rules/equipment";
-import { damageTypeName, formatCoins } from "@/lib/rules/format";
+import { damageTypeName } from "@/lib/rules/format";
 import { rulesOf, unarmedRule, type ItemRule } from "@/lib/rules/weaponRules";
 import type { Tables } from "@/lib/types/database.types";
 import type { Dict } from "@/lib/i18n/dictionaries";
+import { ItemActions } from "./itemControls";
+import Pouch from "./pouch";
 
 type Item = Tables<"items">;
 type Row = Tables<"character_items">;
@@ -123,7 +125,7 @@ export const frontPages = (
       {character.personality && (
         <>
           <SubHead className="mt-5">{t.personality}</SubHead>
-          <p className="libre whitespace-pre-line italic leading-relaxed">{character.personality}</p>
+          <p className="whitespace-pre-line">{character.personality}</p>
         </>
       )}
       {traits.length > 0 && (
@@ -147,9 +149,9 @@ export const frontPages = (
     <>
       <RunningHead>{t.backstory}</RunningHead>
       {character.backstory ? (
-        <MarkdownText text={character.backstory} className="leading-relaxed" />
+        <MarkdownText text={character.backstory} className="text-sm leading-relaxed" />
       ) : (
-        <p className="libre italic text-dnd-ink/60">{t.notWritten}</p>
+        <p className="italic text-dnd-ink/60">{t.notWritten}</p>
       )}
     </>
   );
@@ -162,22 +164,32 @@ export const frontPages = (
 // -----------------------------------------------------------------------------
 
 const KIND_ORDER = ["weapon", "shield", "armour", "clothing", "tool", "gear"] as const;
-const InventoryLine: React.FC<{ row: Row; item?: Item; t: Dict["play"]["journal"] }> = ({ row, item, t }) => (
-  <li
-    className={twMerge(
-      "flex items-baseline gap-2 border-b border-dotted border-dnd-ink/25 py-0.5",
-      row.broken && "text-dnd-ink/40 line-through",
-    )}
-  >
-    <span className="w-6 shrink-0 text-right tabular-nums text-dnd-ink/60">{row.quantity > 1 ? `${row.quantity}×` : ""}</span>
-    <span className="flex-1">
-      {row.name ?? item?.name ?? row.item_id}
-      {row.note && <span className="ml-1 italic text-dnd-ink/70">({row.note})</span>}
-    </span>
-    {!row.carried && <span className="italic text-dnd-ink/50">{t.leftBehind}</span>}
-    {row.broken && <span className="italic no-underline">{t.broken}</span>}
-  </li>
-);
+/** One line of the inventory; its controls show on hover or focus (always on touch screens) */
+const InventoryLine: React.FC<{ row: Row; item?: Item; t: Dict["play"]["journal"] }> = ({ row, item, t }) => {
+  const name = row.name ?? item?.name ?? row.item_id ?? "";
+  return (
+    <li
+      className={twMerge(
+        "group flex items-center gap-2 border-b border-dotted border-dnd-ink/25 py-0.5",
+        (row.broken || row.quantity === 0) && "text-dnd-ink/40",
+      )}
+    >
+      <span className="w-7 shrink-0 text-right tabular-nums text-dnd-ink/60">{row.quantity !== 1 ? `${row.quantity}×` : ""}</span>
+      <span className={twMerge("min-w-0 flex-1", row.broken && "line-through")}>
+        {name}
+        {row.note && <span className="ml-1 italic text-dnd-ink/70">({row.note})</span>}
+      </span>
+      {!row.carried && <span className="italic text-dnd-ink/50">{t.leftBehind}</span>}
+      {row.broken && <span className="italic">{t.broken}</span>}
+      <ItemActions
+        row={row}
+        name={name}
+        tone="paper"
+        className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+      />
+    </li>
+  );
+};
 
 export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dict: Dict) => {
   const t = dict.play.journal;
@@ -186,7 +198,6 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
   const armour = characterArmour(rb, build, inventory);
   const { rating, bison, arms } = armour;
   const pieces = armour.carried.filter(isArmourPiece);
-  const variant = backgroundVariant(rb, build);
 
   const left = (
     <>
@@ -261,13 +272,9 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
   const right = (
     <>
       <RunningHead>{t.inventory}</RunningHead>
-      {variant && (
-        <p className="mb-3">
-          <strong className="text-dnd-red-dark">{t.purse}:</strong> {formatCoins(variant.coins_copper, lang)},{" "}
-          {variant.material} {t.material}
-        </p>
-      )}
-      {inventory.length === 0 && <p className="libre italic text-dnd-ink/60">{t.nothing}</p>}
+      <SubHead className="mt-0">{dict.play.pouch}</SubHead>
+      <Pouch tone="paper" className="mb-4" />
+      {inventory.length === 0 && <p className="italic text-dnd-ink/60">{t.nothing}</p>}
       <div>
         {groups.map((g) => (
           <section key={g.key} className="mb-3 break-inside-avoid">

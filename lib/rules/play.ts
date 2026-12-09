@@ -7,6 +7,8 @@
 // available. A Scar bigger than the boxes not yet scarred overflows the pool:
 // the whole pool is blocked and the character is dying.
 
+import type { Tables } from "@/lib/types/database.types";
+
 export type Pool = "body" | "soul" | "charisma";
 export const POOLS: Pool[] = ["body", "soul", "charisma"];
 
@@ -27,6 +29,13 @@ export type PlayState = {
   dangerLevel: number;
   /** Per pool, while it's overflowing */
   dying: Partial<Record<Pool, DyingSaves>>;
+  /** Set once the player changes them; until then the character's own */
+  items?: Tables<"character_items">[];
+  /** Money in copper; until changed, the background's starting purse */
+  coins?: number;
+  material?: number;
+  /** Count in round silvers (10 sp) as well */
+  roundSilver?: boolean;
 };
 
 export const emptyPlayState = (): PlayState => ({
