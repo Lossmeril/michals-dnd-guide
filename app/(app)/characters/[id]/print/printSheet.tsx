@@ -28,6 +28,7 @@ import {
 import { useL } from "@/lib/i18n/client";
 import {
   componentName,
+  costColour,
   costOf,
   damageTypeName,
   durationName,
@@ -424,7 +425,7 @@ const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string; dict: Dict }> =
           <span
             className={twMerge(
               "text-[7pt] font-semibold rounded-full border px-1.5",
-              perk.cost_resource && RESOURCE_STYLES[perk.cost_resource].pill,
+              perk.cost_resource && RESOURCE_STYLES[costColour(perk.cost_resource)].pill,
             )}
           >
             {cost}

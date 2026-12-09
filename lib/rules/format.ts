@@ -5,64 +5,86 @@ import type { Lang } from "@/lib/i18n/localize";
 import type { Enums, Tables } from "@/lib/types/database.types";
 
 type Resource = Enums<"cost_resource">;
+type Pool = "body" | "soul" | "charisma";
+/** A resource that can be named on its own (not a Scar) */
+type Named = Pool | "material" | "coin";
 
-const RESOURCES: Record<Lang, Record<Resource, string>> = {
+const RESOURCES: Record<Lang, Record<Named, string>> = {
   en: { body: "Body", soul: "Soul", charisma: "Charisma", material: "Material", coin: "coins" },
   cs: { body: "Tělo", soul: "Duše", charisma: "Vliv", material: "Materiál", coin: "mince" },
 };
 
-/** The resource's name, e.g. "Soul" or "Duše" */
+/** The resource's name, e.g. "Soul" or "Duše"; a Scar price is named by its pool */
 export const resourceName = (r: string, lang: Lang = "en") =>
-  RESOURCES[lang][r as Resource] ?? r;
+  RESOURCES[lang][(r.replace(/_scar$/, "") as Named)] ?? r;
 
 /** English names, for places that don't follow the reader's language yet */
 export const RESOURCE_NAMES: Record<string, string> = RESOURCES.en;
 
-// Pools are exhausted, Material is used up, coins are paid
-const COST_VERBS: Record<Lang, Record<Resource, string>> = {
-  en: { body: "Exhaust", soul: "Exhaust", charisma: "Exhaust", material: "Spend", coin: "Pay" },
-  cs: { body: "Vyčerpej", soul: "Vyčerpej", charisma: "Vyčerpej", material: "Spotřebuj", coin: "Zaplať" },
+/** The pool a price draws on, for its colour: a Scar price is its pool's */
+export const costColour = (r: Resource): Named => r.replace(/_scar$/, "") as Named;
+
+// ----- Prices, worded as in the book -----
+// "vyčerpej 1× Duši", "spotřebuj 10× Materiál", "uděl si 2× Vlivovou jizvu",
+// "zaplať 25 stříbrných"; "bez aktivace" when there's none.
+
+export type Cost = { amount: number | null; resource: Resource; unit?: string | null };
+
+/** The main price and any paid with it, in order */
+export const costsOf = (perk: Pick<Tables<"perks">, "cost_amount" | "cost_resource" | "cost_unit" | "extra_costs">) => {
+  const extra = Array.isArray(perk.extra_costs) ? (perk.extra_costs as unknown as Cost[]) : [];
+  const main: Cost[] = perk.cost_resource
+    ? [{ amount: perk.cost_amount, resource: perk.cost_resource, unit: perk.cost_unit }]
+    : [];
+  return [...main, ...extra.filter((c) => c && c.resource)];
 };
 
-// Czech counts: "1 Duši", "2 Duše", "5 stříbrných"; a variable amount takes the genitive
-const CS_COUNTED: Record<Resource, [one: string, few: string, many: string, variable: string]> = {
-  body: ["Tělo", "Těla", "Těla", "Těla"],
-  soul: ["Duši", "Duše", "Duše", "Duše"],
-  charisma: ["Vliv", "Vlivu", "Vlivu", "Vlivu"],
-  material: ["Materiál", "Materiálu", "Materiálu", "Materiálu"],
-  coin: ["stříbrný", "stříbrné", "stříbrných", "stříbra"],
-};
-
+// Accusative after "N×", and the genitive for a variable amount
+const CS_ACC: Record<Named, string> = { body: "Tělo", soul: "Duši", charisma: "Vliv", material: "Materiál", coin: "" };
+const CS_GEN: Record<Named, string> = { body: "Těla", soul: "Duše", charisma: "Vlivu", material: "Materiálu", coin: "stříbra" };
+const CS_SCAR: Record<Pool, string> = { body: "Tělesnou", soul: "Duševní", charisma: "Vlivovou" };
 const csCount = (n: number, forms: readonly string[]) =>
   n === 1 ? forms[0] : n >= 2 && n <= 4 ? forms[1] : forms[2];
+const csSilver = (n: number) => (n === 1 ? "stříbrný" : n >= 2 && n <= 4 ? "stříbrné" : "stříbrných");
 
-/** e.g. "Exhaust 1 Soul per group member"; null for passive perks */
-export const costOf = (perk: Tables<"perks">, lang: Lang = "en") => {
-  const r = perk.cost_resource;
-  if (!r) return null;
-  const unit = perk.cost_unit?.trim();
-  const n = perk.cost_amount;
+const unitText = (unit: string | null | undefined, lang: Lang) => {
+  const u = unit?.trim();
+  if (!u) return null;
+  if (lang === "cs") return u.startsWith("za ") || u.startsWith("na ") ? u : `za ${u}`;
+  return u.startsWith("per ") ? u : `per ${u}`;
+};
 
+/** One price as a line of the book */
+export const costLine = (c: Cost, lang: Lang = "en") => {
+  const n = c.amount;
+  const scar = c.resource.endsWith("_scar");
+  const pool = costColour(c.resource);
+  let head: string;
   if (lang === "cs") {
-    const forms = CS_COUNTED[r];
-    return [
-      COST_VERBS.cs[r],
-      n == null ? `proměnlivé množství ${forms[3]}` : `${n} ${csCount(n, forms)}`,
-      unit && (unit.startsWith("za ") || unit.startsWith("na ") ? unit : `za ${unit}`),
-    ]
-      .filter(Boolean)
-      .join(" ");
+    if (scar) head = n == null ? `uděl si ${CS_SCAR[pool as Pool]} jizvu proměnlivé úrovně` : `uděl si ${n}× ${CS_SCAR[pool as Pool]} jizvu`;
+    else if (pool === "coin") head = n == null ? "zaplať proměnlivé množství stříbra" : `zaplať ${n} ${csSilver(n)}`;
+    else {
+      const verb = pool === "material" ? "spotřebuj" : "vyčerpej";
+      head = n == null ? `${verb} proměnlivé množství ${CS_GEN[pool]}` : `${verb} ${n}× ${CS_ACC[pool]}`;
+    }
+  } else {
+    const name = RESOURCES.en[pool];
+    if (scar) head = n == null ? `take a ${name} Scar of variable level` : `take a level-${n} ${name} Scar`;
+    else if (pool === "coin") head = n == null ? "pay a variable amount of silver" : `pay ${n} silver`;
+    else {
+      const verb = pool === "material" ? "spend" : "exhaust";
+      head = n == null ? `${verb} a variable amount of ${name}` : `${verb} ${n}× ${name}`;
+    }
   }
+  return [head, unitText(c.unit, lang)].filter(Boolean).join(" ");
+};
 
-  return [
-    COST_VERBS.en[r],
-    n ?? "a variable amount of",
-    // Coin prices are in silver, the everyday currency
-    r === "coin" ? "silver" : RESOURCES.en[r],
-    unit && (unit.startsWith("per ") ? unit : `per ${unit}`),
-  ]
-    .filter(Boolean)
-    .join(" ");
+export const NO_ACTIVATION: Record<Lang, string> = { en: "no activation", cs: "bez aktivace" };
+
+/** The main price as one line, e.g. "exhaust 1× Soul"; null for perks without one */
+export const costOf = (perk: Tables<"perks">, lang: Lang = "en") => {
+  const costs = costsOf(perk);
+  return costs.length ? costs.map((c) => costLine(c, lang)).join(", ") : null;
 };
 
 const DURATIONS: Record<Lang, Record<Enums<"spell_duration">, string>> = {

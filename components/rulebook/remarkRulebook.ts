@@ -32,8 +32,10 @@ export const KNOWN = {
     "creature",
     "chapters",
     "travel-calculator",
+    // A second price in a perk's text, e.g. ::cost{amount=3 resource=charisma}
+    "cost",
   ],
-  containerDirective: ["example", "note", "stats", "cards", "card", "famous", "character"],
+  containerDirective: ["example", "tip", "note", "stats", "cards", "card", "famous", "character"],
 } as const;
 
 const isDirective = (node: Nodes): node is Directive =>
@@ -159,7 +161,7 @@ const transform = (node: Nodes, lang: Lang) => {
       props.roll = textOf(child);
       child.children = [];
     }
-    if (child.name === "image" || child.name === "video" || child.name === "stat") {
+    if (child.name === "image" || child.name === "video" || child.name === "stat" || child.name === "cost") {
       child.children = [];
     }
 

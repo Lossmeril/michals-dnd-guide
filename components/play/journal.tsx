@@ -8,7 +8,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
-import { PerkCost } from "@/components/game/perkCard";
+import { PerkNotes, SpellDetails } from "@/components/game/perkCard";
+import { PerkPrices, PerkType } from "@/components/game/perkMeta";
 import RuleText from "@/components/game/ruleText";
 import {
   aspectsOf,
@@ -35,17 +36,21 @@ type Spread = {
   right: React.ReactNode;
 };
 
-const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string }> = ({ perk, tag }) => (
+/** A perk as the book prints it: name, type line, prices, flavour, the spell's table, the text, tips and examples */
+const PerkEntry: React.FC<{ perk: Tables<"perks">; core?: boolean; owner: string; requires?: string }> = ({
+  perk,
+  core,
+  owner,
+  requires,
+}) => (
   <article className="mb-4 break-inside-avoid border-b border-dnd-gold/40 pb-3 last:border-0">
-    <div className="flex flex-wrap items-baseline gap-x-2">
-      <h4 className="libre text-sm font-bold text-dnd-red">{perk.name}</h4>
-      {tag && <span className="italic text-dnd-ink/50">{tag}</span>}
-      <span className="ml-auto">
-        <PerkCost perk={perk} />
-      </span>
-    </div>
+    <h4 className="libre text-sm font-bold text-dnd-red">{perk.name}</h4>
+    <PerkType perk={perk} core={core} requires={requires} owner={owner} className="italic" />
+    <PerkPrices perk={perk} className="my-1" />
     {perk.flavour && <p className="mb-1 font-bold italic">{perk.flavour}</p>}
+    <SpellDetails perk={perk} />
     {perk.description && <RuleText text={perk.description} />}
+    <PerkNotes perk={perk} className="mt-2" />
   </article>
 );
 
@@ -131,7 +136,7 @@ const spreadsOf = (
             <>
               <RunningHead>{t.racialPerk}</RunningHead>
               {racial.length ? (
-                racial.map((p) => <PerkEntry key={p.id} perk={p} />)
+                racial.map((p) => <PerkEntry key={p.id} perk={p} owner={race.name} />)
               ) : (
                 <p className="italic text-dnd-ink/60">{t.nonePicked}</p>
               )}
@@ -216,10 +221,15 @@ const spreadsOf = (
         <>
           <RunningHead>{t.perks}</RunningHead>
           {core.map((p) => (
-            <PerkEntry key={p.id} perk={p} tag={p.kind === "spell" ? t.coreSpell : t.corePerk} />
+            <PerkEntry key={p.id} perk={p} core owner={c.name} />
           ))}
           {chosen.map((p) => (
-            <PerkEntry key={p.id} perk={p} tag={p.kind === "spell" ? t.spell : undefined} />
+            <PerkEntry
+              key={p.id}
+              perk={p}
+              owner={c.name}
+              requires={describeRequirements(rb, p.id, dict.lang) || undefined}
+            />
           ))}
           {core.length + chosen.length === 0 && <p className="italic text-dnd-ink/60">{t.noPerks}</p>}
         </>

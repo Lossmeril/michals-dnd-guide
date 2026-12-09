@@ -12,6 +12,7 @@ import type { Dict } from "@/lib/i18n/dictionaries";
 import type { Lang } from "@/lib/i18n/localize";
 import { splitGameTerms } from "@/lib/rules/gameTerms";
 import { ResourceName, type ResourceKey } from "./resources";
+import { InlineCost } from "./perkMeta";
 
 const boldTerms = (node: Nodes, lang: Lang) => {
   // Already bold, or the italic name of a skill or another perk
@@ -53,6 +54,8 @@ const componentsFor = (t: Dict): Components => {
     "rb-charisma": resource("charisma"),
     "rb-coins": resource("coin"),
     "rb-material": resource("material"),
+    // A second price inside the text, as in the book
+    "rb-cost": InlineCost as React.FC<P>,
     // No die icons on the small cards
     "rb-dice": ({ notation }) => <>{notation}</>,
   };

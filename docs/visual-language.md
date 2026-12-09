@@ -83,13 +83,14 @@ The DM's voice. In guide2.0 this was the `.rulebox` style with `DecorativeBorder
 
 guide2.0 also used the same ink top/bottom borders and corners on **modals**, making them look like a page torn from the book. The current modal (`components/ui/modal.tsx`) has a plain border; switch it if the book look is wanted there too.
 
-### Example card (`components/ui/exampleCard.tsx`)
+### Example card and DM tip (`components/ui/exampleCard.tsx`; `NoteCard` in `components/game/perkMeta.tsx`)
 
-A story example in the rulebook, modelled on the old site's `HorizontalCard` (the Michal-and-the-burgmaster's-daughter examples).
+A story example or a DM tip, laid out as in the printed book *(2026-12-09)*.
 
-- Rounded card, gold border, pale green tint, soft shadow; no decorative corners.
-- Optional portrait on the side (on top on phones); the text sets the height and the picture fills its side.
-- A small italic "Example" eyebrow, a bold red serif title, then roomy plain text (`text-sm`, relaxed leading, gaps between paragraphs). It can hold resource bars and rolled dice.
+- Rounded card, gold border, soft shadow; no decorative corners. Examples are pale green, DM tips pale yellow.
+- An optional **small portrait in the top-left corner** (who it happened to), the text beside it, and an optional **large picture in the card's footer**.
+- A small italic eyebrow ("Example", "DM tip"), a bold red serif title, then plain text. It can hold resource bars and rolled dice.
+- In the rulebook: `:::example[Title]{portrait="…" image="…"}` and `:::tip[…]`. On perks: the perk editor's *Examples and DM tips* list (`perks.notes`), shown under the perk's text on the full card and in the journal; `NoteCard` is the smaller version for there.
 
 ### Dice (`components/ui/dice.tsx`)
 
@@ -138,6 +139,7 @@ Everything in the app that isn't parchment is a **UI card** on the backdrop: `ca
 - **Stepper** (`components/ui/stepper.tsx`): numbered steps of a multi-page form, joined by gold lines; the current step is filled red, a step with something to fix has a light red fill and red border (a red ring when current). Labels show from `lg` up; every step can be jumped to.
 - **Merit counter** (`components/game/meritCounter.tsx`): a character's merit points in one campaign, with − for whoever may spend and + for the DM.
 - **Perk text** (`components/game/ruleText.tsx`): renders a perk's description as Markdown, with resource shortcodes in colour. Game terms (manoeuvres, conditions, Danger Level, Scars, kinds of rolls…) turn bold on their own in both languages; the list is in `lib/rules/gameTerms.ts`, so texts don't need `**` for them.
+- **A perk's head, as in the book** (`components/game/perkMeta.tsx`, 2026-12-09): the name, then a **type line** (*Core spell*, *Spell (Requires Incantor: 3)*, *Passive perk (Incantor)*: what it requires in brackets, or else whose it is), then one **price line** per price in its resource's colour, lowercase with `N×`: *exhaust 1× Soul* / *vyčerpej 1× Duši*, *spend 10× Material* / *spotřebuj 10× Materiál*, *take a level-1 Soul Scar* / *uděl si 1× Duševní jizvu*, or *no activation* / *bez aktivace*. A price for a stronger version sits in the text where it applies: `::cost{amount=3 resource=charisma}`. Then flavour, the spell's table (school, casting time, components, range, duration, damage), the text, and the examples and tips.
 - **Perk card** (`components/game/perkCard.tsx`): square image (the art carries its own frame; a default picture when the perk has none), red serif name, coloured cost pill, corner ribbon for Spell (blue), and Core spell or Core perk (dark red). **Aspects** are vertical cards on the yellow accent background: the picture across the top, fading into the card, then a small *Aspect* eyebrow, the name, the description and requirements; no ribbon and no flavour line. In a perk tree the aspect takes the first of the three columns and its perks fill the other two (`components/game/perkTree.tsx`), so it reads as the head of its branch, the same size as a perk.
 - Clicking a picture or card opens the details; the actions sit in the footer.
 

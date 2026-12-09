@@ -257,7 +257,7 @@ export const describeRequirement = (rb: Rulebook, req: Requirement, lang: Lang =
   switch (req.kind) {
     case "class_level":
     case "class_levels_all":
-      return names.map((n) => `${n} ${req.level}`).join(" + ");
+      return names.map((n) => `${n}: ${req.level}`).join(" + ");
     case "class_levels_sum":
       return t.total(names.join(" + "), req.level ?? 0);
     case "has_perk":

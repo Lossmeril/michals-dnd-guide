@@ -998,6 +998,9 @@ export type Database = {
           flavour: string | null
           id: string
           image_url: string | null
+          notes: Json
+          extra_costs: Json
+          casting_time: string | null
           kind: Database["public"]["Enums"]["perk_kind"]
           material_note: string | null
           name: string
@@ -1021,6 +1024,9 @@ export type Database = {
           flavour?: string | null
           id: string
           image_url?: string | null
+          notes?: Json
+          extra_costs?: Json
+          casting_time?: string | null
           kind?: Database["public"]["Enums"]["perk_kind"]
           material_note?: string | null
           name: string
@@ -1044,6 +1050,9 @@ export type Database = {
           flavour?: string | null
           id?: string
           image_url?: string | null
+          notes?: Json
+          extra_costs?: Json
+          casting_time?: string | null
           kind?: Database["public"]["Enums"]["perk_kind"]
           material_note?: string | null
           name?: string
@@ -1390,7 +1399,15 @@ export type Database = {
     Enums: {
       class_magic: "dormant" | "awakened" | "latent"
       class_rank: "basic" | "advanced" | "mighty"
-      cost_resource: "body" | "soul" | "charisma" | "material" | "coin"
+      cost_resource:
+        | "body"
+        | "soul"
+        | "charisma"
+        | "material"
+        | "coin"
+        | "body_scar"
+        | "soul_scar"
+        | "charisma_scar"
       damage_type:
         | "fire"
         | "ice"
@@ -1577,7 +1594,7 @@ export const Constants = {
     Enums: {
       class_magic: ["dormant", "awakened", "latent"],
       class_rank: ["basic", "advanced", "mighty"],
-      cost_resource: ["body", "soul", "charisma", "material", "coin"],
+      cost_resource: ["body", "soul", "charisma", "material", "coin", "body_scar", "soul_scar", "charisma_scar"],
       damage_type: [
         "fire",
         "ice",

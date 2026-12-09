@@ -6,13 +6,16 @@ import type { PerkState } from "@/lib/rules/character";
 import { useDict } from "@/lib/i18n/client";
 import {
   componentName,
+  costColour,
   costOf,
+  NO_ACTIVATION,
   damageTypeName,
   durationName,
   schoolName,
 } from "@/lib/rules/format";
 import type { Tables } from "@/lib/types/database.types";
 import { Flavour } from "@/components/ui/typography";
+import { NoteCard, notesOf, PerkPrices, PerkType } from "./perkMeta";
 import { RESOURCE_STYLES } from "./resources";
 import RuleText from "./ruleText";
 
@@ -57,12 +60,12 @@ export const PerkCost: React.FC<{ perk: Tables<"perks"> }> = ({ perk }) => {
     return <p className="text-xs italic text-dnd-ink/60">{t.perk.granted}</p>;
   const cost = costOf(perk, t.lang);
   if (!cost)
-    return <p className="text-xs italic text-dnd-ink/60">{t.perk.passive}</p>;
+    return <p className="text-xs italic text-dnd-ink/60">{NO_ACTIVATION[t.lang]}</p>;
   return (
     <p
       className={twMerge(
         "inline-block text-xs font-semibold leading-tight rounded-lg border px-2 py-0.5",
-        RESOURCE_STYLES[perk.cost_resource!].pill,
+        RESOURCE_STYLES[costColour(perk.cost_resource!)].pill,
       )}
     >
       {cost}
@@ -203,19 +206,14 @@ const PerkCard: React.FC<PerkCardProps> = ({
           <p className="text-base font-bold text-dnd-red libre leading-tight mb-1 pr-12">
             {perk.name}
           </p>
-          <div className="mb-3">
-            <PerkCost perk={perk} />
-          </div>
+          <PerkType perk={perk} core={core} requires={requires} />
+          <PerkPrices perk={perk} className="mt-1 mb-3" />
           <Flavour text={perk.flavour} className="text-xs mb-2" />
+          <SpellDetails perk={perk} />
           {perk.description && (
             <RuleText text={perk.description} className="text-xs mb-3" />
           )}
-          <SpellDetails perk={perk} />
-          {requires && (
-            <p className="text-xs mb-1">
-              <span className="font-bold">{t.perk.requires}</span> {requires}
-            </p>
-          )}
+          <PerkNotes perk={perk} className="mb-3" />
           {note && <StateNote state={state} note={note} />}
         </>
       )}
@@ -318,7 +316,7 @@ const AspectCard: React.FC<Omit<PerkCardProps, "core">> = ({
   );
 };
 
-const SpellDetails: React.FC<{ perk: Tables<"perks"> }> = ({ perk }) => {
+export const SpellDetails: React.FC<{ perk: Tables<"perks"> }> = ({ perk }) => {
   const t = useDict();
   const types = perk.damage_types
     ?.map((d) => damageTypeName(d, t.lang))
@@ -329,6 +327,7 @@ const SpellDetails: React.FC<{ perk: Tables<"perks"> }> = ({ perk }) => {
       : perk.damage;
   const rows = [
     [t.perk.school, perk.school && schoolName(perk.school, t.lang)],
+    [t.perk.castingTime, perk.casting_time],
     [
       t.perk.components,
       perk.components?.map((c) => componentName(c, t.lang)).join(", "),
@@ -354,3 +353,18 @@ const SpellDetails: React.FC<{ perk: Tables<"perks"> }> = ({ perk }) => {
 };
 
 export default PerkCard;
+
+/** A perk's DM tips and examples, each a note card */
+export const PerkNotes: React.FC<{ perk: Tables<"perks">; className?: string }> = ({ perk, className }) => {
+  const notes = notesOf(perk);
+  if (!notes.length) return null;
+  return (
+    <div className={twMerge("flex flex-col gap-3", className)}>
+      {notes.map((n, i) => (
+        <NoteCard key={i} kind={n.kind} title={n.title} portrait={n.portrait} image={n.image}>
+          <RuleText text={n.text} className="text-xs" />
+        </NoteCard>
+      ))}
+    </div>
+  );
+};

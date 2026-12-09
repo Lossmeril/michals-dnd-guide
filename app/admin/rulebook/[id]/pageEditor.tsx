@@ -35,7 +35,8 @@ type Page = Tables<"rulebook_pages">;
 
 // Snippets for the toolbar; "|" marks where the cursor lands
 const SNIPPETS: { label: string; text: string; block?: boolean }[] = [
-  { label: "Example", block: true, text: ':::example[|Title]{image="/img/rulebook/michal.webp"}\nWhat happens in the story.\n:::' },
+  { label: "DM tip", block: true, text: ':::tip[|Title]\nWhat the DM should keep in mind.\n:::' },
+  { label: "Example", block: true, text: ':::example[|Title]{portrait="/img/rulebook/michal.webp"}\nWhat happens in the story.\n:::' },
   { label: "Note", block: true, text: ":::note[|Title]\nA clarification or an edge case.\n:::" },
   { label: "Formula", block: true, text: "::formula[|2d6 + class level ≥ 9]" },
   { label: "Rolled dice", text: ":roll[d6 |4 2]" },

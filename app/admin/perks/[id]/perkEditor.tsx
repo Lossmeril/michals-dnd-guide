@@ -34,6 +34,7 @@ import {
   SaveBar,
   useRowEditor,
 } from "../../_components";
+import { ExtraCostsEditor, NotesEditor } from "./perkExtras";
 
 const ENUMS = Constants.public.Enums;
 const CLASS_KINDS = ["class_level", "class_levels_all", "class_levels_sum"];
@@ -57,6 +58,9 @@ const blank: Tables<"perks"> = {
   cost_resource: null,
   cost_amount: null,
   cost_unit: null,
+  extra_costs: [],
+  casting_time: null,
+  notes: [],
   components: null,
   material_note: null,
   range: null,
@@ -250,7 +254,7 @@ const PerkEditor: React.FC<PerkEditorProps> = ({ rb, perk, preset }) => {
                   }
                   none="Nothing (passive)"
                   options={enumOptions(ENUMS.cost_resource)}
-                  hint="Pools are exhausted; Material is spent."
+                  hint="Pools are exhausted; Material is spent; a Scar is taken (the amount is its level)."
                 />
                 {row.cost_resource && (
                   <>
@@ -272,8 +276,18 @@ const PerkEditor: React.FC<PerkEditorProps> = ({ rb, perk, preset }) => {
                   </>
                 )}
               </div>
+              {row.cost_resource && (
+                <div className="mt-6">
+                  <ExtraCostsEditor value={row.extra_costs} onChange={(extra_costs) => set({ extra_costs })} />
+                </div>
+              )}
             </Panel>
           )}
+
+          <Panel as="section">
+            <Heading level={3}>Examples and DM tips</Heading>
+            <NotesEditor value={row.notes} onChange={(notes) => set({ notes })} />
+          </Panel>
 
           <details className={panelClass} open={row.kind === "spell" || !!row.components?.length}>
             <summary className="cursor-pointer libre caps text-dnd-red text-lg">
@@ -290,6 +304,7 @@ const PerkEditor: React.FC<PerkEditorProps> = ({ rb, perk, preset }) => {
                   }
                 />
               </div>
+              <TextField label="Casting time" localized id="casting-time" value={row.casting_time} onChange={(v) => set({ casting_time: v || null })} hint="e.g. 1 action, 15 minutes" />
               <TextField label="Material component" localized id="material-note" value={row.material_note} onChange={(v) => set({ material_note: v || null })} />
               <SelectField
                 label="Duration"
