@@ -8,11 +8,9 @@ import { useState } from "react";
 import { GiCheckedShield, GiDeathSkull, GiRun, GiWeight } from "react-icons/gi";
 import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
-import { armourTotals } from "@/lib/rules/armour";
-import { heldPerkIds, type Build, type Rulebook } from "@/lib/rules/character";
+import { characterArmour, skillsByPool, type Build, type Rulebook } from "@/lib/rules/character";
 import { RESOURCE_NAMES } from "@/lib/rules/format";
 import {
-  BISON_SKIN,
   dyingRoll,
   exhaust,
   healScar,
@@ -30,7 +28,13 @@ import {
 import type { Tables } from "@/lib/types/database.types";
 import ActionDialog, { type PoolAction } from "./actionDialog";
 import PoolCard from "./poolCard";
-import { Btn, Label, Note, Segmented, Sheet, Stepper, Surface } from "./ui";
+import Button from "@/components/ui/button";
+import { Overline } from "@/components/ui/typography";
+import Alert from "@/components/ui/alert";
+import NumberStepper from "@/components/ui/numberStepper";
+import Segmented from "@/components/ui/segmented";
+import Modal from "@/components/ui/modal";
+import Surface from "@/components/ui/surface";
 
 type Tab = "pools" | "skills" | "gear";
 
@@ -43,7 +47,7 @@ const Tile: React.FC<{ icon: React.ReactNode; label: string; children: React.Rea
   <div className="flex flex-col items-center gap-0.5 rounded-xl border border-white/10 bg-zinc-950/60 px-2 py-2 text-center" title={hint}>
     <span className="text-zinc-400">{icon}</span>
     <span className="text-xl font-semibold tabular-nums leading-tight">{children}</span>
-    <Label className="text-[10px]">{label}</Label>
+    <Overline tone="dark" className="text-[10px]">{label}</Overline>
   </div>
 );
 
@@ -68,14 +72,9 @@ const CharacterPanel: React.FC<{
   >;
 
   // Armour from carried, unbroken pieces; Bison skin stands in when none is worn
-  const carried = inventory
-    .filter((r) => r.carried && !r.broken)
-    .map((r) => rb.items.find((i) => i.id === r.item_id))
-    .filter((i) => i !== undefined);
-  const armour = armourTotals(carried);
-  const bison = armour.protection === 0 && heldPerkIds(rb, build).has(BISON_SKIN);
-  const rating = bison ? 1 : armour.rating;
-  const weapons = carried.filter((i) => i.kind === "weapon" || i.kind === "shield");
+  const armour = characterArmour(rb, build, inventory);
+  const { rating, bison } = armour;
+  const weapons = armour.arms;
 
   const race = rb.races.find((r) => r.id === build.raceId);
   const classes = rb.classes.filter((c) => build.classes[c.id]);
@@ -99,14 +98,7 @@ const CharacterPanel: React.FC<{
     onChange({ ...state, dying: { ...state.dying, [pool]: next } });
   };
 
-  // Skills by pool, a skill several classes share keeps the best level
-  const skills = new Map<string, { skill: Tables<"skills">; level: number }>();
-  for (const s of rb.skills) {
-    const level = build.classes[s.class_id];
-    if (!level) continue;
-    const seen = skills.get(s.name);
-    if (!seen || level > seen.level) skills.set(s.name, { skill: s, level });
-  }
+  const skills = skillsByPool(rb, build);
 
   return (
     <Surface className="flex w-full flex-col gap-4 p-4 font-sans lg:w-[24rem] lg:shrink-0">
@@ -151,7 +143,7 @@ const CharacterPanel: React.FC<{
           <GiDeathSkull className="text-zinc-400" />
           <span className="text-sm font-medium">Danger Level</span>
         </div>
-        <Stepper
+        <NumberStepper tone="dark"
           value={state.dangerLevel}
           onChange={(dangerLevel) => onChange({ ...state, dangerLevel })}
           min={1}
@@ -160,7 +152,7 @@ const CharacterPanel: React.FC<{
         />
       </div>
 
-      <Segmented<Tab>
+      <Segmented<Tab> tone="dark"
         value={tab}
         onChange={setTab}
         options={[
@@ -190,16 +182,16 @@ const CharacterPanel: React.FC<{
 
           {state.scars.length > 0 && (
             <div>
-              <Label>Scars</Label>
+              <Overline tone="dark">Scars</Overline>
               <ul className="mt-1 divide-y divide-white/5">
                 {state.scars.map((s) => (
                   <li key={s.id} className="flex items-center gap-2 py-1.5 text-sm">
                     <span className={RESOURCE_STYLES[s.pool].text}>{RESOURCE_STYLES[s.pool].icon}</span>
                     <span className="tabular-nums text-zinc-400">L{s.level}</span>
                     <span className="flex-1 truncate">{s.note || <em className="text-zinc-500">Unnamed</em>}</span>
-                    <Btn size="sm" variant="ghost" onClick={() => setHealing(s)}>
+                    <Button size="sm" variant="dark-ghost" onClick={() => setHealing(s)}>
                       Heal
-                    </Btn>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -207,8 +199,8 @@ const CharacterPanel: React.FC<{
           )}
 
           <div className="grid grid-cols-2 gap-2">
-            <Btn onClick={() => setResting(true)}>Poor rest</Btn>
-            <Btn onClick={() => onChange(qualityRest(state))}>Quality rest</Btn>
+            <Button variant="dark" onClick={() => setResting(true)}>Poor rest</Button>
+            <Button variant="dark" onClick={() => onChange(qualityRest(state))}>Quality rest</Button>
           </div>
         </>
       )}
@@ -216,12 +208,10 @@ const CharacterPanel: React.FC<{
       {tab === "skills" && (
         <div className="flex flex-col gap-3">
           {POOLS.map((p) => {
-            const list = [...skills.values()]
-              .filter((s) => s.skill.resource === p)
-              .sort((a, b) => b.level - a.level || a.skill.name.localeCompare(b.skill.name));
+            const list = skills[p];
             return (
               <div key={p}>
-                <Label className={RESOURCE_STYLES[p].text}>{RESOURCE_NAMES[p]}</Label>
+                <Overline tone="dark" className={RESOURCE_STYLES[p].text}>{RESOURCE_NAMES[p]}</Overline>
                 <ul className="mt-1">
                   {list.map(({ skill, level }) => (
                     <li key={skill.id} className="flex justify-between py-1 text-sm">
@@ -239,7 +229,7 @@ const CharacterPanel: React.FC<{
 
       {tab === "gear" && (
         <div className="flex flex-col gap-2">
-          <Label>Weapons</Label>
+          <Overline tone="dark">Weapons</Overline>
           {weapons.length === 0 && <p className="text-sm text-zinc-500">None carried.</p>}
           {weapons.map((w) => (
             <div key={w.id} className="rounded-lg border border-white/10 bg-zinc-950/60 px-3 py-2 text-sm">
@@ -250,7 +240,7 @@ const CharacterPanel: React.FC<{
               {w.properties && <p className="text-xs text-zinc-400">{w.properties}</p>}
             </div>
           ))}
-          <Label className="mt-2">Armour</Label>
+          <Overline tone="dark" className="mt-2">Armour</Overline>
           <p className="text-sm text-zinc-300">
             Protection {armour.protection} → rating {rating}
             {bison && " (Bison skin)"}; Burden {armour.burden}
@@ -268,36 +258,36 @@ const CharacterPanel: React.FC<{
         onApply={apply}
       />
 
-      <Sheet
-        open={!!healing}
+      <Modal size="sm" tone="dark" bodyClassName="flex flex-col gap-4"
+        isOpen={!!healing}
         onClose={() => setHealing(null)}
         title={healing ? `Heal a level-${healing.level} Scar` : ""}
         description={healing?.note || undefined}
         footer={
           <>
-            <Btn variant="ghost" onClick={() => setHealing(null)}>
+            <Button variant="dark-ghost" onClick={() => setHealing(null)}>
               Cancel
-            </Btn>
-            <Btn
-              variant="primary"
+            </Button>
+            <Button
+              variant="light"
               onClick={() => {
                 if (healing) onChange(healScar(state, healing.id, sizes));
                 setHealing(null);
               }}
             >
               Healed
-            </Btn>
+            </Button>
           </>
         }
       >
         {healing && (
-          <Note>
+          <Alert tone="dark">
             Healing costs {healing.level * HEAL_POINTS_PER_LEVEL} points from any pools, healers, substances or Material,
             {" "}{healing.level} successful skill {healing.level === 1 ? "check" : "checks"}, and dealing with the cause.
             Mark it healed once that&apos;s done; it comes off as a whole.
-          </Note>
+          </Alert>
         )}
-      </Sheet>
+      </Modal>
 
       {resting && (
         <PoorRest
@@ -322,19 +312,19 @@ const PoorRest: React.FC<{
   const [amounts, setAmounts] = useState<Record<Pool, number>>({ body: 0, soul: 0, charisma: 0 });
   const used = amounts.body + amounts.soul + amounts.charisma;
   return (
-    <Sheet
-      open
+    <Modal size="sm" tone="dark" bodyClassName="flex flex-col gap-4"
+      isOpen
       onClose={onClose}
       title="Poor rest"
       description={`Restore ${POOR_REST_POINTS} exhausted points, wherever you like. ${POOR_REST_POINTS - used} left.`}
       footer={
         <>
-          <Btn variant="ghost" onClick={onClose}>
+          <Button variant="dark-ghost" onClick={onClose}>
             Cancel
-          </Btn>
-          <Btn variant="primary" onClick={() => onRest(amounts)} disabled={used === 0}>
+          </Button>
+          <Button variant="light" onClick={() => onRest(amounts)} disabled={used === 0}>
             Rest
-          </Btn>
+          </Button>
         </>
       }
     >
@@ -344,7 +334,7 @@ const PoorRest: React.FC<{
             {RESOURCE_STYLES[p].icon} {RESOURCE_NAMES[p]}
             <span className="text-xs text-zinc-500">{views[p].exhausted} exhausted</span>
           </span>
-          <Stepper
+          <NumberStepper tone="dark"
             value={amounts[p]}
             onChange={(v) => setAmounts({ ...amounts, [p]: v })}
             min={0}
@@ -353,7 +343,7 @@ const PoorRest: React.FC<{
           />
         </div>
       ))}
-    </Sheet>
+    </Modal>
   );
 };
 

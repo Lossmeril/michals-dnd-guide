@@ -63,9 +63,6 @@ export const poolView = (state: PlayState, pool: Pool, size: number) => {
 
 export type PoolView = ReturnType<typeof poolView>;
 
-/** Kroll's Bison skin: with no armour worn, the hide counts as rating 1 */
-export const BISON_SKIN = "bison-skin";
-
 /**
  * What exhausting costs after armour. Only Body spent to avert a hit gets the
  * armour rating off; averting always costs at least 1.

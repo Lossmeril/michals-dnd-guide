@@ -55,12 +55,15 @@ export const SkeletonInlineText: React.FC<{
 
 /** A small grey label over a group: "Preview", "Racial perks", "Aspects" */
 export const Overline: React.FC<{
+  /** On parchment (default) or a dark surface, where it sits tight to what it labels */
+  tone?: "paper" | "dark";
   className?: string;
   children: React.ReactNode;
-}> = ({ className, children }) => (
+}> = ({ tone = "paper", className, children }) => (
   <p
     className={twMerge(
       "text-xs font-bold uppercase tracking-wider text-dnd-ink/60 mb-3",
+      tone === "dark" && "mb-0 font-sans text-[11px] font-medium text-zinc-400",
       className,
     )}
   >

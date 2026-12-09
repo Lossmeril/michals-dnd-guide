@@ -13,7 +13,12 @@ import {
   type Pool,
   type PoolView,
 } from "@/lib/rules/play";
-import { Btn, Label, Note, Segmented, Sheet, Stepper } from "./ui";
+import Button from "@/components/ui/button";
+import { Overline } from "@/components/ui/typography";
+import Alert from "@/components/ui/alert";
+import NumberStepper from "@/components/ui/numberStepper";
+import Segmented from "@/components/ui/segmented";
+import Modal from "@/components/ui/modal";
 
 type Mode = "exhaust" | "scar";
 
@@ -68,44 +73,44 @@ const Form: React.FC<{
   };
 
   return (
-    <Sheet
-      open
+    <Modal size="sm" tone="dark" bodyClassName="flex flex-col gap-4"
+      isOpen
       onClose={onClose}
       title={name}
       description={`${view.fresh} of ${view.size} points left · Danger Level ${dangerLevel}`}
       footer={
         <>
-          <Btn variant="ghost" onClick={onClose}>
+          <Button variant="dark-ghost" onClick={onClose}>
             Cancel
-          </Btn>
+          </Button>
           {mode === "exhaust" ? (
             missing > 0 ? (
-              <Btn
+              <Button
                 variant="danger"
                 onClick={() =>
                   apply({ kind: "exhaust-and-scar", amount: view.fresh, level: coverLevel, note })
                 }
               >
                 Exhaust {view.fresh}, Scar {coverLevel}
-              </Btn>
+              </Button>
             ) : (
-              <Btn variant="primary" onClick={() => apply({ kind: "exhaust", amount: cost })} disabled={cost === 0}>
+              <Button variant="light" onClick={() => apply({ kind: "exhaust", amount: cost })} disabled={cost === 0}>
                 Exhaust {cost}
-              </Btn>
+              </Button>
             )
           ) : (
-            <Btn
-              variant={scarLevel > 0 ? "danger" : "secondary"}
+            <Button
+              variant={scarLevel > 0 ? "danger" : "dark"}
               onClick={() => apply({ kind: "scar", level: scarLevel, note })}
               disabled={scarLevel === 0}
             >
               {scarLevel > 0 ? `Take a level-${scarLevel} Scar` : "Absorbed"}
-            </Btn>
+            </Button>
           )}
         </>
       }
     >
-      <Segmented<Mode>
+      <Segmented<Mode> tone="dark"
         value={mode}
         onChange={setMode}
         options={[
@@ -118,8 +123,8 @@ const Form: React.FC<{
       {mode === "exhaust" ? (
         <>
           <div className="flex items-center justify-between">
-            <Label>Points to exhaust</Label>
-            <Stepper value={amount} onChange={setAmount} min={0} max={20} label="Points to exhaust" />
+            <Overline tone="dark">Points to exhaust</Overline>
+            <NumberStepper tone="dark" value={amount} onChange={setAmount} min={0} max={20} label="Points to exhaust" />
           </div>
           {isBody && (
             <label className="flex items-center gap-2 text-sm text-zinc-300">
@@ -127,19 +132,19 @@ const Form: React.FC<{
               Averting a hit (armour −{armourRating}, at least 1)
             </label>
           )}
-          {cost !== amount && <Note>Armour takes it down to {cost}.</Note>}
+          {cost !== amount && <Alert tone="dark">Armour takes it down to {cost}.</Alert>}
           {missing > 0 && (
-            <Note tone={overflows(coverLevel) ? "danger" : "warn"}>
+            <Alert tone="dark" kind={overflows(coverLevel) ? "danger" : "warning"}>
               {view.fresh} left, {missing} short. A level-{coverLevel} Scar gives {coverLevel * SCAR_POINTS}{" "}
               points to cover the rest; anything over is lost.
               {overflows(coverLevel) && " It's bigger than the boxes left: the pool overflows and dying begins."}
-            </Note>
+            </Alert>
           )}
         </>
       ) : (
         <>
           {isBody && (
-            <Segmented<"level" | "hit">
+            <Segmented<"level" | "hit"> tone="dark"
               value={fromHit ? "hit" : "level"}
               onChange={(v) => setFromHit(v === "hit")}
               options={[
@@ -152,33 +157,33 @@ const Form: React.FC<{
           {isBody && fromHit ? (
             <>
               <div className="flex items-center justify-between">
-                <Label>Damage roll</Label>
-                <Stepper value={damage} onChange={setDamage} min={0} max={40} label="Damage roll" />
+                <Overline tone="dark">Damage roll</Overline>
+                <NumberStepper tone="dark" value={damage} onChange={setDamage} min={0} max={40} label="Damage roll" />
               </div>
-              <Note>
+              <Alert tone="dark">
                 ({damage} − armour {armourRating}) ÷ 2, rounded up ={" "}
                 {scarLevel > 0 ? `a level-${scarLevel} Scar` : "absorbed, no Scar"}.
-              </Note>
+              </Alert>
             </>
           ) : (
             <div className="flex items-center justify-between">
-              <Label>Scar level</Label>
-              <Stepper value={level} onChange={setLevel} min={1} max={20} label="Scar level" />
+              <Overline tone="dark">Scar level</Overline>
+              <NumberStepper tone="dark" value={level} onChange={setLevel} min={1} max={20} label="Scar level" />
             </div>
           )}
-          <Note>Taken to avert a failure, it gives {SCAR_POINTS} points to spend at once.</Note>
+          <Alert tone="dark">Taken to avert a failure, it gives {SCAR_POINTS} points to spend at once.</Alert>
           {overflows(scarLevel) && (
-            <Note tone="danger">
+            <Alert tone="dark" kind="danger">
               Only {view.open} {view.open === 1 ? "box is" : "boxes are"} open: the Scar overflows the pool and
               dying begins.
-            </Note>
+            </Alert>
           )}
         </>
       )}
 
       {(mode === "scar" || missing > 0) && (
         <label className="flex flex-col gap-1">
-          <Label>What happened</Label>
+          <Overline tone="dark">What happened</Overline>
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -187,7 +192,7 @@ const Form: React.FC<{
           />
         </label>
       )}
-    </Sheet>
+    </Modal>
   );
 };
 

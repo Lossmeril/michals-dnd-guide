@@ -12,9 +12,10 @@ import RuleText from "@/components/game/ruleText";
 import { type Pool, RESOURCE_STYLES } from "@/components/game/resources";
 import RitualCharging from "@/components/game/ritualCharging";
 import type { Dict } from "@/lib/i18n/dictionaries";
-import { armourTotals } from "@/lib/rules/armour";
 import {
   aspectsOf,
+  characterArmour,
+  skillsByPool,
   chosenIn,
   backgroundVariant,
   coreSpells,
@@ -138,27 +139,6 @@ const Lines: React.FC<{ count: number; className?: string }> = ({ count, classNa
 // Data helpers
 // -----------------------------------------------------------------------------
 
-/** The character's skills by resource; a skill several classes share keeps the best level */
-const skillsByPool = (rb: Rulebook, build: Build) => {
-  const best = new Map<string, { skill: Tables<"skills">; level: number; classes: string[] }>();
-  for (const skill of rb.skills) {
-    const level = build.classes[skill.class_id];
-    if (!level) continue;
-    const className = rb.classes.find((c) => c.id === skill.class_id)?.name ?? "";
-    const seen = best.get(skill.name);
-    if (!seen) best.set(skill.name, { skill, level, classes: [className] });
-    else {
-      seen.classes.push(className);
-      if (level > seen.level) Object.assign(seen, { skill, level });
-    }
-  }
-  const all = [...best.values()].sort((a, b) => b.level - a.level || a.skill.name.localeCompare(b.skill.name));
-  return Object.fromEntries(POOLS.map((p) => [p, all.filter((s) => s.skill.resource === p)])) as Record<
-    Pool,
-    typeof all
-  >;
-};
-
 /** Danger Level 1–5 at the side of the pools: the player moves a token on it */
 const DangerTrack: React.FC<{ p: Dict["print"] }> = ({ p }) => (
   <div className="flex flex-col items-center gap-[1.5mm]">
@@ -196,12 +176,8 @@ const Front: React.FC<Props> = ({ rb, character, build, inventory, dict, picture
   const variant = backgroundVariant(rb, build);
   const classes = rb.classes.filter((c) => build.classes[c.id]);
   const skills = skillsByPool(rb, build);
-  const carried = inventory.filter((row) => row.carried && !row.broken);
-  const carriedItems = carried
-    .map((row) => rb.items.find((i) => i.id === row.item_id))
-    .filter((i) => i !== undefined);
-  const armour = armourTotals(carriedItems);
-  const weapons = carriedItems.filter((i) => i.kind === "weapon" || i.kind === "shield");
+  const armour = characterArmour(rb, build, inventory);
+  const weapons = armour.carried.filter((i) => i.kind === "weapon" || i.kind === "shield");
   const languages = [...freeLanguages(rb, build), ...build.languages]
     .map((id) => rb.languages.find((l) => l.id === id)?.name)
     .filter(Boolean)

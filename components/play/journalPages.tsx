@@ -6,17 +6,16 @@
 import { Fragment } from "react";
 import { twMerge } from "tailwind-merge";
 import MarkdownText from "@/components/ui/markdownText";
-import { armourTotals, isArmourPiece } from "@/lib/rules/armour";
+import { isArmourPiece } from "@/lib/rules/armour";
 import {
   backgroundVariant,
   freeLanguages,
-  heldPerkIds,
+  characterArmour,
   type Build,
   type Rulebook,
 } from "@/lib/rules/character";
 import { groupByBundle, itemName } from "@/lib/rules/equipment";
 import { damageTypeName, formatCoins } from "@/lib/rules/format";
-import { BISON_SKIN } from "@/lib/rules/play";
 import {
   rulesOf,
   UNARMED_RULE,
@@ -199,14 +198,9 @@ const InventoryLine: React.FC<{ row: Row; item?: Item }> = ({ row, item }) => (
 
 export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[]) => {
   const itemOf = (row: Row) => rb.items.find((i) => i.id === row.item_id);
-  const carried = inventory.filter((r) => r.carried && !r.broken);
-  const carriedItems = carried.map(itemOf).filter((i) => i !== undefined);
-  const armour = armourTotals(carriedItems);
-  const bison = armour.protection === 0 && heldPerkIds(rb, build).has(BISON_SKIN);
-  const rating = bison ? 1 : armour.rating;
-  // One entry per weapon or shield, however many are carried
-  const arms = [...new Map(carriedItems.filter((i) => i.kind === "weapon" || i.kind === "shield").map((i) => [i.id, i])).values()];
-  const pieces = carriedItems.filter(isArmourPiece);
+  const armour = characterArmour(rb, build, inventory);
+  const { rating, bison, arms } = armour;
+  const pieces = armour.carried.filter(isArmourPiece);
   const variant = backgroundVariant(rb, build);
 
   const left = (

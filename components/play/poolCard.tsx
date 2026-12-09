@@ -13,7 +13,7 @@ import {
   type PoolView,
   type Scar,
 } from "@/lib/rules/play";
-import { Btn } from "./ui";
+import Button from "@/components/ui/button";
 
 const FILL: Record<Pool, string> = {
   body: "bg-body/80",
@@ -114,9 +114,9 @@ const PoolCard: React.FC<{
         <div className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 p-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-red-200">Dying: {DYING_NAMES[pool]}</span>
-            <Btn size="sm" variant="danger" onClick={onDyingRoll}>
+            <Button size="sm" variant="danger" onClick={onDyingRoll}>
               Roll d20
-            </Btn>
+            </Button>
           </div>
           <div className="mt-2 flex gap-4 text-xs text-zinc-300">
             <span className="flex items-center gap-2">
@@ -130,12 +130,12 @@ const PoolCard: React.FC<{
       )}
 
       <div className="mt-3 flex gap-2">
-        <Btn size="sm" variant="primary" className="flex-1" onClick={onAct}>
+        <Button size="sm" variant="light" className="flex-1" onClick={onAct}>
           Exhaust or scar
-        </Btn>
-        <Btn size="sm" variant="ghost" onClick={onRestore} disabled={view.exhausted === 0} title="Restore 1 exhausted point">
+        </Button>
+        <Button size="sm" variant="dark-ghost" onClick={onRestore} disabled={view.exhausted === 0} title="Restore 1 exhausted point">
           +1
-        </Btn>
+        </Button>
       </div>
     </div>
   );

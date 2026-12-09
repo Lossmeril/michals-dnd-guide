@@ -5,6 +5,7 @@ import { DICTS } from "@/lib/i18n/dictionaries";
 import type { Lang } from "@/lib/i18n/localize";
 import type { Tables } from "@/lib/types/database.types";
 import { resourceName } from "./format";
+import { armourTotals } from "./armour";
 import {
   type EquipmentPick,
   equipmentErrors,
@@ -671,3 +672,60 @@ export const buildStatus = (
   };
 };
 export type BuildStatus = ReturnType<typeof buildStatus>;
+
+// ----- In play: skills and armour -----
+
+export type SheetPool = "body" | "soul" | "charisma";
+
+/** The character's skills by resource; a skill several classes share keeps the best level */
+export const skillsByPool = (rb: Rulebook, build: Build) => {
+  const best = new Map<string, { skill: Tables<"skills">; level: number; classes: string[] }>();
+  for (const skill of rb.skills) {
+    const level = build.classes[skill.class_id];
+    if (!level) continue;
+    const className = rb.classes.find((c) => c.id === skill.class_id)?.name ?? "";
+    const seen = best.get(skill.name);
+    if (!seen) best.set(skill.name, { skill, level, classes: [className] });
+    else {
+      seen.classes.push(className);
+      if (level > seen.level) Object.assign(seen, { skill, level });
+    }
+  }
+  const all = [...best.values()].sort(
+    (a, b) => b.level - a.level || a.skill.name.localeCompare(b.skill.name),
+  );
+  return {
+    body: all.filter((s) => s.skill.resource === "body"),
+    soul: all.filter((s) => s.skill.resource === "soul"),
+    charisma: all.filter((s) => s.skill.resource === "charisma"),
+  } satisfies Record<SheetPool, typeof all>;
+};
+
+/** Kroll's Bison skin: with no armour worn, the hide counts as rating 1 */
+export const BISON_SKIN = "bison-skin";
+
+/**
+ * What the character wears and wields: carried, unbroken items, the armour
+ * they add up to, and the rating that counts (Bison skin when none is worn).
+ */
+export const characterArmour = (
+  rb: Rulebook,
+  build: Build,
+  inventory: Pick<Tables<"character_items">, "item_id" | "carried" | "broken">[],
+) => {
+  const carried = inventory
+    .filter((r) => r.carried && !r.broken)
+    .map((r) => rb.items.find((i) => i.id === r.item_id))
+    .filter((i) => i !== undefined);
+  const totals = armourTotals(carried);
+  const bison = totals.protection === 0 && heldPerkIds(rb, build).has(BISON_SKIN);
+  return {
+    ...totals,
+    /** The rating that counts against hits */
+    rating: bison ? 1 : totals.rating,
+    bison,
+    carried,
+    /** Weapons and shields, one entry per kind however many are carried */
+    arms: [...new Map(carried.filter((i) => i.kind === "weapon" || i.kind === "shield").map((i) => [i.id, i])).values()],
+  };
+};
