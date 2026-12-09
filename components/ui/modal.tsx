@@ -31,8 +31,8 @@ const TONES = {
     description: "text-dnd-ink/70",
   },
   dark: {
-    box: "bg-zinc-900 text-zinc-100 border-white/10 font-sans",
-    bar: "bg-zinc-900 border-white/10",
+    box: "bg-zinc-900 text-zinc-100 border-line font-sans",
+    bar: "bg-zinc-900 border-line",
     title: "font-sans text-zinc-100",
     description: "text-zinc-400",
   },

@@ -6,6 +6,7 @@ Claude loads this file every session (imported from `CLAUDE.md`), so keep it cur
 ## Principles
 
 1. **Parchment pages on a dark desk** *(redesign in progress on the `player-experience` branch, 2026-12-09; after vvd.world)*. The app around the content (the sidebar, footer, play tools, forms and lists) is modern and dark, in the clean style of shadcn/ui: zinc greys, rounded-lg controls, system sans-serif for UI text. What's read (rulebook pages, stat blocks, the character's journal, the printed sheet) lies on parchment: warm paper, ink text, serif headings, gold rules.
+1. **Cards on a blurred backdrop** *(2026-12-09, after vvd.world)*: behind everything lies a dark (or, in light mode, pale) blurred picture, tinted by the theme; every block of the app is a card on top of it. VVD blurs live with a see-through UI; ours bakes the blur into a 3 KB picture (`public/img/new-web/backdrops/`, made from `auth/gate.webp`) in a fixed layer of its own (`.app-backdrop`), and cards are only slightly see-through (88%), with no `backdrop-filter`. Sticky bars stay solid, since content scrolls under them.
 1. **Performance first.** No `backdrop-filter` blur, no fixed background pictures, no 3D or page-turn animation, no physics dice. Colour fades only. Server-rendered HTML wherever nothing changes live; no component library (the shadcn look is plain Tailwind on native elements).
 2. **Story and rules look different.** The DM's voice (story beats, examples, flavour, the guard at the gate) goes in a **story box** (in-character intros) or an **example card** (rulebook examples). Rules, forms and numbers stay plain. A reader should be able to skim only the rules, or only the story.
 3. **Red means "you can act".** Buttons, links and selected things are red. Ink is for reading, gold for structure (dividers, card borders).
@@ -31,11 +32,31 @@ Defined in `app/globals.scss` under `@theme`; use them as Tailwind colours (`bg-
 | `coin` / `material` | khaki / lightgray | Secondary resources |
 | `accent-*` | red, blue, green, yellow, purple | Eyebrow tags and badges only |
 
-- `app` (`#0c0c10`): the dark ground behind everything. The old fixed parchment texture (`public/img/bg.webp`) is gone: it repainted on every scroll.
+- `app` (`#0c0c10`): the ground under the backdrop picture (shows on overscroll). `surface` and `chrome`: the slightly see-through card and sidebar colours; `line`: hairlines.
 - **Dark surfaces** use Tailwind's `zinc` scale: `bg-zinc-900` cards with `border-white/10`, `text-zinc-100`, labels `text-zinc-400`.
 - **Dark by default, `.paper` for parchment** *(2026-12-09)*: the `dnd-*` tokens hold dark values (red `#dc2626`, ink `#d4d4d8`, bg `#18181b`, gold `#3f3f46`, `dnd-field` `#09090b` for inputs), so every page and form that uses them is dark. Put `.paper` on an element and the same tokens switch back to the parchment values inside it (the table above): the rulebook article, stat blocks, the journal's pages, the printed sheet.
 - **Page padding:** `MainBox` gives 16px on phones, 24px on tablets, 32px on desktops, up to `max-w-7xl`. A page that brings its own ground (the play view) marks its root `full-bleed` and gets no padding or width limit.
 - **Sidebar** (`components/layout/appSidebar.tsx`, drawn by `components/navbar.tsx`): the menu on the left from `md` up, 240px open or 64px as icons; the choice is kept in the `sidebar` cookie so the server draws it the same. It holds Home, Rulebook, Characters, Campaigns, the admin links (one icon when collapsed), the flags, the profile and Log out. On phones it's a top bar with a menu button that opens it over the page. No width animation.
+
+## Modes and themes
+
+Each device picks a **mode** and a **colour theme** (cookies `mode` and `theme`, `lib/theme.ts`); the layout puts them on `<html>` as `data-mode` and `data-theme`, and `app/globals.scss` does the rest. Pickers: `AppearancePicker` (in the play view's Options and on the profile page) and the sidebar's sun/moon `ModeToggle`. **Parchment (`.paper`) looks the same in every mode and theme:** the book is paper.
+
+| Theme | Czech | Accent (dark / light) | Backdrop tint | Feel |
+|---|---|---|---|---|
+| **Ember** (default) | Žár | `#dc2626` / `#b91c1c` | Deep red | The rulebook's red; warm, a tavern fire |
+| **Arcane** | Arkána | `#6366f1` / `#4f46e5` | Indigo | The first play view's blue; cool, a mage's tower |
+| **Verdant** | Hvozd | `#059669` / `#047857` | Forest green | The wilds, druids and rangers |
+| **Gilded** | Zlato | `#d97706` / `#b45309` | Amber | Courts, coin and candlelight |
+| **Dusk** | Soumrak | `#9333ea` / `#7e22ce` | Violet | Night, fiends and the spirit world |
+
+- **What a theme changes:** the accent (`dnd-red`, "you can act": buttons, links, selection) and its title shade (`dnd-red-dark`), and the backdrop's tint. Resource colours, danger and dying reds never change.
+- **What a mode changes:**
+  - **Dark** (default): the tokens in `@theme`.
+  - **Light:** the Tailwind grey scale (`zinc-50` … `zinc-950`) runs the other way, so components written for dark (`bg-zinc-900`, `text-zinc-100`, `text-zinc-400`) turn pale with dark text without changes; the `dnd-*` tokens, `surface`, `chrome` and `line` get light values; a pale backdrop.
+- **Rules for components:** hairlines use `border-line` (never `border-white/10`); dark tool cards use `bg-surface` (`Surface`); the sidebar and footer `bg-chrome`. `text-white` is only for text on an accent or a picture.
+- **Adding a theme:** one `html[data-theme="…"]` block (accent dark and light, title dark and light, tint), its name in `THEMES` and `THEME_SWATCH`, and `site.themes` in both dictionaries. A theme can later bring its own backdrop picture (`--backdrop`).
+- **Later:** remember the choice on the account, so it follows the player to another device; the book's leather and leaf (per seat, in the play options).
 
 ## Typography
 

@@ -8,9 +8,11 @@ import Alert from "@/components/ui/alert";
 import { useDict } from "@/lib/i18n/client";
 import CoinIcon from "./coinIcon";
 import { usePlay } from "./playStore";
+import { AppearancePicker } from "@/components/game/appearancePicker";
 
 const OptionsDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
-  const t = useDict().play;
+  const dict = useDict();
+  const t = dict.play;
   const play = usePlay();
   return (
     <Modal
@@ -37,6 +39,13 @@ const OptionsDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isO
           <span className="text-zinc-400">{t.roundSilverHint}</span>
         </span>
       </label>
+      <section className="flex flex-col gap-3 border-t border-line pt-4">
+        <div>
+          <p className="font-medium text-zinc-100">{dict.site.appearance}</p>
+          <p className="text-sm text-zinc-400">{dict.site.appearanceHint}</p>
+        </div>
+        <AppearancePicker />
+      </section>
     </Modal>
   );
 };

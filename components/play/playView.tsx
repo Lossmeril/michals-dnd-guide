@@ -70,11 +70,11 @@ const PlayView: React.FC<{
   const back = `/campaigns/${campaignId}`;
 
   return (
-    <div className="full-bleed flex h-[calc(100dvh-3rem)] flex-col overflow-hidden bg-gradient-to-br from-zinc-950 via-slate-900 to-indigo-950 p-3 font-sans text-zinc-100 sm:p-4 md:h-dvh">
+    <div className="full-bleed flex h-[calc(100dvh-3rem)] flex-col overflow-hidden p-3 font-sans text-zinc-100 sm:p-4 md:h-dvh">
       <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
         <Link
           href={back}
-          className="inline-flex h-9 items-center gap-2 rounded-lg px-2 text-sm text-zinc-300 hover:bg-white/5 hover:text-zinc-100"
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-2 text-sm text-zinc-300 hover:bg-line hover:text-zinc-100"
           title={t.backToCampaign}
         >
           <FaArrowLeft aria-hidden />
@@ -85,7 +85,7 @@ const PlayView: React.FC<{
             aria-label={t.seat}
             value={seat.characterId}
             onChange={(e) => router.push(`${back}/play/${e.target.value}`)}
-            className="h-9 rounded-lg border border-white/10 bg-zinc-900 px-3 text-sm text-zinc-100"
+            className="h-9 rounded-lg border border-line bg-zinc-900 px-3 text-sm text-zinc-100"
           >
             {seats.map((s) => (
               <option key={s.characterId} value={s.characterId}>

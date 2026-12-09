@@ -8,7 +8,7 @@ import AlphaNotice from "@/components/layout/alphaNotice";
 import { needsAlphaNotice } from "@/lib/alphaNotice";
 import { Toaster } from "sonner";
 import { LangProvider } from "@/lib/i18n/client";
-import { getLang } from "@/lib/i18n/server";
+import { getAppearance, getLang } from "@/lib/i18n/server";
 import { pageMetadata } from "@/lib/metadata";
 
 const libreBaskerville = Libre_Baskerville({
@@ -27,13 +27,21 @@ const merriweather = Merriweather({
 export const generateMetadata = () => pageMetadata();
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [lang, showAlphaNotice] = await Promise.all([getLang(), needsAlphaNotice()]);
+  const [lang, showAlphaNotice, { mode, theme }] = await Promise.all([
+    getLang(),
+    needsAlphaNotice(),
+    getAppearance(),
+  ]);
   return (
     <html
       lang={lang}
+      data-mode={mode}
+      data-theme={theme}
       className={`h-full antialiased scroll-smooth ${libreBaskerville.variable} ${merriweather.variable}`}
     >
       <body className="min-h-full">
+        {/* The blurred, tinted picture behind everything (globals.scss) */}
+        <div className="app-backdrop print:hidden" aria-hidden />
         {/* Toasts look like story boxes; styles: .story-toast in globals.scss */}
         <Toaster
           gap={36}

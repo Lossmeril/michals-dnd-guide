@@ -26,6 +26,7 @@ import { useDict } from "@/lib/i18n/client";
 import { Avatar } from "../ui/avatar";
 import { buttonClass } from "../ui/button";
 import LangSwitch from "../langSwitch";
+import { ModeToggle } from "@/components/game/appearancePicker";
 
 export const SIDEBAR_COOKIE = "sidebar";
 
@@ -168,12 +169,11 @@ const Menu: React.FC<Props & { onToggle?: () => void; onNavigate?: () => void }>
           </div>
         ))}
 
-      <div className="mt-auto flex flex-col gap-2 border-t border-white/10 pt-3">
-        {showLangSwitch && (
-          <div className={twMerge("flex", collapsed ? "justify-center" : "px-1")}>
-            <LangSwitch vertical={collapsed} />
-          </div>
-        )}
+      <div className="mt-auto flex flex-col gap-2 border-t border-line pt-3">
+        <div className={twMerge("flex items-center gap-2", collapsed ? "flex-col" : "px-1")}>
+          {showLangSwitch && <LangSwitch vertical={collapsed} />}
+          <ModeToggle className={collapsed ? "" : "ml-auto"} />
+        </div>
         {user ? (
           <>
             <Link
@@ -227,7 +227,7 @@ const AppSidebar: React.FC<Props> = (props) => {
       {/* Tablets and up: a sidebar that stays in place */}
       <aside
         className={twMerge(
-          "print:hidden sticky top-0 hidden h-screen shrink-0 border-r border-white/10 bg-app md:block",
+          "print:hidden sticky top-0 hidden h-screen shrink-0 border-r border-line bg-chrome md:block",
           collapsed ? "w-16" : "w-60",
         )}
       >
@@ -235,7 +235,7 @@ const AppSidebar: React.FC<Props> = (props) => {
       </aside>
 
       {/* Phones: a top bar, and the menu over the page */}
-      <div className="print:hidden sticky top-0 z-40 flex h-12 items-center justify-between border-b border-white/10 bg-app px-3 md:hidden">
+      <div className="print:hidden sticky top-0 z-40 flex h-12 items-center justify-between border-b border-line bg-app px-3 md:hidden">
         <Link href="/" className="flex items-center gap-2" aria-label={s.name}>
           <Image src="/img/neidhart.webp" alt="" width={28} height={28} />
           <span className="libre text-sm font-bold text-zinc-100">{s.name}</span>
@@ -253,7 +253,7 @@ const AppSidebar: React.FC<Props> = (props) => {
       {open && (
         <div className="print:hidden fixed inset-0 z-50 md:hidden">
           <button type="button" aria-label={close} onClick={() => setOpen(false)} className="absolute inset-0 h-full w-full rounded-none bg-black/70 p-0 hover:bg-black/70" />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-white/10 bg-app">
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-line bg-app">
             <button
               type="button"
               onClick={() => setOpen(false)}

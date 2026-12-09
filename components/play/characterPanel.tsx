@@ -49,7 +49,7 @@ const Tile: React.FC<{ icon: React.ReactNode; label: string; children: React.Rea
   children,
   hint,
 }) => (
-  <div className="flex flex-col items-center gap-0.5 rounded-xl border border-white/10 bg-zinc-950/60 px-2 py-2 text-center" title={hint}>
+  <div className="flex flex-col items-center gap-0.5 rounded-xl border border-line bg-zinc-950/60 px-2 py-2 text-center" title={hint}>
     <span className="text-zinc-400">{icon}</span>
     <span className="text-xl font-semibold tabular-nums leading-tight">{children}</span>
     <Overline tone="dark" className="text-[10px]">{label}</Overline>
@@ -115,7 +115,7 @@ const CharacterPanel: React.FC<{
     <Surface className="flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto overscroll-contain p-4 font-sans lg:w-[24rem] lg:shrink-0">
       {/* Who */}
       <header className="flex items-center gap-3">
-        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-zinc-800">
+        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-zinc-800">
           {character.image_url && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={character.image_url} alt="" className="h-full w-full object-cover object-top" />
@@ -127,7 +127,7 @@ const CharacterPanel: React.FC<{
             {[race?.name, ...classes.map((c) => `${c.name} ${build.classes[c.id]}`)].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <span className="rounded-lg border border-white/10 bg-zinc-800 px-2 py-1 text-xs tabular-nums" title={t.levelTitle}>
+        <span className="rounded-lg border border-line bg-zinc-800 px-2 py-1 text-xs tabular-nums" title={t.levelTitle}>
           {t.level} {character.level}
         </span>
       </header>
@@ -149,7 +149,7 @@ const CharacterPanel: React.FC<{
         </Tile>
       </div>
 
-      <div className="flex items-center justify-between rounded-xl border border-white/10 bg-zinc-950/60 px-3 py-2">
+      <div className="flex items-center justify-between rounded-xl border border-line bg-zinc-950/60 px-3 py-2">
         <div className="flex items-center gap-2">
           <GiDeathSkull className="text-zinc-400" />
           <span className="text-sm font-medium">{t.dangerLevel}</span>
@@ -163,7 +163,7 @@ const CharacterPanel: React.FC<{
         />
       </div>
 
-      <div className="rounded-xl border border-white/10 bg-zinc-950/60 px-3 py-2">
+      <div className="rounded-xl border border-line bg-zinc-950/60 px-3 py-2">
         <Overline tone="dark" className="mb-1.5 block">{t.pouch}</Overline>
         <Pouch />
       </div>
@@ -199,7 +199,7 @@ const CharacterPanel: React.FC<{
           {state.scars.length > 0 && (
             <div>
               <Overline tone="dark">{t.scars}</Overline>
-              <ul className="mt-1 divide-y divide-white/5">
+              <ul className="mt-1 divide-y divide-line">
                 {state.scars.map((s) => (
                   <li key={s.id} className="flex items-center gap-2 py-1.5 text-sm">
                     <span className={RESOURCE_STYLES[s.pool].text}>{RESOURCE_STYLES[s.pool].icon}</span>
@@ -248,7 +248,7 @@ const CharacterPanel: React.FC<{
           {supplies.length > 0 && (
             <>
               <Overline tone="dark">{t.supplies}</Overline>
-              <ul className="divide-y divide-white/5 rounded-lg border border-white/10 bg-zinc-950/60 px-3">
+              <ul className="divide-y divide-line rounded-lg border border-line bg-zinc-950/60 px-3">
                 {supplies.map((r) => (
                   <li key={r.id} className="flex items-center gap-2 py-1.5 text-sm">
                     <span className="flex-1 truncate">{nameOf(r)}</span>
@@ -261,7 +261,7 @@ const CharacterPanel: React.FC<{
           <Overline tone="dark">{t.weapons}</Overline>
           {weapons.length === 0 && <p className="text-sm text-zinc-500">{t.noWeapons}</p>}
           {weapons.map((w) => (
-            <div key={w.id} className="rounded-lg border border-white/10 bg-zinc-950/60 px-3 py-2 text-sm">
+            <div key={w.id} className="rounded-lg border border-line bg-zinc-950/60 px-3 py-2 text-sm">
               <div className="flex justify-between gap-2">
                 <span className="font-medium">{w.name}</span>
                 <span className="tabular-nums text-zinc-300">{w.damage ?? dict.manoeuvres.defense}</span>
@@ -274,7 +274,7 @@ const CharacterPanel: React.FC<{
             {t.armourLine(armour.protection, rating, bison, armour.burden, armour.encumbrance)}
           </p>
           <Overline tone="dark" className="mt-2">{t.allItems}</Overline>
-          <ul className="divide-y divide-white/5">
+          <ul className="divide-y divide-line">
             {inventory.map((r) => (
               <li
                 key={r.id}

@@ -188,7 +188,7 @@ const Form: React.FC<{
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={t.placeholders[pool]}
-            className="h-9 rounded-lg border border-white/10 bg-zinc-950 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-2 focus:outline-zinc-400"
+            className="h-9 rounded-lg border border-line bg-zinc-950 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-2 focus:outline-zinc-400"
           />
         </label>
       )}

@@ -1,6 +1,7 @@
 import Alert from "@/components/ui/alert";
 import Breadcrumbs from "@/components/ui/breadcrumbs";
 import Panel from "@/components/ui/panel";
+import { AppearancePicker } from "@/components/game/appearancePicker";
 import StoryBox from "@/components/ui/storyBox";
 import { Heading } from "@/components/ui/typography";
 import { requireUser } from "@/lib/auth";
@@ -71,6 +72,11 @@ const ProfilePage = async ({ searchParams }: PageProps<"/profile">) => {
         </Panel>
 
         <div className="flex flex-col gap-8 min-w-0">
+          <Panel as="section">
+            <Heading level={3}>{dict.site.appearance}</Heading>
+            <p className="mb-4 text-sm text-zinc-400">{dict.site.appearanceHint}</p>
+            <AppearancePicker />
+          </Panel>
           <Panel as="section">
             <Heading level={3}>{dict.account.displayName}</Heading>
             <DisplayNameForm current={profile?.display_name ?? ""} />

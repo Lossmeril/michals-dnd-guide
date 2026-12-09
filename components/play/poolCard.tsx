@@ -83,7 +83,7 @@ const PoolCard: React.FC<{
     <div
       className={twMerge(
         "rounded-xl border bg-zinc-950/60 p-3",
-        dying ? "border-red-500/60" : "border-white/10",
+        dying ? "border-red-500/60" : "border-line",
       )}
     >
       <div className="mb-2 flex items-center gap-2">

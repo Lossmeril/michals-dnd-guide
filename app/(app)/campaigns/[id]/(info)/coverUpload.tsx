@@ -24,7 +24,7 @@ export const CoverUpload: React.FC<CoverUploadProps> = ({
   return (
     <FileButton
       disabled={uploading}
-      className="bg-black/50 hover:bg-black/70 backdrop-blur-sm"
+      className="bg-black/50 hover:bg-black/70"
       onFile={async (file) => {
         const campaign = await upload(file);
         if (campaign) {

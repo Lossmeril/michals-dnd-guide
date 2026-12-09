@@ -897,6 +897,13 @@ const en = {
     },
   },
   site: {
+    appearance: "Appearance",
+    appearanceHint: "How the app looks on this device. The book stays parchment either way.",
+    mode: "Mode",
+    modes: { dark: "Dark", light: "Light" },
+    theme: "Colour theme",
+    themes: { ember: "Ember", arcane: "Arcane", verdant: "Verdant", gilded: "Gilded", dusk: "Dusk" },
+    switchMode: "Switch between dark and light",
     name: "Michal's D&D Guide",
     /** For link previews and search engines */
     description:
@@ -2124,6 +2131,13 @@ const cs: Dict = {
     },
   },
   site: {
+    appearance: "Vzhled",
+    appearanceHint: "Jak aplikace vypadá na tomhle zařízení. Kniha zůstává pergamenová tak jako tak.",
+    mode: "Režim",
+    modes: { dark: "Tmavý", light: "Světlý" },
+    theme: "Barevný motiv",
+    themes: { ember: "Žár", arcane: "Arkána", verdant: "Hvozd", gilded: "Zlato", dusk: "Soumrak" },
+    switchMode: "Přepnout mezi tmavým a světlým",
     name: "Michalova D&D Pravidla",
     description:
       "Drsný fantasy svět s trochou magie: pravidla slepená z Dračího doupěte 2 a D&D 5. edice, deníky postav a kampaně.",

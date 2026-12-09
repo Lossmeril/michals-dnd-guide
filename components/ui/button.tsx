@@ -14,7 +14,7 @@ const VARIANTS = {
   /** The main action on a dark surface */
   light: "bg-zinc-100 text-zinc-900 hover:bg-white border border-transparent",
   /** Any other action on a dark surface */
-  dark: "bg-zinc-800 text-zinc-100 hover:bg-zinc-700 border border-white/10",
+  dark: "bg-zinc-800 text-zinc-100 hover:bg-zinc-700 border border-line",
   /** Quiet, on a dark surface */
   "dark-ghost": "bg-transparent text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 border border-transparent",
   /** Something that hurts: a Scar, a delete */
