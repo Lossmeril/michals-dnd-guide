@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import MeritCounter from "@/components/game/meritCounter";
 import { GrantLevelButton } from "@/components/game/levelGrant";
 import Card, { CardGrid } from "@/components/ui/card";
+import { buttonClass } from "@/components/ui/button";
 import CoverImage from "@/components/ui/coverImage";
 import DeleteButton from "@/components/ui/deleteButton";
 import EditableText from "@/components/ui/editableText";
@@ -172,6 +173,14 @@ const CampaignDetailsPage = ({ params }: PageProps<"/campaigns/[id]">) => {
                     </Link>
                   </p>
                 ))}
+              {character && (mine || isDm) && (
+                <Link
+                  href={`/campaigns/${campaign.id}/play/${character.id}`}
+                  className={buttonClass(mine ? "primary" : "secondary", "sm", "mt-3 w-full")}
+                >
+                  {mine ? t.playAs(character.name) : t.openInPlay}
+                </Link>
+              )}
               {isDm && character && levels[character.id] && (
                 <div className="mt-3">
                   <GrantLevelButton

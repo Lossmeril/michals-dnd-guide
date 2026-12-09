@@ -23,14 +23,15 @@ export type Seat = {
   settings: Json;
 };
 
-/** Every seat with a character the user plays, or runs as the DM */
-export const fetchPlaySeats = async (): Promise<Seat[]> => {
+/** Every seat with a character the user plays, or runs as the DM; in one campaign if given */
+export const fetchPlaySeats = async (campaignId?: number): Promise<Seat[]> => {
   const user = await requireUser();
-  const { data, error } = await (await db())
+  let query = (await db())
     .from("campaign_players")
-    .select("campaign_id, player, settings, character_id, campaigns!inner(name, dm), characters!inner(name)")
-    .not("character_id", "is", null)
-    .order("campaign_id");
+    .select("id, campaign_id, player, settings, character_id, campaigns!inner(name, dm), characters!inner(name)")
+    .not("character_id", "is", null);
+  if (campaignId !== undefined) query = query.eq("campaign_id", campaignId);
+  const { data, error } = await query.order("campaign_id").order("id");
   if (error) throw error;
   return data
     .filter((r) => r.player === user.id || r.campaigns.dm === user.id)
@@ -45,6 +46,10 @@ export const fetchPlaySeats = async (): Promise<Seat[]> => {
       settings: r.settings,
     }));
 };
+
+/** One seat, if the user may play or watch it */
+export const fetchPlaySeat = async (campaignId: number, characterId: number) =>
+  (await fetchPlaySeats(campaignId)).find((s) => s.characterId === characterId) ?? null;
 
 export const fetchPlayState = async (campaignId: number, characterId: number) => {
   const { data, error } = await (await db())

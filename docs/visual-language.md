@@ -149,7 +149,10 @@ The app speaks English and Czech (`CZECH_PUBLISHED` in `lib/i18n/localize.ts` tu
 
 Shared components that appear on both grounds take `tone="paper" | "dark"`: `Modal` (also `size="sm"`, `description`, `footer`, `bodyClassName`), `NumberStepper`, `Alert`, `Overline`, `Segmented` (`components/ui/segmented.tsx`, a row of options like shadcn's Tabs). `Surface` (`components/ui/surface.tsx`) is the dark card.
 
-### The play view *(test page `/dev/play`)*
+### The play view *(`/campaigns/[id]/play/[characterId]`)*
+
+The table view of one seat (`components/play/playView.tsx`), outside the campaign's navigation so it can fill the screen. A slim bar on top: back to the campaign, a switcher between the characters (the DM; a player only between their own), and the Options button. `/campaigns/[id]/play` opens the user's own character there, or the first one for the DM. Ways in: the *Play* tab in the campaign's navigation, *Play [name]* on the player's own card, *Open in play* on every card for the DM.
+
 
 The player's screen at the table (`components/play`): a dark character panel (pools as boxes, Scars as units, armour, Danger Level, skills, gear) beside the **journal**, a parchment book with one spread per topic (front: who the character is and their story; equipment: the rules in effect, then the inventory; the race; one spread per class with its skills, each with what it covers, and its perks). Ribbons on the book's edge switch spreads; each page scrolls on its own.
 - **Pages keep 2 : 3** (`.book-page`): a spread is as wide as the screen's height allows; below `xl` the two pages stack. The page border (`public/img/new-web/textures/page-border.webp`) lies over each page at 30%, stretched to fit.

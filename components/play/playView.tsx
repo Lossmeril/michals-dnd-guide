@@ -1,36 +1,34 @@
 "use client";
 
-// Test page for the player's view in play: the character panel and the
-// journal for one seat (a campaign and the character in it). Everything is
-// saved: pools and Scars per campaign, purse and items on the character,
-// options on the seat. Not linked from anywhere; the real page comes next.
+// The table view of one seat: the character panel beside the journal, with a
+// slim bar to get back to the campaign, switch characters (the DM) and open
+// the player's options. Fills the screen and never scrolls as a whole.
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FaGear } from "react-icons/fa6";
+import { FaArrowLeft, FaGear } from "react-icons/fa6";
 import { twMerge } from "tailwind-merge";
 import { useCharacterSheet } from "@/app/(app)/characters/[id]/useCharacterSheet";
-import CharacterPanel from "@/components/play/characterPanel";
-import Journal from "@/components/play/journal";
-import OptionsDialog from "@/components/play/optionsDialog";
-import { PlaySession } from "@/components/play/playStore";
 import Segmented from "@/components/ui/segmented";
-import { fetchPlaySeats, type Seat } from "@/lib/endpoints/play";
-import { useLoad } from "@/lib/hooks/useLoad";
+import type { Seat } from "@/lib/endpoints/play";
 import { useDict } from "@/lib/i18n/client";
+import CharacterPanel from "./characterPanel";
+import Journal from "./journal";
+import OptionsDialog from "./optionsDialog";
+import { PlaySession } from "./playStore";
 
-const seatKey = (s: Seat) => `${s.campaignId}:${s.characterId}`;
-
-const Play: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () => void }> = ({
+const SeatPlay: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () => void }> = ({
   seat,
   optionsOpen,
   onOptionsClose,
 }) => {
-  const dict = useDict();
+  const t = useDict().play;
   const { loading, sheet } = useCharacterSheet(seat.characterId);
   // Below lg there's room for one: the panel or the book
   const [view, setView] = useState<"character" | "journal">("character");
-  if (loading) return <p className="p-6 text-zinc-400">{dict.play.loading}</p>;
-  if (!sheet) return <p className="p-6 text-zinc-400">{dict.play.notFound}</p>;
+  if (loading) return <p className="text-zinc-400">{t.loading}</p>;
+  if (!sheet) return <p className="text-zinc-400">{t.notFound}</p>;
   const { rb, character, build, inventory } = sheet;
   return (
     <PlaySession seat={seat} rb={rb} build={build} character={character} inventory={inventory}>
@@ -39,8 +37,8 @@ const Play: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () => v
         value={view}
         onChange={setView}
         options={[
-          { value: "character", label: dict.play.views.character },
-          { value: "journal", label: dict.play.views.journal },
+          { value: "character", label: t.views.character },
+          { value: "journal", label: t.views.journal },
         ]}
         className="mb-3 shrink-0 self-start lg:hidden"
       />
@@ -57,30 +55,41 @@ const Play: React.FC<{ seat: Seat; optionsOpen: boolean; onOptionsClose: () => v
   );
 };
 
-const PlayTestPage = () => {
+const PlayView: React.FC<{
+  campaignId: number;
+  campaignName: string;
+  /** The seat open now; null when it isn't there or isn't the user's to open */
+  seat: Seat | null;
+  /** Every seat the user may open in this campaign, for the DM's switcher */
+  seats: Seat[];
+}> = ({ campaignId, campaignName, seat, seats }) => {
   const dict = useDict();
   const t = dict.play;
-  const { data: seats } = useLoad(() => fetchPlaySeats(), []);
-  const [picked, setPicked] = useState<string | null>(null);
+  const router = useRouter();
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const seat = seats?.find((s) => seatKey(s) === picked) ?? seats?.[0] ?? null;
+  const back = `/campaigns/${campaignId}`;
 
   return (
-    // Fills the screen and never scrolls as a whole: the panel and the book's pages scroll inside
     <div className="full-bleed flex h-[calc(100dvh-3rem)] flex-col overflow-hidden bg-gradient-to-br from-zinc-950 via-slate-900 to-indigo-950 p-3 font-sans text-zinc-100 sm:p-4 md:h-dvh">
-      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-3">
-        <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">{t.testTitle}</span>
-        {seats && seats.length > 0 && (
+      <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
+        <Link
+          href={back}
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-2 text-sm text-zinc-300 hover:bg-white/5 hover:text-zinc-100"
+          title={t.backToCampaign}
+        >
+          <FaArrowLeft aria-hidden />
+          <span className="max-w-[40vw] truncate">{campaignName}</span>
+        </Link>
+        {seats.length > 1 && seat && (
           <select
             aria-label={t.seat}
-            value={seat ? seatKey(seat) : ""}
-            onChange={(e) => setPicked(e.target.value)}
+            value={seat.characterId}
+            onChange={(e) => router.push(`${back}/play/${e.target.value}`)}
             className="h-9 rounded-lg border border-white/10 bg-zinc-900 px-3 text-sm text-zinc-100"
           >
             {seats.map((s) => (
-              <option key={seatKey(s)} value={seatKey(s)}>
-                {s.campaignName} · {s.characterName}
-                {s.isDm && !s.isMine ? ` (${t.asDm})` : ""}
+              <option key={s.characterId} value={s.characterId}>
+                {s.characterName}
               </option>
             ))}
           </select>
@@ -95,22 +104,20 @@ const PlayTestPage = () => {
           </button>
         )}
       </div>
-      {!seats ? (
-        <p className="text-zinc-400">{t.loading}</p>
-      ) : seat ? (
+      {seat ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          <Play
-            key={seatKey(seat)}
+          <SeatPlay
+            key={`${seat.campaignId}:${seat.characterId}`}
             seat={seat}
             optionsOpen={optionsOpen}
             onOptionsClose={() => setOptionsOpen(false)}
           />
         </div>
       ) : (
-        <p className="max-w-prose text-zinc-400">{t.noSeats}</p>
+        <p className="max-w-prose text-zinc-400">{t.seatNotFound}</p>
       )}
     </div>
   );
 };
 
-export default PlayTestPage;
+export default PlayView;
