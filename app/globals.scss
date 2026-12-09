@@ -105,8 +105,24 @@ body:has(.full-bleed) footer {
 }
 /* A page's own scrollbar: thin, ink-coloured, inside the border */
 .page-scroll {
+  --fade-above: 0px;
+  --fade-below: 0px;
+  /* Text fades out at an end with more past it, as a hint to scroll */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-above),
+    #000 calc(100% - var(--fade-below)),
+    transparent 100%
+  );
   scrollbar-width: thin;
   scrollbar-color: rgb(74 65 56 / 0.3) transparent;
+}
+.page-scroll[data-more-above] {
+  --fade-above: 3.5rem;
+}
+.page-scroll[data-more-below] {
+  --fade-below: 3.5rem;
 }
 .page-scroll::-webkit-scrollbar {
   width: 6px;

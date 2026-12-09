@@ -5,7 +5,7 @@
 // cover and the class level they add, then its perks and core spells).
 // Flat parchment and static CSS: no 3D, no page-turn animation.
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
 import { PerkCost } from "@/components/game/perkCard";
@@ -66,7 +66,9 @@ const SkillRow: React.FC<{
       </span>
       <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
     </div>
-    {skill.description && <RuleText className="mt-0.5 pl-6 text-xs leading-snug text-dnd-ink/80" text={skill.description} />}
+    {skill.description && (
+      <RuleText className="mt-0.5 pl-6 text-xs leading-snug text-dnd-ink/80" text={skill.description} />
+    )}
   </li>
 );
 
@@ -239,7 +241,8 @@ const tornEdge = (seed: number, spine: "left" | "right", depth = 0.45, steps = 6
   for (let i = 0; i <= steps; i++)
     pts.push(`${spine === "right" ? "100" : at(100 - right[i] * 0.67)}% ${at((i / steps) * 100)}%`);
   for (let i = steps; i >= 0; i--) pts.push(`${at((i / steps) * 100)}% ${at(100 - bottom[i])}%`);
-  for (let i = steps; i >= 0; i--) pts.push(`${spine === "left" ? "0" : at(left[i] * 0.67)}% ${at((i / steps) * 100)}%`);
+  for (let i = steps; i >= 0; i--)
+    pts.push(`${spine === "left" ? "0" : at(left[i] * 0.67)}% ${at((i / steps) * 100)}%`);
   return `polygon(${pts.join(",")})`;
 };
 
@@ -252,31 +255,71 @@ const EDGES = { left: tornEdge(11, "right"), right: tornEdge(29, "left") };
  * drawn at twice the width so each page shows its own side) peeking out.
  * The border lies over it; the text scrolls inside the border.
  */
-const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({ children, side }) => (
-  <div className="relative aspect-[2/3]">
-    <div
-      aria-hidden
-      className={twMerge(
-        "book-stack absolute -inset-y-[2.2%]",
-        side === "left" ? "-left-[4.5%] right-0 [background-position:left]" : "-right-[3%] left-0 [background-position:right]",
-      )}
-    />
-    <div
-      className={twMerge(
-        "paper parchment book-page absolute inset-0 text-dnd-ink",
-        // The paper bends into the spine: a soft shade along the inner edge
-        side === "left"
-          ? "xl:shadow-[inset_-26px_0_26px_-20px_rgba(60,45,30,0.55)]"
-          : "xl:shadow-[inset_26px_0_26px_-20px_rgba(60,45,30,0.55)]",
-      )}
-      style={{ clipPath: EDGES[side] }}
-    >
-      <div className="page-scroll absolute inset-x-[6%] inset-y-[5.5%] overflow-y-auto overscroll-contain px-[5%] py-[5%] text-sm leading-relaxed">
-        {children}
+/**
+ * Which ends of a page have more text past them. Read on scroll and when the
+ * page or its text changes size; state only changes when an end flips, so
+ * scrolling doesn't re-render the page.
+ */
+const useOverflowEnds = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ends, setEnds] = useState({ top: false, bottom: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      const top = el.scrollTop > 2;
+      const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+      setEnds((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
+    };
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, []);
+  return [ref, ends] as const;
+};
+
+const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({ children, side }) => {
+  const [scroller, ends] = useOverflowEnds();
+  return (
+    <div className="relative aspect-[2/3]">
+      <div
+        aria-hidden
+        className={twMerge(
+          "book-stack absolute -inset-y-[2.2%]",
+          side === "left"
+            ? "-left-[4.5%] right-0 [background-position:left]"
+            : "-right-[3%] left-0 [background-position:right]",
+        )}
+      />
+      <div
+        className={twMerge(
+          "paper parchment book-page absolute inset-0 text-dnd-ink",
+          // The paper bends into the spine: a soft shade along the inner edge
+          side === "left"
+            ? "xl:shadow-[inset_-26px_0_26px_-20px_rgba(60,45,30,0.55)]"
+            : "xl:shadow-[inset_26px_0_26px_-20px_rgba(60,45,30,0.55)]",
+        )}
+        style={{ clipPath: EDGES[side] }}
+      >
+        {/* The text fades out towards an end that has more past it */}
+        <div
+          ref={scroller}
+          data-more-above={ends.top || undefined}
+          data-more-below={ends.bottom || undefined}
+          className="page-scroll absolute inset-x-[6%] inset-y-[5.5%] overflow-y-auto overscroll-contain px-[5%] py-[5%] text-sm leading-relaxed"
+        >
+          <div>{children}</div>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 /** The closed book: the character's name in gold on leather. A click opens it. */
 const Cover: React.FC<{
@@ -366,8 +409,8 @@ const Journal: React.FC<{
                 : "w-[min(calc(100cqw-2.5rem),calc((100cqh-32px)*2/3+40px))] grid-cols-1",
             )}
           >
-            {wide || at % 2 === 0 ? <Page side="left">{spread.left}</Page> : null}
-            {wide || at % 2 === 1 ? <Page side="right">{spread.right}</Page> : null}
+            {wide || at % 2 === 0 ? <Page key={`${spread.id}-left`} side="left">{spread.left}</Page> : null}
+            {wide || at % 2 === 1 ? <Page key={`${spread.id}-right`} side="right">{spread.right}</Page> : null}
           </div>
         )}
         {/* Ribbons on the edge, one per spread */}
