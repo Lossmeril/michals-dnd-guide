@@ -7,8 +7,6 @@
 // available. A Scar bigger than the boxes not yet scarred overflows the pool:
 // the whole pool is blocked and the character is dying.
 
-import type { Tables } from "@/lib/types/database.types";
-
 export type Pool = "body" | "soul" | "charisma";
 export const POOLS: Pool[] = ["body", "soul", "charisma"];
 
@@ -29,13 +27,6 @@ export type PlayState = {
   dangerLevel: number;
   /** Per pool, while it's overflowing */
   dying: Partial<Record<Pool, DyingSaves>>;
-  /** Set once the player changes them; until then the character's own */
-  items?: Tables<"character_items">[];
-  /** Money in copper; until changed, the background's starting purse */
-  coins?: number;
-  material?: number;
-  /** Count in round silvers (10 sp) as well */
-  roundSilver?: boolean;
 };
 
 export const emptyPlayState = (): PlayState => ({
@@ -166,3 +157,31 @@ export const dyingRoll = (saves: DyingSaves, roll: number): DyingSaves => {
     ? { ...saves, successes: Math.min(3, saves.successes + 1) }
     : { ...saves, failures: Math.min(3, saves.failures + 1) };
 };
+
+/** A saved row as a PlayState; anything missing or malformed falls back to the default */
+export const playStateFromRow = (
+  row: { exhausted: unknown; scars: unknown; danger_level: number; dying: unknown } | null,
+): PlayState => {
+  const empty = emptyPlayState();
+  if (!row) return empty;
+  const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+  const exhausted = obj(row.exhausted);
+  return {
+    exhausted: {
+      body: Number(exhausted.body) || 0,
+      soul: Number(exhausted.soul) || 0,
+      charisma: Number(exhausted.charisma) || 0,
+    },
+    scars: Array.isArray(row.scars) ? (row.scars as Scar[]) : [],
+    dangerLevel: row.danger_level || empty.dangerLevel,
+    dying: obj(row.dying) as PlayState["dying"],
+  };
+};
+
+/** The columns that differ between two states, ready to save */
+export const playStateChanges = (before: PlayState, after: PlayState) => ({
+  ...(before.exhausted !== after.exhausted && { exhausted: after.exhausted }),
+  ...(before.scars !== after.scars && { scars: after.scars }),
+  ...(before.dangerLevel !== after.dangerLevel && { danger_level: after.dangerLevel }),
+  ...(before.dying !== after.dying && { dying: after.dying }),
+});

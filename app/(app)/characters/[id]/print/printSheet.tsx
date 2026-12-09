@@ -436,7 +436,7 @@ const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string; dict: Dict }> =
       </h4>
       {perk.flavour && <p className="font-bold italic">{perk.flavour}</p>}
       {perk.kind === "spell" && <SpellLine perk={perk} dict={dict} />}
-      {perk.description && <RuleText text={perk.description} className="gap-[1mm]" />}
+      {perk.description && <RuleText text={perk.description} className="[&>*:not(:last-child)]:mb-[1mm]" />}
     </article>
   );
 };

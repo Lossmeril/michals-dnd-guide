@@ -51,15 +51,6 @@ const Pouch: React.FC<{ tone?: "dark" | "paper"; className?: string }> = ({ tone
         <span>
           {t.total}: {formatCoins(play.coins, dict.lang)}
         </span>
-        <label className="flex items-center gap-1.5">
-          <input
-            type="checkbox"
-            checked={play.roundSilver}
-            onChange={(e) => play.setRoundSilver(e.target.checked)}
-            className={dark ? "accent-zinc-100" : "accent-dnd-red"}
-          />
-          {t.roundSilver}
-        </label>
       </div>
     </section>
   );

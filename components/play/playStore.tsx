@@ -1,46 +1,175 @@
 "use client";
 
-// What the player changes in play, shared by the character panel and the
-// journal, so either can manage it: pools and Scars, the purse, Material and
-// the items. Kept in the browser for now (see the play test page).
+// What changes in play, shared by the character panel and the journal so
+// either can manage it: pools and Scars, the purse, Material, the items, and
+// the player's options. Every change shows at once and is saved behind it;
+// if a save fails, the change is rolled back and a toast says why.
+//
+// Pools and Scars belong to the character in this campaign; the purse and
+// the items to the character everywhere; the options to the player's seat.
 
-import { createContext, useContext } from "react";
-import type { PlayState } from "@/lib/rules/play";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import {
+  deleteInventoryRow,
+  fetchPlayState,
+  savePlayState,
+  setPlayerSettings,
+  setPurse,
+  updateInventoryRow,
+  type Seat,
+} from "@/lib/endpoints/play";
+import { useDict } from "@/lib/i18n/client";
+import { backgroundVariant, type Build, type Rulebook } from "@/lib/rules/character";
+import { emptyPlayState, playStateChanges, playStateFromRow, type PlayState } from "@/lib/rules/play";
+import { readSettings, type PlayerSettings } from "@/lib/rules/playerSettings";
 import type { Tables } from "@/lib/types/database.types";
 
 type Row = Tables<"character_items">;
 
-export type PlayStore = {
-  state: PlayState;
-  set: (next: PlayState) => void;
-  items: Row[];
-  coins: number;
-  material: number;
-  roundSilver: boolean;
+const usePlaySession = ({
+  seat,
+  rb,
+  build,
+  character,
+  inventory,
+}: {
+  seat: Seat;
+  rb: Rulebook;
+  build: Build;
+  character: Tables<"characters">;
+  inventory: Row[];
+}) => {
+  const t = useDict().play;
+  const failed = (e: unknown) => toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
+
+  // --- Pools, Scars, Danger Level, dying: this campaign's row ---------------
+  const [state, setState] = useState<PlayState>(emptyPlayState);
+  const [loaded, setLoaded] = useState(false);
+  const current = useRef(state);
+  useEffect(() => {
+    let live = true;
+    fetchPlayState(seat.campaignId, seat.characterId).then(
+      (row) => {
+        if (!live) return;
+        const s = playStateFromRow(row);
+        current.current = s;
+        setState(s);
+        setLoaded(true);
+      },
+      (e) => live && failed(e),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per seat
+  }, [seat.campaignId, seat.characterId]);
+
+  const set = (next: PlayState) => {
+    const before = current.current;
+    const changes = playStateChanges(before, next);
+    current.current = next;
+    setState(next);
+    if (Object.keys(changes).length === 0) return;
+    savePlayState(seat.campaignId, seat.characterId, changes).catch((e) => {
+      current.current = before;
+      setState(before);
+      failed(e);
+    });
+  };
+
+  // --- Purse and Material: the character's, everywhere ---------------------
+  const variant = backgroundVariant(rb, build);
+  const [purse, setPurseState] = useState({
+    coins: character.coins_copper ?? variant?.coins_copper ?? 0,
+    material: character.material ?? variant?.material ?? 0,
+  });
+  const purseRef = useRef(purse);
+  const savePurse = (next: { coins: number; material: number }) => {
+    const before = purseRef.current;
+    purseRef.current = next;
+    setPurseState(next);
+    // Both go in, so the first change also fixes the starting purse in place
+    setPurse(character.id, next.coins, next.material).catch((e) => {
+      purseRef.current = before;
+      setPurseState(before);
+      failed(e);
+    });
+  };
+
+  // --- Items: the character's, everywhere ----------------------------------
+  const [items, setItems] = useState<Row[]>(inventory);
+  const itemsRef = useRef(items);
+  const changeItem = (id: number, f: (r: Row) => Row | null) => {
+    const before = itemsRef.current;
+    const row = before.find((r) => r.id === id);
+    if (!row) return;
+    const next = f(row);
+    const list = before.flatMap((r) => (r.id === id ? (next ?? []) : [r]));
+    itemsRef.current = list;
+    setItems(list);
+    const saving = next
+      ? updateInventoryRow(id, { quantity: next.quantity, broken: next.broken, carried: next.carried })
+      : deleteInventoryRow(id);
+    saving.catch((e) => {
+      itemsRef.current = before;
+      setItems(before);
+      failed(e);
+    });
+  };
+
+  // --- The player's options in this campaign --------------------------------
+  const [settings, setSettings] = useState<PlayerSettings>(() => readSettings(seat.settings));
+  const changeSettings = (patch: Partial<PlayerSettings>) => {
+    const before = settings;
+    setSettings({ ...before, ...patch });
+    // Only the player's own seat keeps them; a DM looking on changes their view only
+    if (!seat.isMine) return;
+    setPlayerSettings(seat.campaignId, patch).catch((e) => {
+      setSettings(before);
+      failed(e);
+    });
+  };
+
+  return {
+    seat,
+    loaded,
+    state,
+    set,
+    items,
+    coins: purse.coins,
+    material: purse.material,
+    settings,
+    roundSilver: settings.roundSilver,
+    setCoins: (coins: number) => savePurse({ ...purseRef.current, coins: Math.max(0, coins) }),
+    setMaterial: (material: number) => savePurse({ ...purseRef.current, material: Math.max(0, material) }),
+    changeSettings,
+    setRoundSilver: (roundSilver: boolean) => changeSettings({ roundSilver }),
+    /** One more or one fewer; never below 0 */
+    adjust: (id: number, delta: number) => changeItem(id, (r) => ({ ...r, quantity: Math.max(0, r.quantity + delta) })),
+    /** Scar the item (it breaks), or mark it repaired */
+    toggleBroken: (id: number) => changeItem(id, (r) => ({ ...r, broken: !r.broken })),
+    toggleCarried: (id: number) => changeItem(id, (r) => ({ ...r, carried: !r.carried })),
+    remove: (id: number) => changeItem(id, () => null),
+  };
 };
+
+export type PlayStore = ReturnType<typeof usePlaySession>;
 
 const Context = createContext<PlayStore | null>(null);
 
-export const PlayStoreProvider = Context.Provider;
+/** Loads a seat's play and shares it with everything inside */
+export const PlaySession: React.FC<Parameters<typeof usePlaySession>[0] & { children: React.ReactNode }> = ({
+  children,
+  ...props
+}) => {
+  const store = usePlaySession(props);
+  return <Context.Provider value={store}>{children}</Context.Provider>;
+};
 
 /** The store and what can be done with it */
 export const usePlay = () => {
   const store = useContext(Context);
-  if (!store) throw new Error("usePlay outside PlayStoreProvider");
-  const { state, set, items } = store;
-  const patch = (p: Partial<PlayState>) => set({ ...state, ...p });
-  const mapItem = (id: number, f: (r: Row) => Row | null) =>
-    patch({ items: items.flatMap((r) => (r.id === id ? (f(r) ?? []) : [r])) });
-  return {
-    ...store,
-    setCoins: (coins: number) => patch({ coins }),
-    setMaterial: (material: number) => patch({ material: Math.max(0, material) }),
-    setRoundSilver: (roundSilver: boolean) => patch({ roundSilver }),
-    /** One more or one fewer; never below 0 */
-    adjust: (id: number, delta: number) => mapItem(id, (r) => ({ ...r, quantity: Math.max(0, r.quantity + delta) })),
-    /** Scar the item (it breaks), or mark it repaired */
-    toggleBroken: (id: number) => mapItem(id, (r) => ({ ...r, broken: !r.broken })),
-    toggleCarried: (id: number) => mapItem(id, (r) => ({ ...r, carried: !r.carried })),
-    remove: (id: number) => mapItem(id, () => null),
-  };
+  if (!store) throw new Error("usePlay outside PlaySession");
+  return store;
 };

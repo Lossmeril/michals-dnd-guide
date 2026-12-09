@@ -100,6 +100,7 @@ export type Database = {
           character_id: number | null
           id: number
           merit_points: number
+          settings: Json
           player: string
         }
         Insert: {
@@ -107,6 +108,7 @@ export type Database = {
           character_id?: number | null
           id?: number
           merit_points?: number
+          settings?: Json
           player: string
         }
         Update: {
@@ -114,6 +116,7 @@ export type Database = {
           character_id?: number | null
           id?: number
           merit_points?: number
+          settings?: Json
           player?: string
         }
         Relationships: [
@@ -456,6 +459,51 @@ export type Database = {
           },
         ]
       }
+      character_play_state: {
+        Row: {
+          campaign_id: number
+          character_id: number
+          danger_level: number
+          dying: Json
+          exhausted: Json
+          scars: Json
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: number
+          character_id: number
+          danger_level?: number
+          dying?: Json
+          exhausted?: Json
+          scars?: Json
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: number
+          character_id?: number
+          danger_level?: number
+          dying?: Json
+          exhausted?: Json
+          scars?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_play_state_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_play_state_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       characters: {
         Row: {
           arms_picks: Json
@@ -464,6 +512,7 @@ export type Database = {
           body: number
           charisma: number
           clothes: string | null
+          coins_copper: number | null
           deleted_at: string | null
           equipment_picks: Json
           former_owner: string | null
@@ -471,6 +520,7 @@ export type Database = {
           id: number
           image_url: string | null
           level: number
+          material: number | null
           name: string
           owner: string | null
           personality: string | null
@@ -485,6 +535,7 @@ export type Database = {
           body?: number
           charisma?: number
           clothes?: string | null
+          coins_copper?: number | null
           deleted_at?: string | null
           equipment_picks?: Json
           former_owner?: string | null
@@ -492,6 +543,7 @@ export type Database = {
           id?: number
           image_url?: string | null
           level?: number
+          material?: number | null
           name: string
           owner: string | null
           personality?: string | null
@@ -506,6 +558,7 @@ export type Database = {
           body?: number
           charisma?: number
           clothes?: string | null
+          coins_copper?: number | null
           deleted_at?: string | null
           equipment_picks?: Json
           former_owner?: string | null
@@ -513,6 +566,7 @@ export type Database = {
           id?: number
           image_url?: string | null
           level?: number
+          material?: number | null
           name?: string
           owner?: string | null
           personality?: string | null
@@ -1292,6 +1346,18 @@ export type Database = {
       set_campaign_character: {
         Args: { p_campaign_id: number; p_character_id: number | null }
         Returns: undefined
+      }
+      can_play: {
+        Args: { p_campaign_id: number; p_character_id: number }
+        Returns: boolean
+      }
+      set_character_purse: {
+        Args: { p_character_id: number; p_coins_copper?: number; p_material?: number }
+        Returns: undefined
+      }
+      set_player_settings: {
+        Args: { p_campaign_id: number; p_settings: Json }
+        Returns: Json
       }
       set_merit_points: {
         Args: { p_campaign_player_id: number; p_points: number }
