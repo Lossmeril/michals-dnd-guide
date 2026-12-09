@@ -44,7 +44,7 @@ const Play: React.FC<{ characterId: number }> = ({ characterId }) => {
         state={state}
         onChange={setState}
       />
-      <Journal rb={rb} build={build} characterName={character.name} />
+      <Journal rb={rb} build={build} character={character} inventory={inventory} />
     </div>
   );
 };

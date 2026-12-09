@@ -19,6 +19,7 @@ import {
 } from "@/lib/rules/character";
 import type { Tables } from "@/lib/types/database.types";
 import type { Pool } from "@/lib/rules/play";
+import { equipmentPages, frontPages, PageTitle, RunningHead, SubHead } from "./journalPages";
 
 type Spread = {
   id: string;
@@ -27,19 +28,6 @@ type Spread = {
   left: React.ReactNode;
   right: React.ReactNode;
 };
-
-const RunningHead: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="mb-4 border-b border-dnd-gold/70 pb-1 text-[10px] uppercase tracking-[0.25em] text-dnd-ink/60">
-    {children}
-  </p>
-);
-
-const PageTitle: React.FC<{ children: React.ReactNode; sub?: React.ReactNode }> = ({ children, sub }) => (
-  <div className="mb-4">
-    <h2 className="libre caps text-2xl font-bold text-dnd-red-dark">{children}</h2>
-    {sub && <p className="libre italic text-dnd-ink/70">{sub}</p>}
-  </div>
-);
 
 const PerkEntry: React.FC<{ perk: Tables<"perks">; tag?: string }> = ({ perk, tag }) => (
   <article className="mb-4 break-inside-avoid border-b border-dnd-gold/40 pb-3 last:border-0">
@@ -69,7 +57,12 @@ const SkillRow: React.FC<{ skill: Tables<"skills">; level: number }> = ({ skill,
 );
 
 /** The spreads for a character, in reading order */
-const spreadsOf = (rb: Rulebook, build: Build, characterName: string): Spread[] => {
+const spreadsOf = (
+  rb: Rulebook,
+  build: Build,
+  character: Tables<"characters">,
+  inventory: Tables<"character_items">[],
+): Spread[] => {
   const classes = rb.classes.filter((c) => build.classes[c.id]);
   const aspects = heldAspects(rb, build);
   const race = rb.races.find((r) => r.id === build.raceId);
@@ -78,33 +71,8 @@ const spreadsOf = (rb: Rulebook, build: Build, characterName: string): Spread[] 
     .map((p) => findPerk(rb, p.perkId))
     .filter((p) => p !== undefined);
 
-  const contents: Spread = {
-    id: "contents",
-    tab: "Contents",
-    left: (
-      <>
-        <RunningHead>Journal</RunningHead>
-        <PageTitle sub="Kept by its hero">{characterName}</PageTitle>
-        <p className="libre italic text-dnd-ink/70">
-          A page for every class, with its skills and the bonus they add, and the perks it has taught.
-        </p>
-      </>
-    ),
-    right: (
-      <>
-        <RunningHead>Contents</RunningHead>
-        <ol className="libre space-y-2">
-          {race && <li>{race.name}</li>}
-          {classes.map((c) => (
-            <li key={c.id} className="flex justify-between gap-4 border-b border-dotted border-dnd-ink/30">
-              <span>{c.name}</span>
-              <span className="tabular-nums text-dnd-ink/60">{build.classes[c.id]}</span>
-            </li>
-          ))}
-        </ol>
-      </>
-    ),
-  };
+  const front: Spread = { id: "front", tab: "Front", ...frontPages(rb, build, character) };
+  const equipment: Spread = { id: "equipment", tab: "Equipment", ...equipmentPages(rb, build, inventory) };
 
   const raceSpread: Spread[] = race
     ? [
@@ -165,7 +133,7 @@ const spreadsOf = (rb: Rulebook, build: Build, characterName: string): Spread[] 
               </p>
             </div>
           </div>
-          <h3 className="libre caps mb-1 font-bold text-dnd-red-dark">Skills</h3>
+          <SubHead>Skills</SubHead>
           <ul className="mb-4">
             {skills.map((s) => (
               <SkillRow key={s.id} skill={s} level={level} />
@@ -173,7 +141,7 @@ const spreadsOf = (rb: Rulebook, build: Build, characterName: string): Spread[] 
           </ul>
           {classAspects.length > 0 && (
             <>
-              <h3 className="libre caps mb-1 font-bold text-dnd-red-dark">Aspects</h3>
+              <SubHead>Aspects</SubHead>
               <p className="text-sm">{classAspects.map((a) => a.name).join(", ")}</p>
             </>
           )}
@@ -194,7 +162,7 @@ const spreadsOf = (rb: Rulebook, build: Build, characterName: string): Spread[] 
     };
   });
 
-  return [contents, ...raceSpread, ...classSpreads];
+  return [front, equipment, ...raceSpread, ...classSpreads];
 };
 
 const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({ children, side }) => (
@@ -211,12 +179,13 @@ const Page: React.FC<{ children: React.ReactNode; side: "left" | "right" }> = ({
   </div>
 );
 
-const Journal: React.FC<{ rb: Rulebook; build: Build; characterName: string }> = ({
-  rb,
-  build,
-  characterName,
-}) => {
-  const spreads = spreadsOf(rb, build, characterName);
+const Journal: React.FC<{
+  rb: Rulebook;
+  build: Build;
+  character: Tables<"characters">;
+  inventory: Tables<"character_items">[];
+}> = ({ rb, build, character, inventory }) => {
+  const spreads = spreadsOf(rb, build, character, inventory);
   const [index, setIndex] = useState(0);
   const at = Math.min(index, spreads.length - 1);
   const spread = spreads[at];
