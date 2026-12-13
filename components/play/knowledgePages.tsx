@@ -11,8 +11,6 @@ import { LuCheck, LuFilter } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import MarkdownText from "@/components/ui/markdownText";
 import { useDict } from "@/lib/i18n/client";
-import StatBlockCard from "@/components/game/statBlocks";
-import { parseStatBlock } from "@/lib/rules/statBlocks";
 import { adventuresOf, byCategory, type KnownEntry } from "@/lib/rules/wiki";
 import { PageTitle, RunningHead } from "./journalPages";
 import { usePlay } from "./playStore";
@@ -169,10 +167,10 @@ export const KnowledgePage: React.FC<{ entry: KnownEntry }> = ({ entry }) => {
       <h2 className="libre caps mb-3 text-xl font-bold text-dnd-red-dark">{entry.title}</h2>
       {entry.image_url && (
         // eslint-disable-next-line @next/next/no-img-element -- the entry's picture from storage
-        <img src={entry.image_url} alt="" className="mx-auto mb-3 block max-h-56 w-auto max-w-full" />
+        <img src={entry.image_url} alt="" className="journal-picture mb-3 max-h-56" />
       )}
       {entry.body.trim() ? (
-        <MarkdownText text={entry.body} className="text-xs leading-snug" />
+        <MarkdownText text={entry.body} className="journal-pictures text-xs leading-snug" />
       ) : (
         !entry.partyNote && <p className="italic text-dnd-ink/60">{t.empty}</p>
       )}
@@ -182,8 +180,8 @@ export const KnowledgePage: React.FC<{ entry: KnownEntry }> = ({ entry }) => {
 };
 
 /**
- * Under an entry's text: what this party knows of it, and for the DM the
- * stat block (the database never sends it to players)
+ * Under an entry's text: what this party knows of it. Stat blocks are never
+ * shown here, not even to the DM: they go on the table as their own applet.
  */
 export const EntryExtras: React.FC<{ entry: KnownEntry; className?: string }> = ({ entry, className }) => {
   const dict = useDict();
@@ -193,17 +191,7 @@ export const EntryExtras: React.FC<{ entry: KnownEntry; className?: string }> = 
       {entry.partyNote && (
         <section className="mt-4">
           <h3 className="libre caps mb-1 border-b border-dnd-gold pb-0.5 text-sm font-bold text-dnd-red-dark">{t.partyNote}</h3>
-          <MarkdownText text={entry.partyNote} className={className} />
-        </section>
-      )}
-      {entry.statBlock && (
-        <section className="mt-4">
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-dnd-ink/60">{t.statBlock}</p>
-          <StatBlockCard
-            data={parseStatBlock("npc", entry.statBlock, dict.lang)}
-            md={(md, inline) => (inline ? <span>{md}</span> : <MarkdownText text={md} />)}
-            lang={dict.lang}
-          />
+          <MarkdownText text={entry.partyNote} className={twMerge("journal-pictures", className)} />
         </section>
       )}
     </>

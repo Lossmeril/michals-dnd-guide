@@ -1042,7 +1042,7 @@ const en = {
     table: {
       tabs: { journal: "Journal", map: "Map", table: "Table" },
       tabsLabel: "The table's tabs",
-      applets: { vitals: "Vitals", skills: "Skills", gear: "Gear", perks: "Perks", situation: "Situation", rules: "Rules", note: "Note", wiki: "Wiki entry" },
+      applets: { vitals: "Vitals", skills: "Skills", gear: "Gear", perks: "Perks", situation: "Situation", rules: "Rules", note: "Note", wiki: "Wiki entry", stat: "Stat block" },
       describe: {
         vitals: "Pools, Scars, Danger Level, armour and rests.",
         skills: "Every skill, each with its roll.",
@@ -1076,6 +1076,17 @@ const en = {
       done: "Done",
       log: "Roll log",
       appletsLabel: "Applets",
+      stat: {
+        none: "This entry has no stat block.",
+        amount: "Amount",
+        damage: "Damage",
+        heal: "Heal",
+        use: "Mark used this round",
+        unuse: "Mark ready again",
+        newRound: "New round",
+        reset: "Reset",
+        resetConfirm: "Back to full Body, every point unspent, nothing used?",
+      },
       wiki: {
         hint: "Entries the characters at this table know, by adventure.",
         hintDm: "Entries the characters at this table know, and every entry of your adventures, by adventure.",
@@ -2742,7 +2753,7 @@ const cs: Dict = {
     table: {
       tabs: { journal: "Deník", map: "Mapa", table: "Stůl" },
       tabsLabel: "Karty stolu",
-      applets: { vitals: "Stav", skills: "Dovednosti", gear: "Výbava", perks: "Perky", situation: "Situace", rules: "Pravidla", note: "Zápisek", wiki: "Záznam z wiki" },
+      applets: { vitals: "Stav", skills: "Dovednosti", gear: "Výbava", perks: "Perky", situation: "Situace", rules: "Pravidla", note: "Zápisek", wiki: "Záznam z wiki", stat: "Statblok" },
       describe: {
         vitals: "Zdroje, jizvy, Ohrožení, zbroj a odpočinek.",
         skills: "Všechny dovednosti, každá s hodem.",
@@ -2776,6 +2787,17 @@ const cs: Dict = {
       done: "Hotovo",
       log: "Záznam hodů",
       appletsLabel: "Okénka",
+      stat: {
+        none: "Tenhle záznam nemá statblok.",
+        amount: "Kolik",
+        damage: "Zranit",
+        heal: "Vyléčit",
+        use: "Označit jako použité v tomto kole",
+        unuse: "Znovu připravené",
+        newRound: "Nové kolo",
+        reset: "Obnovit",
+        resetConfirm: "Plné Tělo, všechny body zpět, nic použitého?",
+      },
       wiki: {
         hint: "Záznamy, které znají postavy u tohoto stolu, podle dobrodružství.",
         hintDm: "Záznamy, které znají postavy u tohoto stolu, a všechny záznamy tvých dobrodružství, podle dobrodružství.",

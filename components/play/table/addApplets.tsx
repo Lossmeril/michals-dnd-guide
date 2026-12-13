@@ -7,7 +7,7 @@
 // A click lays an applet on the table or takes it off; the modal stays open.
 
 import { FaCheck } from "react-icons/fa6";
-import { GiQuillInk, GiScrollUnfurled } from "react-icons/gi";
+import { GiQuillInk, GiScrollUnfurled, GiSwordsEmblem } from "react-icons/gi";
 import { twMerge } from "tailwind-merge";
 import Button from "@/components/ui/button";
 import Modal from "@/components/ui/modal";
@@ -133,9 +133,10 @@ const AddApplets: React.FC<{
                 </p>
                 {byCategory(a.entries, dict.lang).map((g) => (
                   <div key={g.category} className="grid gap-1.5 sm:grid-cols-2">
-                    {g.entries.map((e) => {
+                    {g.entries.flatMap((e) => {
                       const id = `wiki:${e.id}` as AppletId;
-                      return (
+                      const stat = `stat:${e.id}` as AppletId;
+                      return [
                         <Card
                           key={e.id}
                           icon={<GiScrollUnfurled />}
@@ -143,8 +144,21 @@ const AddApplets: React.FC<{
                           hint={k.categories[e.category]}
                           on={has(id)}
                           onClick={() => onToggle(id)}
-                        />
-                      );
+                        />,
+                        // The DM's stat block in play, beside the entry
+                        ...(isDm && e.statBlock
+                          ? [
+                              <Card
+                                key={`${e.id}-stat`}
+                                icon={<GiSwordsEmblem />}
+                                name={e.title}
+                                hint={t.applets.stat}
+                                on={has(stat)}
+                                onClick={() => onToggle(stat)}
+                              />,
+                            ]
+                          : []),
+                      ];
                     })}
                   </div>
                 ))}

@@ -143,10 +143,10 @@ export const NotePage: React.FC<{ note: Note }> = ({ note }) => {
           initial={note.body}
           onChange={(body) => editNote(note.id, { body })}
           placeholder={t.bodyPlaceholder}
-          className="text-xs leading-snug"
+          className="journal-pictures text-xs leading-snug"
         />
       ) : note.body ? (
-        <MarkdownText text={note.body} className="text-xs leading-snug" />
+        <MarkdownText text={note.body} className="journal-pictures text-xs leading-snug" />
       ) : (
         <p className="italic text-dnd-ink/60">{t.empty}</p>
       )}

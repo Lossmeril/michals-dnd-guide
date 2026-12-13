@@ -1,7 +1,7 @@
 // The table's layout: which tab is open (the journal, the map, or the table
 // with its applets), where each applet lies on the table's board, where the
 // board is scrolled to, and the roll log's place. Plain data, shared by the
-// server page (which reads it from a cookie, so the first render matches)
+// server page (which reads it from the account, so the first render matches)
 // and the table.
 //
 // The board is larger than the screen and pans; applets lie on it at fixed
@@ -30,7 +30,15 @@ export type CharacterKind = (typeof CHARACTER_KINDS)[number];
 export type NoteApplet = `note:${number}`;
 /** A wiki entry known at this table, `wiki:<entry id>` */
 export type WikiApplet = `wiki:${number}`;
-export type AppletId = FixedApplet | `${CharacterKind}:${number}` | NoteApplet | WikiApplet;
+/** A wiki entry's stat block in play, the DM's only, `stat:<entry id>` */
+export type StatApplet = `stat:${number}`;
+export type AppletId = FixedApplet | `${CharacterKind}:${number}` | NoteApplet | WikiApplet | StatApplet;
+
+/** A stat block applet's entry, or null */
+export const statApplet = (id: AppletId): number | null => {
+  const m = /^stat:(\d+)$/.exec(id);
+  return m ? Number(m[1]) : null;
+};
 
 /** A wiki applet's entry, or null */
 export const wikiApplet = (id: AppletId): number | null => {
@@ -71,6 +79,7 @@ export type TableLayout = {
 export type View = { x: number; y: number; z: number };
 export const ZOOM = { min: 0.3, max: 2 };
 
+/** Where an older version kept the layout; read once as the starting point */
 export const tableCookie = (campaignId: number) => `table-${campaignId}`;
 
 export const MIN_SIZE = { w: 200, h: 120 };
@@ -85,6 +94,7 @@ const SIZES: Record<FixedApplet, { w: number; h: number }> = {
 };
 
 const NOTE_SIZE = { w: 380, h: 460 };
+const STAT_SIZE = { w: 340, h: 560 };
 
 const CHARACTER_SIZES: Record<CharacterKind, { w: number; h: number }> = {
   char: { w: 320, h: 520 },
@@ -96,7 +106,13 @@ const CHARACTER_SIZES: Record<CharacterKind, { w: number; h: number }> = {
 /** Where a newly opened applet goes: near the top left of what's in view, a step further for each one open */
 export const placeFor = (id: AppletId, view: { x: number; y: number }, count: number): Place => {
   const one = characterApplet(id);
-  const size = one ? CHARACTER_SIZES[one.kind] : noteApplet(id) !== null || wikiApplet(id) !== null ? NOTE_SIZE : SIZES[id as FixedApplet];
+  const size = one
+    ? CHARACTER_SIZES[one.kind]
+    : statApplet(id) !== null
+      ? STAT_SIZE
+      : noteApplet(id) !== null || wikiApplet(id) !== null
+        ? NOTE_SIZE
+        : SIZES[id as FixedApplet];
   const step = (count % 6) * GRID * 2;
   const snap = (v: number) => Math.round(v / GRID) * GRID;
   return {
@@ -110,12 +126,12 @@ export const DEFAULT_LOG: Anchored = { ax: "l", ay: "b", x: 12, y: 12, w: 440, h
 
 export const isApplet = (id: unknown): id is AppletId =>
   typeof id === "string" &&
-  ((APPLETS as readonly string[]).includes(id) || characterApplet(id as AppletId) !== null || noteApplet(id as AppletId) !== null || wikiApplet(id as AppletId) !== null);
+  ((APPLETS as readonly string[]).includes(id) || characterApplet(id as AppletId) !== null || noteApplet(id as AppletId) !== null || wikiApplet(id as AppletId) !== null || statApplet(id as AppletId) !== null);
 
 /** Who may open what: the open character's applets only with one; the Situation and one-character applets only for the DM; notes and rules for everyone */
 export const appletAllowed = (id: AppletId, hasSeat: boolean, isDm: boolean) => {
   if (id === "vitals" || id === "skills" || id === "gear" || id === "perks") return hasSeat;
-  if (id === "situation" || characterApplet(id)) return isDm;
+  if (id === "situation" || characterApplet(id) || statApplet(id) !== null) return isDm;
   return true;
 };
 

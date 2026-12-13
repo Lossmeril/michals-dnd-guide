@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { fileFrom, toResult } from "@/lib/result";
 import { uploadImage } from "@/lib/uploadImage";
 import { fillSecrets, splitSecrets, type KnownEntry, type WikiCategory, type WikiEntry } from "@/lib/rules/wiki";
-import type { TablesUpdate } from "@/lib/types/database.types";
+import type { Json, TablesUpdate } from "@/lib/types/database.types";
 
 type Db = Awaited<ReturnType<typeof db>>;
 type RawEntry = WikiEntry & { adventure: KnownEntry["adventure"] };
@@ -266,3 +266,22 @@ export const uploadWikiImage = async (formData: FormData) =>
     const { publicUrl } = await uploadImage(await db(), "wiki", fileFrom(formData), user.id);
     return publicUrl;
   });
+
+/** A stat block's state in play at one campaign's table (the DM's only) */
+export const fetchStatState = async (campaignId: number, entryId: number) => {
+  const { data, error } = await (await db())
+    .from("wiki_stat_states")
+    .select("state")
+    .eq("campaign_id", campaignId)
+    .eq("entry_id", entryId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.state ?? null;
+};
+
+export const saveStatState = async (campaignId: number, entryId: number, state: Json) => {
+  const { error } = await (await db())
+    .from("wiki_stat_states")
+    .upsert({ campaign_id: campaignId, entry_id: entryId, state });
+  if (error) throw error;
+};

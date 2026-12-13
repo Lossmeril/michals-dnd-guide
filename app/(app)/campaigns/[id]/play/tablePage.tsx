@@ -4,11 +4,16 @@ import { resolveLayout, tableCookie } from "@/components/play/table/layout";
 import Workspace from "@/components/play/workspace";
 import { requireUser } from "@/lib/auth";
 import { fetchCampaign } from "@/lib/endpoints/campaigns";
-import { fetchPlaySeats } from "@/lib/endpoints/play";
+import { fetchPlaySeats, fetchTableLayout } from "@/lib/endpoints/play";
 
 /** The table, open on the user's own character, or the first one for the DM; `panel` opens an applet */
 export const tablePage = async (campaignId: number, characterId: number | null, panel: string | undefined) => {
-  const [campaign, seats, user] = await Promise.all([fetchCampaign(campaignId), fetchPlaySeats(campaignId), requireUser()]);
+  const [campaign, seats, user, ownLayout] = await Promise.all([
+    fetchCampaign(campaignId),
+    fetchPlaySeats(campaignId),
+    requireUser(),
+    fetchTableLayout(campaignId).catch(() => null),
+  ]);
   if (!campaign) notFound();
   const isDm = campaign.dm === user.id;
   // Nobody without a character here, except the DM
@@ -19,10 +24,12 @@ export const tablePage = async (campaignId: number, characterId: number | null, 
       : (seats.find((s) => s.characterId === characterId && (s.isMine || isDm)) ?? null);
   // The DM switches between every character; a player only between their own
   const switchable = isDm ? seats : seats.filter((s) => s.isMine);
-  const saved = (await cookies()).get(tableCookie(campaignId))?.value;
+  // The user's own table, from their account; before they have one, the layout an older version kept in a cookie
+  const cookie = (await cookies()).get(tableCookie(campaignId))?.value;
+  const saved = ownLayout ? JSON.stringify(ownLayout) : cookie && decodeURIComponent(cookie);
   // ?open=rules opens an applet; the old ?panel=table meant the DM table, now the Situation
   const asked = panel === "table" ? "situation" : (panel ?? null);
-  const initialLayout = resolveLayout(saved && decodeURIComponent(saved), !!seat, isDm, asked);
+  const initialLayout = resolveLayout(saved || undefined, !!seat, isDm, asked);
   return (
     <Workspace
       campaignId={campaignId}

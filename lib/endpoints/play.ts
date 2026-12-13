@@ -282,3 +282,23 @@ export const clearRolls = async (campaignId: number) => {
   const { error } = await (await db()).from("campaign_rolls").delete().eq("campaign_id", campaignId);
   if (error) throw error;
 };
+
+/** The user's own table in a campaign (its layout), or null before they've arranged one */
+export const fetchTableLayout = async (campaignId: number) => {
+  const { data, error } = await (await db())
+    .from("table_layouts")
+    .select("layout")
+    .eq("campaign_id", campaignId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.layout ?? null;
+};
+
+/** Saves the user's own table in a campaign */
+export const saveTableLayout = async (campaignId: number, layout: Json) => {
+  const user = await requireUser();
+  const { error } = await (await db())
+    .from("table_layouts")
+    .upsert({ user_id: user.id, campaign_id: campaignId, layout });
+  if (error) throw error;
+};

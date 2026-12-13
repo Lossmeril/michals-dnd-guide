@@ -182,13 +182,15 @@ html[data-mode="light"] .app-backdrop {
 /* Parchment with texture. The photo doesn't tile, so it's stood on end and
    fills the page: a journal page (2 : 3) shows it whole. */
 .parchment {
-  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp") center / cover no-repeat;
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp")
+    center / cover no-repeat;
 }
 
 /* A page longer than the photo (the rulebook's article): the photo across the
    top, fading into plain parchment where it ends. */
 .parchment-top {
-  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment-top.webp") top / 100% auto no-repeat;
+  background: var(--color-dnd-bg)
+    url("/img/new-web/textures/parchment-top.webp") top / 100% auto no-repeat;
 }
 
 /* A page that fills the screen (the play view) has no footer under it */
@@ -199,7 +201,8 @@ body:has(.full-bleed) footer {
 /* The dice tray's felt: the photo's grain (greyscale) in the theme's --felt
    colour, the same luminosity blend as the leather */
 .felt {
-  background: var(--felt) url("/img/new-web/textures/felt.webp") center / cover no-repeat;
+  background: var(--felt) url("/img/new-web/textures/felt.webp") center / cover
+    no-repeat;
   background-blend-mode: luminosity;
 }
 
@@ -225,22 +228,51 @@ body:has(.full-bleed) footer {
     inset 10px 0 18px -6px rgb(0 0 0 / 0.6),
     0 18px 40px -10px rgb(0 0 0 / 0.7);
 }
-[data-leather="black"] { --leather: #2b2b2e; --leather-blend: luminosity; }
-[data-leather="crimson"] { --leather: #8c1a1a; --leather-blend: luminosity; }
-[data-leather="green"] { --leather: #1f5a35; --leather-blend: luminosity; }
-[data-leather="navy"] { --leather: #1d3466; --leather-blend: luminosity; }
-[data-leather="plum"] { --leather: #5c2457; --leather-blend: luminosity; }
+[data-leather="black"] {
+  --leather: #2b2b2e;
+  --leather-blend: luminosity;
+}
+[data-leather="crimson"] {
+  --leather: #8c1a1a;
+  --leather-blend: luminosity;
+}
+[data-leather="green"] {
+  --leather: #1f5a35;
+  --leather-blend: luminosity;
+}
+[data-leather="navy"] {
+  --leather: #1d3466;
+  --leather-blend: luminosity;
+}
+[data-leather="plum"] {
+  --leather: #5c2457;
+  --leather-blend: luminosity;
+}
 
 /* Leaf (gold or silver) for the cover's lettering, frame and symbol: a gradient
    behind clipped text or a masked symbol, no filters. --leaf-line is the solid
    colour for the frame and the rule. */
 .book-cover,
 [data-leaf] {
-  --leaf: linear-gradient(172deg, #ecd69c 0%, #cba659 24%, #a67f3b 50%, #d3b068 72%, #b28c47 100%);
+  --leaf: linear-gradient(
+    172deg,
+    #ecd69c 0%,
+    #cba659 24%,
+    #a67f3b 50%,
+    #d3b068 72%,
+    #b28c47 100%
+  );
   --leaf-line: #b28c47;
 }
 [data-leaf="silver"] {
-  --leaf: linear-gradient(172deg, #f4f4f2 0%, #c4c6c8 24%, #8e9195 50%, #d6d8da 72%, #a3a6aa 100%);
+  --leaf: linear-gradient(
+    172deg,
+    #f4f4f2 0%,
+    #c4c6c8 24%,
+    #8e9195 50%,
+    #d6d8da 72%,
+    #a3a6aa 100%
+  );
   --leaf-line: #a3a6aa;
 }
 .leaf {
@@ -270,7 +302,8 @@ body:has(.full-bleed) footer {
    this lands on exactly the same spot. Where the text fades, the page's own
    parchment shows, which is the same picture. */
 .book-page .page-scroll {
-  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp") no-repeat;
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp")
+    no-repeat;
   background-size: 100cqw auto;
   background-position: 0 calc(50cqh - 85.6cqw);
 }
@@ -350,7 +383,8 @@ body:has(.full-bleed) footer {
   inset: 0;
   pointer-events: none;
   border: var(--tarot-frame) solid transparent;
-  border-image: url("/img/new-web/frame-tarot.png") 40 / var(--tarot-frame) stretch;
+  border-image: url("/img/new-web/frame-tarot.png") 40 / var(--tarot-frame)
+    stretch;
   opacity: 0.85;
   mix-blend-mode: multiply;
 }
@@ -402,7 +436,8 @@ body:has(.full-bleed) footer {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: url("/img/new-web/textures/page-border.webp") center / 100% 100% no-repeat;
+  background: url("/img/new-web/textures/page-border.webp") center / 100% 100%
+    no-repeat;
   opacity: 0.3;
 }
 
@@ -756,7 +791,8 @@ body:has(.full-bleed) footer {
 }
 /* A page's buttons and fields always stay above its ink and stickers (the
    ink layer is z-10), so a drawing or a sticker never covers one */
-.page-scroll :where(button, a, input, select, textarea, [contenteditable]):not(.absolute) {
+.page-scroll
+  :where(button, a, input, select, textarea, [contenteditable]):not(.absolute) {
   position: relative;
   z-index: 20;
 }
@@ -765,7 +801,11 @@ body:has(.full-bleed) footer {
 // shows through), one every grid step (table/layout.ts GRID), placed so a
 // snapped applet's corner lies on a dot
 .table-dots {
-  background-image: radial-gradient(circle, color-mix(in oklab, var(--color-zinc-300) 28%, transparent) 1.1px, transparent 1.6px);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--color-zinc-300) 28%, transparent) 1.1px,
+    transparent 1.6px
+  );
   background-size: 20px 20px;
   background-position: -10px -10px;
 }
@@ -803,7 +843,8 @@ body:has(.full-bleed) footer {
 // colour step back. Unlayered, so it wins over the page's own utility classes.
 // -----------------------------------------------------------------------------
 .applet-paper {
-  background: var(--color-dnd-bg) url("/img/new-web/textures/paper.webp") center / cover;
+  background: var(--color-dnd-bg) url("/img/new-web/textures/paper.webp")
+    center / cover;
   color: var(--color-dnd-ink);
   font-family: var(--font-merriweather);
   font-size: 12px;
@@ -868,7 +909,8 @@ body:has(.full-bleed) footer {
   h2 {
     font-size: 14px;
     padding-bottom: 0.15em;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-dnd-gold) 60%, transparent);
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--color-dnd-gold) 60%, transparent);
   }
   h3 {
     font-size: 13px;
@@ -976,4 +1018,23 @@ body:has(.full-bleed) footer {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--color-dnd-red);
+}
+
+/* Pictures in the journal's notes and Knowledge: the tarot card's frame (the
+   same drawing, on the picture's own border, since an <img> can't carry the
+   card's overlay), on the left */
+.journal-picture,
+.journal-pictures img {
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 0.6em auto 0.6em 0;
+  padding: 4px;
+  border: 0.1px solid transparent;
+  border-image: url("/img/new-web/frame-tarot.png") 40 / 7px stretch;
+}
+.journal-picture {
+  margin-top: 0;
 }

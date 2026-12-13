@@ -5,7 +5,7 @@
 // around, with small applets lying on it, each one job: the character's
 // vitals, skills and gear; the DM's Situation; the rules. Applets are dragged
 // by their bar and snap to the grid and each other. The roll log floats over
-// every tab, like a chat. The layout is kept per campaign in a cookie
+// every tab, like a chat. The layout is kept per campaign on the account (table_layouts)
 // (table/layout.ts).
 
 import Link from "next/link";
@@ -23,11 +23,13 @@ import {
   GiRollingDices,
   GiSkills,
   GiSpellBook,
+  GiSwordsEmblem,
   GiTwoCoins,
   GiTreasureMap,
 } from "react-icons/gi";
 import { twMerge } from "tailwind-merge";
-import type { Seat } from "@/lib/endpoints/play";
+import { saveTableLayout, type Seat } from "@/lib/endpoints/play";
+import type { Json } from "@/lib/types/database.types";
 import { useDict } from "@/lib/i18n/client";
 import { DiceProvider, useDice } from "./dice/diceTray";
 import { ClearLogButton, RollLine, RollLogProvider, RollTerminal, useRollLog } from "./rollLog";
@@ -41,8 +43,8 @@ import {
   noteApplet,
   placeFor,
   wikiApplet,
+  statApplet,
   TABS,
-  tableCookie,
   type AppletId,
   type CharacterKind,
   type FixedApplet,
@@ -61,6 +63,7 @@ import {
   WikiApplet,
   WikiProvider,
 } from "./table/textApplets";
+import LiveStatBlock from "./table/liveStatBlock";
 import { GearApplet, JournalTab, PerksApplet, SeatSession, SkillsApplet, VitalsApplet } from "./table/sheetApplets";
 import { MemberApplet, PartyProvider, SituationApplet, useMemberName, useParty } from "./table/situation";
 
@@ -394,6 +397,8 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
     if (noteId !== null) return <NoteApplet note={notes.find((n) => n.id === noteId)} />;
     const entryId = wikiApplet(id);
     if (entryId !== null) return <WikiApplet entry={wiki.find((e) => e.id === entryId)} />;
+    const statId = statApplet(id);
+    if (statId !== null) return <LiveStatBlock entry={wiki.find((e) => e.id === statId)} campaignId={campaignId} />;
     switch (id as FixedApplet) {
       case "vitals":
         return <VitalsApplet />;
@@ -531,6 +536,7 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
                 const one = characterApplet(o.id);
                 const noteId = noteApplet(o.id);
                 const entryId = wikiApplet(o.id);
+                const statId = statApplet(o.id);
                 const text = noteId !== null || entryId !== null;
                 const fixed = o.id as FixedApplet;
                 return (
@@ -543,12 +549,36 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
                         <NoteTitle id={noteId} />
                       ) : entryId !== null ? (
                         <WikiTitle id={entryId} />
+                      ) : statId !== null ? (
+                        <WikiTitle id={statId} />
                       ) : (
                         t.applets[fixed]
                       )
                     }
-                    label={one ? t.kinds[one.kind] : noteId !== null ? t.applets.note : entryId !== null ? t.applets.wiki : t.applets[fixed]}
-                    icon={one ? KIND_ICONS[one.kind] : noteId !== null ? <GiQuillInk /> : entryId !== null ? <GiScrollUnfurled /> : ICONS[fixed]}
+                    label={
+                      one
+                        ? t.kinds[one.kind]
+                        : noteId !== null
+                          ? t.applets.note
+                          : entryId !== null
+                            ? t.applets.wiki
+                            : statId !== null
+                              ? t.applets.stat
+                              : t.applets[fixed]
+                    }
+                    icon={
+                      one ? (
+                        KIND_ICONS[one.kind]
+                      ) : noteId !== null ? (
+                        <GiQuillInk />
+                      ) : entryId !== null ? (
+                        <GiScrollUnfurled />
+                      ) : statId !== null ? (
+                        <GiSwordsEmblem />
+                      ) : (
+                        ICONS[fixed]
+                      )
+                    }
                     scale={scale}
                     rect={o.place}
                     z={10 + layout.open.indexOf(o)}
@@ -623,10 +653,37 @@ const Workspace: React.FC<Props> = ({ initialLayout, ...props }) => {
   const [seenId, setSeenId] = useState(0);
   const { seat, isDm, campaignId } = props;
 
-  // Kept in a cookie, so the server draws the same table next time
+  // Kept on the account, so the table follows the user to any device and the
+  // server draws it the same next time; saved a moment after the last change
+  const firstSave = useRef(true);
+  // A change not saved yet, written at once when the table closes or the tab is hidden
+  const pending = useRef<TableLayout | null>(null);
   useEffect(() => {
-    document.cookie = `${tableCookie(campaignId)}=${encodeURIComponent(JSON.stringify(layout))}; path=/; max-age=31536000; samesite=lax`;
+    if (firstSave.current) {
+      firstSave.current = false;
+      return;
+    }
+    pending.current = layout;
+    const timer = setTimeout(() => {
+      pending.current = null;
+      saveTableLayout(campaignId, layout as unknown as Json).catch(() => {});
+    }, 800);
+    return () => clearTimeout(timer);
   }, [campaignId, layout]);
+  useEffect(() => {
+    const flush = () => {
+      if (!pending.current) return;
+      const l = pending.current;
+      pending.current = null;
+      saveTableLayout(campaignId, l as unknown as Json).catch(() => {});
+    };
+    const onHide = () => document.visibilityState === "hidden" && flush();
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
+    };
+  }, [campaignId]);
 
   // A player's own dice roll under their character's name, the DM's under "DM"
   const roller =

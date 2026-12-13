@@ -1588,6 +1588,36 @@ export type Database = {
           },
         ]
       }
+      table_layouts: {
+        Row: {
+          campaign_id: number
+          layout: Json
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: number
+          layout: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          campaign_id?: number
+          layout?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "table_layouts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       traits: {
         Row: {
           approved_by: string | null
@@ -1879,6 +1909,43 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "wiki_stat_blocks_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "wiki_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wiki_stat_states: {
+        Row: {
+          campaign_id: number
+          entry_id: number
+          state: Json
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: number
+          entry_id: number
+          state?: Json
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: number
+          entry_id?: number
+          state?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_stat_states_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_stat_states_entry_id_fkey"
             columns: ["entry_id"]
             isOneToOne: false
             referencedRelation: "wiki_entries"
