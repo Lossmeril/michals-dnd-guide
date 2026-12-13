@@ -38,6 +38,7 @@ import {
   secretsIn,
   STAT_BLOCK_CATEGORIES,
   STAT_BLOCK_TEMPLATE,
+  uniqueSecretIds,
   WIKI_CATEGORIES,
   type WikiCategory,
 } from "@/lib/rules/wiki";
@@ -339,6 +340,8 @@ const EntryEditor: React.FC<{
   const [title, setTitle] = useState(entry.title);
   const [category, setCategory] = useState<WikiCategory>(entry.category);
   const [body, setBody] = useState(entry.body);
+  // Bumped when saving had to fix the portions' ids, so the editor reloads them
+  const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const picture = useImageUpload(uploadWikiImage, { maxDimension: 900 });
   const bodyImage = useImageUpload(uploadWikiImage);
@@ -347,9 +350,15 @@ const EntryEditor: React.FC<{
   const save = async () => {
     if (!title.trim()) return toast.error(t.titleRequired);
     setSaving(true);
+    // The ids the database keeps, so the list of portions below matches
+    const fixed = uniqueSecretIds(body);
     try {
-      await updateEntry(entry.id, { title: title.trim(), category, body });
-      onSaved({ title: title.trim(), category, body });
+      await updateEntry(entry.id, { title: title.trim(), category, body: fixed });
+      onSaved({ title: title.trim(), category, body: fixed });
+      if (fixed !== body) {
+        setBody(fixed);
+        setRevision((n) => n + 1);
+      }
       toast.success(t.saved);
     } catch (e) {
       toast.error((e as Error).message);
@@ -427,8 +436,8 @@ const EntryEditor: React.FC<{
           <span className={label}>{t.text}</span>
           <p className="mb-1.5 text-xs text-zinc-500">{t.textHint}</p>
           <RichTextEditor
-            key={entry.id}
-            initial={entry.body}
+            key={`${entry.id}-${revision}`}
+            initial={revision ? body : entry.body}
             onChange={setBody}
             placeholder={t.textPlaceholder}
             onUploadImage={bodyImage.upload}

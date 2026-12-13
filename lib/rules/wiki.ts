@@ -51,15 +51,31 @@ skills: Fighter skills +2
 // portion's text apart (wiki_secrets), so a table only ever receives the
 // portions it has learned. Portions don't nest.
 
-const SECRET = /^:::secret[ \t]+\{#([a-z0-9]{4,32})\}[ \t]*\n([\s\S]*?)^:::[ \t]*$/gm;
+// The id is optional here so that a portion that lost it (or never had one)
+// is still recognised as hidden, never shown as raw text
+const SECRET = /^:::secret(?:[ \t]+\{#([a-z0-9]{4,32})\})?[ \t]*\n([\s\S]*?)^:::[ \t]*$/gm;
 
 /** A fresh id for a hidden portion */
 export const newSecretId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 
+/**
+ * Gives every hidden portion its own id: the editor copies a portion's id when
+ * a box is split or pasted twice, and a portion can lose it altogether
+ */
+export const uniqueSecretIds = (text: string) => {
+  const seen = new Set<string>();
+  return text.replace(SECRET, (_, id: string | undefined, inner: string) => {
+    let unique = id;
+    while (!unique || seen.has(unique)) unique = newSecretId();
+    seen.add(unique);
+    return `:::secret {#${unique}}\n${inner}:::`;
+  });
+};
+
 /** Splits an entry's text into the text with empty placeholders and the hidden portions' texts */
 export const splitSecrets = (text: string) => {
   const secrets: { id: string; body: string }[] = [];
-  const body = text.replace(SECRET, (_, id: string, inner: string) => {
+  const body = uniqueSecretIds(text).replace(SECRET, (_, id: string, inner: string) => {
     secrets.push({ id, body: inner.trim() });
     return `:::secret {#${id}}\n\n:::`;
   });
