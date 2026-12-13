@@ -1,8 +1,22 @@
 import { twMerge } from "tailwind-merge";
 
-/** The parchment panel's look, for elements Panel can't be (a <details>) */
-export const panelClass =
-  "bg-dnd-bg border border-dnd-gold rounded-lg shadow-md p-6";
+/**
+ * A UI card's look, for elements Panel can't be (a <details>): slightly
+ * see-through on the backdrop, no blur; on parchment it turns paper and gold.
+ */
+export const cardClass = "rounded-2xl border border-line bg-surface shadow-lg shadow-black/20";
+export const panelClass = `${cardClass} p-6`;
+
+/**
+ * A see-through card holding a whole thing that works together (a campaign,
+ * a character's sheet, the character editor), so it reads as one piece on
+ * the backdrop; the cards inside stand out on it.
+ */
+export const groupClass = "rounded-3xl border border-line bg-surface/45 p-4 sm:p-6";
+
+export const Group: React.FC<{ className?: string; children: React.ReactNode }> = ({ className, children }) => (
+  <div className={twMerge(groupClass, className)}>{children}</div>
+);
 
 interface PanelProps {
   as?: "div" | "section" | "aside" | "li" | "form";
@@ -17,7 +31,7 @@ interface PanelProps {
   children?: React.ReactNode;
 }
 
-/** A parchment panel with a gold border: forms, lists and side boxes */
+/** A UI card: forms, lists and side boxes */
 const Panel: React.FC<PanelProps> = ({
   as = "div",
   tight,

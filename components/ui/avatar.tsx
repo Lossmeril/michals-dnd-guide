@@ -1,7 +1,7 @@
 import { twMerge } from "tailwind-merge";
 
 const avatarCommonClasses =
-  "relative flex items-center justify-center w-10 h-10 rounded-full border-3 border-dnd-bg select-none";
+  "relative flex shrink-0 items-center justify-center w-10 h-10 rounded-full border-3 border-dnd-bg select-none";
 
 interface AvatarProps {
   imgSrc?: string;

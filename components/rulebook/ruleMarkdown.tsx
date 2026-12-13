@@ -10,6 +10,7 @@ import { twMerge } from "tailwind-merge";
 import ExampleCard from "@/components/ui/exampleCard";
 import { ResourceName, type ResourceKey } from "@/components/game/resources";
 import StatBlock from "@/components/game/statBlock";
+import { InlineCost } from "@/components/game/perkMeta";
 import StatBlockCard from "@/components/game/statBlocks";
 import { isStatBlockKind, parseStatBlock } from "@/lib/rules/statBlocks";
 import { DICTS } from "@/lib/i18n/dictionaries";
@@ -141,17 +142,25 @@ const buildComponents = (lang: Lang, renderBlock?: RenderBlock): Components => {
         {children}
       </div>
     ),
-    "rb-example": ({ title, image, side, eyebrow, stacked, children }) => (
+    // :::example[Title]{portrait="…" image="…"}: a small portrait top-left, a large picture in the footer
+    "rb-example": ({ title, portrait, image, eyebrow, stacked, children }) => (
       <ExampleCard
         title={title}
+        portrait={portrait}
         image={image}
-        imageSide={stacked ? "top" : side === "right" ? "right" : "left"}
         eyebrow={eyebrow ?? t.rulebook.example}
         className={stacked ? "my-0" : undefined}
       >
         {children}
       </ExampleCard>
     ),
+    // :::tip[Title]{portrait="…" image="…"}: the DM's advice, the same card in yellow
+    "rb-tip": ({ title, portrait, image, children }) => (
+      <ExampleCard tone="tip" title={title} portrait={portrait} image={image} eyebrow={t.perk.tip}>
+        {children}
+      </ExampleCard>
+    ),
+    "rb-cost": ({ amount, resource, unit }) => <InlineCost amount={amount} resource={resource} unit={unit} />,
     "rb-note": ({ title, children }) => <Note title={title}>{children}</Note>,
     "rb-cards": ({ children, cols }) => (
       <div

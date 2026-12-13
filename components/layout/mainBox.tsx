@@ -2,14 +2,11 @@ interface MainBoxProps {
   children: React.ReactNode;
 }
 
-const MainBox: React.FC<MainBoxProps> = ({ children }) => {
-  return (
-    <div className="w-full max-w-7xl mx-auto min-h-screen px-4 py-6 sm:p-8 lg:p-10 print:p-0 print:min-h-0">
-      <main className="w-full flex-1 lg:p-10 xl:p-20 print:p-0 text-left rounded-4xl">
-        {children}
-      </main>
-    </div>
-  );
-};
+/** The page next to the sidebar. A page that brings its own ground (the play view) marks its root .full-bleed and gets no padding. */
+const MainBox: React.FC<MainBoxProps> = ({ children }) => (
+  <main className="w-full min-w-0 flex-1 px-3 py-3 sm:px-4 lg:pr-6 lg:pb-6 has-[.full-bleed]:p-0 print:p-0">
+    <div className="mx-auto w-full max-w-7xl has-[>.full-bleed]:max-w-none">{children}</div>
+  </main>
+);
 
 export default MainBox;

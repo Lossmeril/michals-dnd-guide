@@ -101,7 +101,7 @@ const EditableText = <T, K extends StringKeys<T>>({
     },
     // Inherit font so heading styles carry over into the input
     className:
-      "flex-1 min-w-0 bg-transparent border-b border-dnd-gold outline-none [font:inherit] [color:inherit] [letter-spacing:inherit] [text-transform:inherit]",
+      "flex-1 min-w-0 bg-transparent border-b border-line outline-none [font:inherit] [color:inherit] [letter-spacing:inherit] [text-transform:inherit]",
   };
 
   const content = editing ? (

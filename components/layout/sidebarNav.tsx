@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { twMerge } from "tailwind-merge";
+import { cardClass } from "@/components/ui/panel";
 
 export interface SidebarNavItem {
   label: string;
@@ -16,27 +17,26 @@ const NavList: React.FC<{ items: SidebarNavItem[] }> = ({ items }) => {
   const pathname = usePathname();
 
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-col gap-0.5">
       {items.map((item) => (
         <li key={item.href ?? item.label}>
           {!item.href ? (
-            <p className="px-3 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-dnd-ink/50">
+            <p className="px-3 pt-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
               {item.label}
             </p>
           ) : (
             <Link
               href={item.href}
               className={twMerge(
-                "block border-l-2 border-transparent px-3 py-1 text-dnd-ink/75 hover:text-dnd-red hover:border-dnd-gold transition-colors",
-                pathname === item.href &&
-                  "border-dnd-red text-dnd-red font-bold hover:border-dnd-red",
+                "block rounded-lg px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100",
+                pathname === item.href && "bg-zinc-800 font-medium text-zinc-100",
               )}
             >
               {item.label}
             </Link>
           )}
           {item.items && (
-            <div className="ml-3">
+            <div className="ml-3 border-l border-line pl-1">
               <NavList items={item.items} />
             </div>
           )}
@@ -47,7 +47,7 @@ const NavList: React.FC<{ items: SidebarNavItem[] }> = ({ items }) => {
 };
 
 const SidebarNav: React.FC<{ items: SidebarNavItem[] }> = ({ items }) => (
-  <nav className="sticky top-8 self-start w-48 shrink-0">
+  <nav className={twMerge(cardClass, "sticky top-6 self-start w-56 shrink-0 max-h-[calc(100dvh-3rem)] overflow-y-auto p-2")}>
     <NavList items={items} />
   </nav>
 );
@@ -64,15 +64,15 @@ export const MobileNav: React.FC<{ items: SidebarNavItem[]; label: string }> = (
   return (
     <details
       key={pathname}
-      className="group mb-6 bg-dnd-bg border border-dnd-gold rounded-lg shadow-sm"
+      className={twMerge(cardClass, "group mb-6")}
     >
-      <summary className="flex items-center justify-between cursor-pointer list-none px-4 py-2 libre font-bold text-dnd-red-dark">
+      <summary className="flex items-center justify-between cursor-pointer list-none px-4 py-3 font-medium text-zinc-100">
         {label}
         <span aria-hidden className="transition-transform group-open:rotate-180">
           ▾
         </span>
       </summary>
-      <div className="max-h-[60vh] overflow-y-auto px-1 pb-3 border-t border-dnd-gold/40">
+      <div className="max-h-[60vh] overflow-y-auto p-2 border-t border-line">
         <NavList items={items} />
       </div>
     </details>
@@ -83,15 +83,15 @@ export const MobileNav: React.FC<{ items: SidebarNavItem[]; label: string }> = (
 export const TabsNav: React.FC<{ items: SidebarNavItem[] }> = ({ items }) => {
   const pathname = usePathname();
   return (
-    <nav className="flex gap-4 mb-6 border-b border-dnd-gold overflow-x-auto text-sm">
+    <nav className={twMerge(cardClass, "mb-6 flex gap-1 overflow-x-auto p-1 text-sm")}>
       {items.map((item) =>
         item.href ? (
           <Link
             key={item.href}
             href={item.href}
             className={twMerge(
-              "py-2 border-b-2 border-transparent shrink-0 text-dnd-ink/75 hover:text-dnd-red",
-              pathname === item.href && "border-dnd-red text-dnd-red font-bold",
+              "shrink-0 rounded-xl px-3 py-1.5 text-zinc-400 hover:text-zinc-100",
+              pathname === item.href && "bg-zinc-800 font-medium text-zinc-100",
             )}
           >
             {item.label}

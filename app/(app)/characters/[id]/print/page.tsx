@@ -67,7 +67,7 @@ const PrintSheetPage = ({ params }: PageProps<"/characters/[id]/print">) => {
         </div>
       </div>
       <div className="overflow-x-auto print:overflow-visible">
-        <PrintSheet {...sheet} dict={dict} picture={picture.url} emblem={emblem.url} />
+        <PrintSheet {...sheet} dict={dict} picture={picture.url} emblem={emblem.url ?? sheet.character.emblem_url} />
       </div>
     </>
   );

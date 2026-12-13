@@ -10,7 +10,7 @@ export const Portrait: React.FC<{ src: string; className?: string }> = ({
     src={src}
     alt=""
     className={twMerge(
-      "w-full aspect-[3/4] object-cover object-top rounded-lg border border-dnd-gold shrink-0",
+      "w-full aspect-[3/4] object-cover object-top rounded-2xl border border-line shrink-0",
       className,
     )}
   />

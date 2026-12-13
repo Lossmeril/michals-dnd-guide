@@ -30,14 +30,14 @@ const Breadcrumbs: React.FC<BreadcrumbsProps> = ({
   const crumbs = home ? [{ label: dict.site.home, href: "/" }, ...items] : items;
 
   return (
-    <nav aria-label={dict.ui.breadcrumb} className={twMerge("mb-4 text-sm", className)}>
+    <nav aria-label={dict.ui.breadcrumb} className={twMerge("mt-2 mb-4 pt-1 text-sm", className)}>
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {crumbs.map((crumb, i) => {
           const current = i === crumbs.length - 1;
           return (
             <Fragment key={i}>
               {i > 0 && (
-                <li aria-hidden className="text-dnd-gold select-none">
+                <li aria-hidden className="text-zinc-600 select-none in-[.paper]:text-dnd-gold">
                   ›
                 </li>
               )}
@@ -45,14 +45,14 @@ const Breadcrumbs: React.FC<BreadcrumbsProps> = ({
                 {crumb.href && !current ? (
                   <Link
                     href={crumb.href}
-                    className="text-dnd-red hover:text-dnd-red-dark hover:underline decoration-dotted underline-offset-2"
+                    className="text-zinc-400 hover:text-zinc-100 in-[.paper]:text-dnd-red in-[.paper]:hover:text-dnd-red-dark in-[.paper]:hover:underline decoration-dotted underline-offset-2"
                   >
                     {crumb.label}
                   </Link>
                 ) : (
                   <span
                     aria-current={current ? "page" : undefined}
-                    className="font-bold text-dnd-ink truncate"
+                    className="font-medium text-zinc-100 truncate in-[.paper]:font-bold in-[.paper]:text-dnd-ink"
                   >
                     {crumb.label}
                   </span>

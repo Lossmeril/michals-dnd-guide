@@ -11,7 +11,7 @@ const IconButton: React.FC<
     title={label}
     aria-label={label}
     className={twMerge(
-      "w-8 h-8 p-0 inline-flex items-center justify-center text-xs bg-transparent text-dnd-red border border-dnd-gold hover:bg-dnd-red/10",
+      "w-8 h-8 p-0 inline-flex items-center justify-center text-xs bg-transparent text-dnd-red border border-line hover:bg-dnd-red/10",
       className,
     )}
     {...props}

@@ -14,7 +14,7 @@ const CoverImage: React.FC<CoverImageProps> = ({
   imageClassName,
   children,
 }) => (
-  <div className="relative w-full h-64 mb-8 rounded-lg overflow-hidden border border-dnd-red-dark shadow-md">
+  <div className="relative w-full h-64 mb-8 rounded-2xl overflow-hidden border border-line shadow-lg shadow-black/20">
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img
       src={src}

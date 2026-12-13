@@ -11,9 +11,9 @@ export type PortraitState = "selected" | "open" | "dimmed" | "locked";
 
 const STATE_STYLES: Record<PortraitState, string> = {
   selected: "border-dnd-red ring-2 ring-dnd-red/60",
-  open: "border-dnd-gold",
-  dimmed: "border-dnd-gold opacity-70 hover:opacity-100",
-  locked: "border-dnd-ink/20",
+  open: "border-line hover:border-zinc-500",
+  dimmed: "border-line opacity-70 hover:opacity-100",
+  locked: "border-line",
 };
 
 interface PortraitCardProps {
@@ -48,7 +48,7 @@ const PortraitCard: React.FC<PortraitCardProps> = ({
   return (
     <div
       className={twMerge(
-        "group relative h-full flex flex-col bg-dnd-bg border rounded-lg shadow-md overflow-hidden transition-all",
+        "group relative h-full flex flex-col bg-surface border rounded-2xl shadow-lg shadow-black/20 overflow-hidden transition-all",
         STATE_STYLES[state],
       )}
     >
@@ -71,7 +71,7 @@ const PortraitCard: React.FC<PortraitCardProps> = ({
           </div>
         )}
         {counter !== undefined && counter > 0 && (
-          <span className="absolute top-2 right-2 w-9 h-9 flex items-center justify-center rounded-full bg-dnd-red text-white font-bold libre text-lg border-2 border-dnd-gold shadow">
+          <span className="absolute top-2 right-2 w-9 h-9 flex items-center justify-center rounded-full bg-dnd-red text-white font-semibold text-base shadow">
             {counter}
           </span>
         )}
@@ -79,7 +79,7 @@ const PortraitCard: React.FC<PortraitCardProps> = ({
           <FaLock className="absolute top-3 right-3 text-white/90 text-lg drop-shadow" />
         )}
         <div className="absolute inset-x-0 bottom-0 p-3">
-          <p className="text-white font-bold libre text-lg leading-tight drop-shadow">
+          <p className="text-white font-semibold text-base leading-tight drop-shadow">
             {title}
           </p>
           {subtitle && (
@@ -98,7 +98,7 @@ const PortraitCard: React.FC<PortraitCardProps> = ({
         )}
       </div>
       {footer && (
-        <div className="p-2 flex items-center justify-center gap-2 border-t border-dnd-gold/60 bg-dnd-bg">
+        <div className="p-2 flex items-center justify-center gap-2 border-t border-line">
           {footer}
         </div>
       )}

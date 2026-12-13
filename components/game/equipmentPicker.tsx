@@ -1,15 +1,13 @@
 "use client";
 
-import ItemIcon from "@/components/game/itemIcon";
+import { BundlePieces, catalogueBundle, ItemRow } from "@/components/character/gear";
 import { useDict } from "@/lib/i18n/client";
 import { DICTS } from "@/lib/i18n/dictionaries";
 import type { Lang } from "@/lib/i18n/localize";
 import { damageTypeName, propertiesText } from "@/lib/rules/format";
 import { Select } from "@/components/ui/formControls";
-import Panel from "@/components/ui/panel";
+import { twMerge } from "tailwind-merge";
 import {
-  bundleContents,
-  describeContents,
   describeEntry,
   describeOption,
   type EquipmentEntry,
@@ -46,58 +44,31 @@ const EntryPick: React.FC<{
   onChange: (id: string | null) => void;
 }> = ({ items, entry, value, onChange }) => {
   const { lang } = useDict();
-  const quantity = entry.quantity > 1 ? `${entry.quantity}× ` : "";
-  const icon = (id: string | null) => (
-    <ItemIcon item={items.find((i) => i.id === id)} className="w-7 h-7" />
-  );
-  // What's inside the bundle shown (or picked), e.g. thieves' tools
-  const contentsOf = (id: string | null) => {
-    const pieces = bundleContents(items.find((i) => i.id === id));
-    return pieces.length > 0 ? (
-      <p className="ml-9 text-xs text-dnd-ink/70">
-        {describeContents(items, pieces)}
-      </p>
-    ) : null;
-  };
-  if (entry.items.length === 1) {
-    return (
-      <li>
-        <div className="flex items-center gap-2">
-          {icon(entry.items[0])}
-          {quantity}
-          {itemName(items, entry.items[0])}
-          {entry.note && (
-            <span className="text-dnd-ink/60">
-              ({entry.note.toLowerCase()})
-            </span>
-          )}
-        </div>
-        {contentsOf(entry.items[0])}
-      </li>
-    );
-  }
+  const fixed = entry.items.length === 1;
+  const id = fixed ? entry.items[0] : value;
+  const item = items.find((i) => i.id === id);
   return (
-    <li>
-      <div className="flex items-center gap-2">
-        {icon(value)}
-        {quantity}
+    <ItemRow
+      item={item}
+      quantity={entry.quantity}
+      name={fixed ? itemName(items, entry.items[0]) : item ? undefined : describeEntry(items, { ...entry, quantity: 1 }, lang)}
+      note={entry.note?.toLowerCase()}
+    >
+      {!fixed && (
         <Select
           aria-label={describeEntry(items, entry, lang)}
           value={value}
           onChange={onChange}
           none={`${describeEntry(items, { ...entry, quantity: 1 }, lang)}…`}
-          options={entry.items.map((id) => {
-            const item = items.find((i) => i.id === id)!;
-            return { value: id, label: itemLabel(item, lang) };
+          options={entry.items.map((option) => {
+            const it = items.find((i) => i.id === option)!;
+            return { value: option, label: itemLabel(it, lang) };
           })}
           className="w-full max-w-sm"
         />
-        {entry.note && (
-          <span className="text-dnd-ink/60">({entry.note.toLowerCase()})</span>
-        )}
-      </div>
-      {contentsOf(value)}
-    </li>
+      )}
+      <BundlePieces pieces={catalogueBundle(items, item)} />
+    </ItemRow>
   );
 };
 
@@ -112,61 +83,52 @@ const EquipmentPicker: React.FC<{
   onChange: (picks: EquipmentPick[]) => void;
 }> = ({ items, groups, picks, onChange }) => {
   const dict = useDict();
-  if (groups.length === 0) return <p className="text-sm">{dict.ui.noStartingGear}</p>;
+  if (groups.length === 0) return <p className="text-sm text-zinc-400">{dict.ui.noStartingGear}</p>;
+
+  const entries = (g: number, o: number) => {
+    const pick = pickFor(groups, picks, g);
+    return groups[g].options[o].entries.map((entry, e) => (
+      <EntryPick
+        key={`${g}-${o}-${e}`}
+        items={items}
+        entry={entry}
+        value={pick.items[e] ?? null}
+        onChange={(id) => onChange(withItem(groups, picks, g, e, id))}
+      />
+    ));
+  };
 
   return (
-    <div className="flex flex-col gap-4">
+    <ul className="divide-y divide-line">
       {groups.map((group, g) => {
+        if (group.options.length === 1) return entries(g, 0);
         const pick = pickFor(groups, picks, g);
-        const entries = (o: number) => (
-          <ul className="flex flex-col gap-2 text-sm">
-            {group.options[o].entries.map((entry, e) => (
-              <EntryPick
-                key={e}
-                items={items}
-                entry={entry}
-                value={pick.items[e] ?? null}
-                onChange={(id) => onChange(withItem(groups, picks, g, e, id))}
-              />
-            ))}
-          </ul>
-        );
-
         return (
-          <Panel key={g} tight>
-            {group.options.length === 1 ? (
-              entries(0)
-            ) : (
-              <fieldset className="flex flex-col gap-3">
-                <legend className="text-xs font-bold uppercase tracking-wider text-dnd-ink/60 mb-2">
-                  Pick one
-                </legend>
-                {group.options.map((option, o) => (
-                  <div key={o}>
-                    <label className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input
-                        type="radio"
-                        name={`equipment-${g}`}
-                        checked={pick.option === o}
-                        onChange={() =>
-                          onChange(withOption(groups, picks, g, o))
-                        }
-                      />
-                      <span className={pick.option === o ? "font-bold" : ""}>
-                        {describeOption(items, option, dict.lang)}
-                      </span>
-                    </label>
-                    {pick.option === o && (
-                      <div className="mt-2 ml-6">{entries(o)}</div>
-                    )}
-                  </div>
-                ))}
-              </fieldset>
-            )}
-          </Panel>
+          <li key={g} className="list-none py-2">
+            <p className="mb-1.5 text-xs text-zinc-400">{dict.cc.pickOne}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {group.options.map((option, o) => (
+                <button
+                  key={o}
+                  type="button"
+                  aria-pressed={pick.option === o}
+                  onClick={() => onChange(withOption(groups, picks, g, o))}
+                  className={twMerge(
+                    "rounded-lg border px-2.5 py-1 text-xs font-medium",
+                    pick.option === o
+                      ? "border-dnd-red bg-dnd-red/15 text-zinc-100 hover:bg-dnd-red/15"
+                      : "border-line bg-transparent text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
+                  )}
+                >
+                  {describeOption(items, option, dict.lang)}
+                </button>
+              ))}
+            </div>
+            <ul className="mt-1 divide-y divide-line pl-1">{entries(g, pick.option)}</ul>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 };
 

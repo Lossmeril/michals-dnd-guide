@@ -20,3 +20,10 @@ export const getLang = async (): Promise<Lang> => {
 };
 
 export const getDict = async () => DICTS[await getLang()];
+
+/** The device's mode and theme (lib/theme.ts) */
+export const getAppearance = async () => {
+  const { readMode, readTheme, MODE_COOKIE, THEME_COOKIE } = await import("@/lib/theme");
+  const jar = await cookies();
+  return { mode: readMode(jar.get(MODE_COOKIE)?.value), theme: readTheme(jar.get(THEME_COOKIE)?.value) };
+};

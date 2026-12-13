@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "@/components/ui/button";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -76,7 +77,7 @@ export const GrantLevelButton: React.FC<GrantLevelButtonProps> = ({
     <>
       <button
         type="button"
-        className={className ?? "button-secondary text-xs px-3 py-1"}
+        className={className ?? buttonClass("dark", "sm")}
         onClick={(e) => {
           // Inside a card link: open the modal, don't follow the link
           e.preventDefault();

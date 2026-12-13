@@ -100,6 +100,7 @@ export type Database = {
           character_id: number | null
           id: number
           merit_points: number
+          settings: Json
           player: string
         }
         Insert: {
@@ -107,6 +108,7 @@ export type Database = {
           character_id?: number | null
           id?: number
           merit_points?: number
+          settings?: Json
           player: string
         }
         Update: {
@@ -114,6 +116,7 @@ export type Database = {
           character_id?: number | null
           id?: number
           merit_points?: number
+          settings?: Json
           player?: string
         }
         Relationships: [
@@ -179,12 +182,64 @@ export type Database = {
           },
         ]
       }
+      campaign_rolls: {
+        Row: {
+          campaign_id: number
+          character_id: number | null
+          created_at: string
+          hidden: boolean
+          id: number
+          label: string | null
+          result: Json
+          roller: string
+          who: string
+        }
+        Insert: {
+          campaign_id: number
+          character_id?: number | null
+          created_at?: string
+          hidden?: boolean
+          id?: never
+          label?: string | null
+          result: Json
+          roller?: string
+          who: string
+        }
+        Update: {
+          campaign_id?: number
+          character_id?: number | null
+          created_at?: string
+          hidden?: boolean
+          id?: never
+          label?: string | null
+          result?: Json
+          roller?: string
+          who?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_rolls_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_rolls_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaigns: {
         Row: {
           description: string | null
           dm: string | null
           id: number
           image_url: string | null
+          map_id: number | null
           name: string | null
         }
         Insert: {
@@ -192,6 +247,7 @@ export type Database = {
           dm?: string | null
           id?: number
           image_url?: string | null
+          map_id?: number | null
           name?: string | null
         }
         Update: {
@@ -199,6 +255,7 @@ export type Database = {
           dm?: string | null
           id?: number
           image_url?: string | null
+          map_id?: number | null
           name?: string | null
         }
         Relationships: [
@@ -456,6 +513,51 @@ export type Database = {
           },
         ]
       }
+      character_play_state: {
+        Row: {
+          campaign_id: number
+          character_id: number
+          danger_level: number
+          dying: Json
+          exhausted: Json
+          scars: Json
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: number
+          character_id: number
+          danger_level?: number
+          dying?: Json
+          exhausted?: Json
+          scars?: Json
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: number
+          character_id?: number
+          danger_level?: number
+          dying?: Json
+          exhausted?: Json
+          scars?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_play_state_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_play_state_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       characters: {
         Row: {
           arms_picks: Json
@@ -464,13 +566,16 @@ export type Database = {
           body: number
           charisma: number
           clothes: string | null
+          coins_copper: number | null
           deleted_at: string | null
+          emblem_url: string | null
           equipment_picks: Json
           former_owner: string | null
           fortunes: Json
           id: number
           image_url: string | null
           level: number
+          material: number | null
           name: string
           owner: string | null
           personality: string | null
@@ -485,13 +590,16 @@ export type Database = {
           body?: number
           charisma?: number
           clothes?: string | null
+          coins_copper?: number | null
           deleted_at?: string | null
+          emblem_url?: string | null
           equipment_picks?: Json
           former_owner?: string | null
           fortunes?: Json
           id?: number
           image_url?: string | null
           level?: number
+          material?: number | null
           name: string
           owner: string | null
           personality?: string | null
@@ -506,13 +614,16 @@ export type Database = {
           body?: number
           charisma?: number
           clothes?: string | null
+          coins_copper?: number | null
           deleted_at?: string | null
+          emblem_url?: string | null
           equipment_picks?: Json
           former_owner?: string | null
           fortunes?: Json
           id?: number
           image_url?: string | null
           level?: number
+          material?: number | null
           name?: string
           owner?: string | null
           personality?: string | null
@@ -801,6 +912,139 @@ export type Database = {
         }
         Relationships: []
       }
+      journal_marks: {
+        Row: {
+          campaign_id: number
+          character_id: number
+          marks: Json
+          page_key: string
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: number
+          character_id: number
+          marks?: Json
+          page_key: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: number
+          character_id?: number
+          marks?: Json
+          page_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_marks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_marks_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journal_note_categories: {
+        Row: {
+          campaign_id: number
+          character_id: number
+          created_at: string
+          id: number
+          name: string
+        }
+        Insert: {
+          campaign_id: number
+          character_id: number
+          created_at?: string
+          id?: never
+          name: string
+        }
+        Update: {
+          campaign_id?: number
+          character_id?: number
+          created_at?: string
+          id?: never
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_note_categories_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_note_categories_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journal_notes: {
+        Row: {
+          body: string
+          campaign_id: number
+          category_id: number | null
+          character_id: number
+          created_at: string
+          id: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          campaign_id: number
+          category_id?: number | null
+          character_id: number
+          created_at?: string
+          id?: never
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          campaign_id?: number
+          category_id?: number | null
+          character_id?: number
+          created_at?: string
+          id?: never
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_notes_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "journal_note_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_notes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_notes_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       language_relations: {
         Row: {
           language_id: string
@@ -855,6 +1099,153 @@ export type Database = {
           name?: string
           sample?: string | null
           sort?: number
+        }
+        Relationships: []
+      }
+      map_fog: {
+        Row: {
+          campaign_id: number
+          enabled: boolean
+          map_id: number
+          ops: Json
+          updated_at: string
+          vision: boolean
+          vision_radius: number
+        }
+        Insert: {
+          campaign_id: number
+          enabled?: boolean
+          map_id: number
+          ops?: Json
+          updated_at?: string
+          vision?: boolean
+          vision_radius?: number
+        }
+        Update: {
+          campaign_id?: number
+          enabled?: boolean
+          map_id?: number
+          ops?: Json
+          updated_at?: string
+          vision?: boolean
+          vision_radius?: number
+        }
+        Relationships: []
+      }
+      map_folders: {
+        Row: {
+          created_at: string
+          id: number
+          name: string
+          owner: string
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          name: string
+          owner?: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          name?: string
+          owner?: string
+        }
+        Relationships: []
+      }
+      map_tokens: {
+        Row: {
+          campaign_id: number
+          character_id: number | null
+          color: string
+          created_at: string
+          id: number
+          image_url: string | null
+          kind: string
+          map_id: number
+          name: string
+          size: number
+          x: number
+          y: number
+        }
+        Insert: {
+          campaign_id: number
+          character_id?: number | null
+          color?: string
+          created_at?: string
+          id?: never
+          image_url?: string | null
+          kind?: string
+          map_id: number
+          name: string
+          size?: number
+          x: number
+          y: number
+        }
+        Update: {
+          campaign_id?: number
+          character_id?: number | null
+          color?: string
+          created_at?: string
+          id?: never
+          image_url?: string | null
+          kind?: string
+          map_id?: number
+          name?: string
+          size?: number
+          x?: number
+          y?: number
+        }
+        Relationships: []
+      }
+      maps: {
+        Row: {
+          created_at: string
+          folder_id: number | null
+          grid_shown: boolean
+          grid_size: number
+          grid_x: number
+          grid_y: number
+          height: number
+          id: number
+          image_path: string
+          name: string
+          owner: string
+          updated_at: string
+          walls: Json
+          width: number
+        }
+        Insert: {
+          created_at?: string
+          folder_id?: number | null
+          grid_shown?: boolean
+          grid_size?: number
+          grid_x?: number
+          grid_y?: number
+          height: number
+          id?: never
+          image_path: string
+          name: string
+          owner?: string
+          updated_at?: string
+          walls?: Json
+          width: number
+        }
+        Update: {
+          created_at?: string
+          folder_id?: number | null
+          grid_shown?: boolean
+          grid_size?: number
+          grid_x?: number
+          grid_y?: number
+          height?: number
+          id?: never
+          image_path?: string
+          name?: string
+          owner?: string
+          updated_at?: string
+          walls?: Json
+          width?: number
         }
         Relationships: []
       }
@@ -944,6 +1335,9 @@ export type Database = {
           flavour: string | null
           id: string
           image_url: string | null
+          notes: Json
+          extra_costs: Json
+          casting_time: string | null
           kind: Database["public"]["Enums"]["perk_kind"]
           material_note: string | null
           name: string
@@ -967,6 +1361,9 @@ export type Database = {
           flavour?: string | null
           id: string
           image_url?: string | null
+          notes?: Json
+          extra_costs?: Json
+          casting_time?: string | null
           kind?: Database["public"]["Enums"]["perk_kind"]
           material_note?: string | null
           name: string
@@ -990,6 +1387,9 @@ export type Database = {
           flavour?: string | null
           id?: string
           image_url?: string | null
+          notes?: Json
+          extra_costs?: Json
+          casting_time?: string | null
           kind?: Database["public"]["Enums"]["perk_kind"]
           material_note?: string | null
           name?: string
@@ -1245,16 +1645,271 @@ export type Database = {
           },
         ]
       }
+      adventures: {
+        Row: {
+          created_at: string
+          dm: string
+          icon_url: string | null
+          id: number
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dm?: string
+          icon_url?: string | null
+          id?: never
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          dm?: string
+          icon_url?: string | null
+          id?: never
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+
+      wiki_entries: {
+        Row: {
+          adventure_id: number
+          body: string
+          category: Database["public"]["Enums"]["wiki_category"]
+          created_at: string
+          id: number
+          image_url: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          adventure_id: number
+          body?: string
+          category: Database["public"]["Enums"]["wiki_category"]
+          created_at?: string
+          id?: never
+          image_url?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          adventure_id?: number
+          body?: string
+          category?: Database["public"]["Enums"]["wiki_category"]
+          created_at?: string
+          id?: never
+          image_url?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_entries_adventure_id_fkey"
+            columns: ["adventure_id"]
+            isOneToOne: false
+            referencedRelation: "adventures"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+
+      wiki_knowledge: {
+        Row: {
+          character_id: number
+          created_at: string
+          entry_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          character_id: number
+          created_at?: string
+          entry_id: number
+        }
+        Update: {
+          character_id?: number
+          created_at?: string
+          entry_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_knowledge_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_knowledge_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "wiki_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wiki_party_notes: {
+        Row: {
+          body: string
+          campaign_id: number
+          entry_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          campaign_id: number
+          entry_id: number
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          campaign_id?: number
+          entry_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_party_notes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_party_notes_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "wiki_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wiki_reveals: {
+        Row: {
+          campaign_id: number
+          created_at: string
+          entry_id: number
+          secret_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: number
+          created_at?: string
+          entry_id: number
+          secret_id: string
+        }
+        Update: {
+          campaign_id?: number
+          created_at?: string
+          entry_id?: number
+          secret_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_reveals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_reveals_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "wiki_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wiki_reveals_entry_id_secret_id_fkey"
+            columns: ["entry_id", "secret_id"]
+            isOneToOne: false
+            referencedRelation: "wiki_secrets"
+            referencedColumns: ["entry_id", "id"]
+          },
+        ]
+      }
+      wiki_secrets: {
+        Row: {
+          body: string
+          entry_id: number
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          entry_id: number
+          id: string
+        }
+        Update: {
+          body?: string
+          entry_id?: number
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_secrets_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "wiki_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wiki_stat_blocks: {
+        Row: {
+          body: string
+          entry_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          entry_id: number
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          entry_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wiki_stat_blocks_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "wiki_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      can_read_wiki_entry: { Args: { eid: number }; Returns: boolean }
+      runs_adventure: { Args: { aid: number }; Returns: boolean }
+      runs_entry: { Args: { eid: number }; Returns: boolean }
+      runs_entry_at: { Args: { eid: number; cid: number }; Returns: boolean }
+      sees_character_knowledge: { Args: { cid: number }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_campaign_member: { Args: { cid: number }; Returns: boolean }
       my_role: {
         Args: never
         Returns: Database["public"]["Enums"]["user_role"]
+      }
+      can_dress_character: { Args: { p_character_id: number }; Returns: boolean }
+      set_character_picture: {
+        Args: { p_character_id: number; p_kind: string; p_url: string | null }
+        Returns: undefined
+      }
+      move_map_token: {
+        Args: { p_token_id: number; p_x: number; p_y: number }
+        Returns: undefined
       }
       list_users: {
         Args: never
@@ -1266,6 +1921,10 @@ export type Database = {
           id: string
           role: Database["public"]["Enums"]["user_role"]
         }[]
+      }
+      owns_seat: {
+        Args: { p_campaign_id: number; p_character_id: number }
+        Returns: boolean
       }
       set_signup_password: {
         Args: { p_password: string }
@@ -1292,6 +1951,18 @@ export type Database = {
       set_campaign_character: {
         Args: { p_campaign_id: number; p_character_id: number | null }
         Returns: undefined
+      }
+      can_play: {
+        Args: { p_campaign_id: number; p_character_id: number }
+        Returns: boolean
+      }
+      set_character_purse: {
+        Args: { p_character_id: number; p_coins_copper?: number; p_material?: number }
+        Returns: undefined
+      }
+      set_player_settings: {
+        Args: { p_campaign_id: number; p_settings: Json }
+        Returns: Json
       }
       set_merit_points: {
         Args: { p_campaign_player_id: number; p_points: number }
@@ -1322,9 +1993,26 @@ export type Database = {
       }
     }
     Enums: {
+      wiki_category:
+        | "location"
+        | "country"
+        | "person"
+        | "bestiary"
+        | "item"
+        | "custom"
+        | "event"
+        | "book"
       class_magic: "dormant" | "awakened" | "latent"
       class_rank: "basic" | "advanced" | "mighty"
-      cost_resource: "body" | "soul" | "charisma" | "material" | "coin"
+      cost_resource:
+        | "body"
+        | "soul"
+        | "charisma"
+        | "material"
+        | "coin"
+        | "body_scar"
+        | "soul_scar"
+        | "charisma_scar"
       damage_type:
         | "fire"
         | "ice"
@@ -1509,9 +2197,10 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      wiki_category: ["location", "country", "person", "bestiary", "item", "custom", "event", "book"],
       class_magic: ["dormant", "awakened", "latent"],
       class_rank: ["basic", "advanced", "mighty"],
-      cost_resource: ["body", "soul", "charisma", "material", "coin"],
+      cost_resource: ["body", "soul", "charisma", "material", "coin", "body_scar", "soul_scar", "charisma_scar"],
       damage_type: [
         "fire",
         "ice",

@@ -162,6 +162,27 @@ export async function uploadCharacterPortrait(
 }
 
 /**
+ * The portrait or the coat of arms, from the character's page: the owner, or
+ * the DM of a campaign the character is put forward in (the database checks)
+ */
+export async function setCharacterPicture(
+  characterId: number,
+  kind: "portrait" | "emblem",
+  formData: FormData | null,
+): Promise<Result<string | null>> {
+  await requireUser();
+  return toResult(async () => {
+    const supabase = createClient(await cookies());
+    let url: string | null = null;
+    if (formData) {
+      url = (await uploadImage(supabase, "characters", fileFrom(formData), String(characterId))).publicUrl;
+    }
+    check(await supabase.rpc("set_character_picture", { p_character_id: characterId, p_kind: kind, p_url: url }));
+    return url;
+  });
+}
+
+/**
  * The owner deletes the character: it's only unassigned from them and from
  * every campaign, so an admin can give it back with restoreCharacter
  */

@@ -1,0 +1,739 @@
+"use client";
+
+// The map tab at the table: the map the DM shows, with its tokens, live for
+// everyone. Anyone can drag a token; the DM picks the map from the library,
+// opens it in the editor, lays tokens (the party's characters and creatures)
+// and changes or removes them.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import {
+  FaBookOpen,
+  FaCompress,
+  FaEye,
+  FaEyeSlash,
+  FaMagnifyingGlassMinus,
+  FaMagnifyingGlassPlus,
+  FaPen,
+  FaPlus,
+  FaTrash,
+  FaXmark,
+} from "react-icons/fa6";
+import { GiFog, GiStoneWall } from "react-icons/gi";
+import { twMerge } from "tailwind-merge";
+import { createClient } from "@/utils/supabase/client";
+import { useDict } from "@/lib/i18n/client";
+import {
+  addToken,
+  changeToken,
+  fetchFog,
+  fetchMap,
+  fetchShownMap,
+  fetchTokens,
+  mapImage,
+  moveToken,
+  removeToken,
+  saveFog,
+  showMap,
+  type Fog,
+  uploadTokenImage,
+  type MapRow,
+  type Token,
+} from "@/lib/endpoints/maps";
+import { readWalls, snapToken, TOKEN_COLOURS } from "@/lib/rules/maps";
+import { addFogOp, readFogOps, type FogOp } from "@/lib/rules/fog";
+import { useParty } from "../table/situation";
+import { prepareImage } from "@/lib/hooks/useImageUpload";
+import MapCanvas, { type CanvasApi, type CanvasFog } from "./mapCanvas";
+import MapEditor from "./mapEditor";
+import MapLibrary from "./mapLibrary";
+
+const SIZES = [0.5, 1, 2, 3, 4];
+
+/** The fog as the table uses it; none until the DM turns it on for this map */
+type FogState = { enabled: boolean; vision: boolean; vision_radius: number; ops: FogOp[] };
+const fogOf = (row: Fog | null): FogState | null =>
+  row && { enabled: row.enabled, vision: row.vision, vision_radius: row.vision_radius, ops: readFogOps(row.ops) };
+
+const toolButton =
+  "inline-flex h-8 items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100";
+const floating = "rounded-xl border border-line bg-zinc-900/90 p-1 shadow-lg";
+
+const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, isDm }) => {
+  const dict = useDict();
+  const t = dict.play.map;
+  const party = useParty();
+  const [map, setMap] = useState<MapRow | null>(null);
+  const [tokens, setTokens] = useState<Token[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [library, setLibrary] = useState(false);
+  const [libVersion, setLibVersion] = useState(0);
+  const [editing, setEditing] = useState<MapRow | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [showWalls, setShowWalls] = useState(false);
+  // Fog: the state, the DM's panel, brush and see-through (the DM's own, never saved)
+  const [fog, setFog] = useState<FogState | null>(null);
+  const [fogPanel, setFogPanel] = useState(false);
+  const [paint, setPaint] = useState<"reveal" | "hide" | null>(null);
+  const [brush, setBrush] = useState(2);
+  const [seeThrough, setSeeThrough] = useState(true);
+  const fogSaving = useRef(0);
+  const fogRef = useRef<FogState | null>(null);
+  const canvas = useRef<CanvasApi>(null);
+  const mapRef = useRef<MapRow | null>(null);
+  const moving = useRef(new Set<number>());
+
+  const failed = (e: unknown) => toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
+
+  /** Shows a map (or none) and reads its tokens */
+  const load = async (m: MapRow | null) => {
+    mapRef.current = m;
+    setMap(m);
+    setSelected(null);
+    const [tk, fg] = m ? await Promise.all([fetchTokens(campaignId, m.id), fetchFog(campaignId, m.id)]) : [[], null];
+    setTokens(tk);
+    fogRef.current = fogOf(fg);
+    setFog(fogRef.current);
+  };
+
+  /** The DM's change to the fog: shown at once, saved behind it */
+  const changeFog = (patch: Partial<FogState>) => {
+    if (!map) return;
+    const before = fogRef.current;
+    const next = { ...(before ?? { enabled: true, vision: false, vision_radius: 6, ops: [] }), ...patch };
+    fogRef.current = next;
+    setFog(next);
+    fogSaving.current++;
+    saveFog(campaignId, map.id, next)
+      .catch((e) => {
+        fogRef.current = before;
+        setFog(before);
+        failed(e);
+      })
+      .finally(() => fogSaving.current--);
+  };
+
+  useEffect(() => {
+    let live = true;
+    fetchShownMap(campaignId)
+      .then((m) => (live ? load(m) : undefined))
+      .catch((e) => live && toast.error(e instanceof Error ? `${t.loadFailed} ${e.message}` : t.loadFailed))
+      .finally(() => live && setLoaded(true));
+
+    const channel = createClient()
+      .channel(`map-${campaignId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaignId}` }, (e) => {
+        const id = (e.new as { map_id: number | null }).map_id;
+        if (id === (mapRef.current?.id ?? null)) return;
+        (id ? fetchMap(id) : Promise.resolve(null)).then((m) => (live ? load(m) : undefined)).catch(() => {});
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "maps" }, (e) => {
+        const row = e.new as MapRow;
+        if (row.id !== mapRef.current?.id) return;
+        mapRef.current = row;
+        setMap(row);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "map_tokens", filter: `campaign_id=eq.${campaignId}` }, (e) => {
+        if (e.eventType === "DELETE") {
+          const id = (e.old as { id: number }).id;
+          setTokens((ts) => ts.filter((x) => x.id !== id));
+          return;
+        }
+        const row = e.new as Token;
+        if (row.map_id !== mapRef.current?.id || moving.current.has(row.id)) return;
+        setTokens((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "map_fog", filter: `campaign_id=eq.${campaignId}` }, (e) => {
+        if (e.eventType === "DELETE") {
+          if ((e.old as Fog).map_id === mapRef.current?.id) {
+            fogRef.current = null;
+            setFog(null);
+          }
+          return;
+        }
+        const row = e.new as Fog;
+        if (row.map_id !== mapRef.current?.id || fogSaving.current > 0) return;
+        fogRef.current = fogOf(row);
+        setFog(fogRef.current);
+      })
+      .subscribe();
+    return () => {
+      live = false;
+      createClient().removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per campaign
+  }, [campaignId]);
+
+  const move = (id: number, x: number, y: number) => {
+    const before = tokens.find((tk) => tk.id === id);
+    setTokens((ts) => ts.map((tk) => (tk.id === id ? { ...tk, x, y } : tk)));
+    moving.current.add(id);
+    moveToken(id, x, y)
+      .catch((e) => {
+        if (before) setTokens((ts) => ts.map((tk) => (tk.id === id ? before : tk)));
+        failed(e);
+      })
+      .finally(() => moving.current.delete(id));
+  };
+
+  const grid = map ? { size: map.grid_size, x: map.grid_x, y: map.grid_y } : { size: 70, x: 0, y: 0 };
+
+  const lay = async (token: Pick<Token, "name" | "kind" | "color" | "size" | "image_url" | "character_id">) => {
+    if (!map) return;
+    const c = canvas.current?.centre() ?? { x: map.width / 2, y: map.height / 2 };
+    // A little apart from what's already in the middle
+    const spread = tokens.length % 5;
+    const at = snapToken(c.x + spread * grid.size, c.y, token.size, grid);
+    try {
+      const row = await addToken({ ...token, campaign_id: campaignId, map_id: map.id, x: at.x, y: at.y });
+      setTokens((ts) => (ts.some((x) => x.id === row.id) ? ts : [...ts, row]));
+      setSelected(row.id);
+    } catch (e) {
+      failed(e);
+    }
+  };
+
+  const change = async (id: number, patch: Parameters<typeof changeToken>[1]) => {
+    const before = tokens.find((tk) => tk.id === id);
+    setTokens((ts) => ts.map((tk) => (tk.id === id ? { ...tk, ...patch } : tk)));
+    try {
+      await changeToken(id, patch);
+    } catch (e) {
+      if (before) setTokens((ts) => ts.map((tk) => (tk.id === id ? before : tk)));
+      failed(e);
+    }
+  };
+
+  const drop = async (id: number) => {
+    setTokens((ts) => ts.filter((tk) => tk.id !== id));
+    setSelected(null);
+    try {
+      await removeToken(id);
+    } catch (e) {
+      failed(e);
+    }
+  };
+
+  const show = async (m: MapRow | null) => {
+    try {
+      await showMap(campaignId, m?.id ?? null);
+      await load(m);
+      setLibrary(false);
+    } catch (e) {
+      failed(e);
+    }
+  };
+
+  const chosen = tokens.find((tk) => tk.id === selected) ?? null;
+
+  // Kept the same between renders, so panning doesn't redraw the fog or work out sight again
+  const mapWalls = map?.walls;
+  const walls = useMemo(() => readWalls(mapWalls), [mapWalls]);
+  const canvasTokens = useMemo(
+    () =>
+      tokens.map((tk) => ({
+        id: tk.id,
+        name: tk.name,
+        image: tk.image_url,
+        color: tk.color,
+        x: tk.x,
+        y: tk.y,
+        size: tk.size,
+        character: tk.kind === "character",
+      })),
+    [tokens],
+  );
+
+  const fogOn = !!fog?.enabled;
+  const canvasFog: CanvasFog | null = fogOn
+    ? {
+        ops: fog.ops,
+        sight: fog.vision ? fog.vision_radius * grid.size : null,
+        opacity: isDm && seeThrough ? 0.5 : 1,
+        hideTokens: !isDm,
+        brush: (brush * grid.size) / 2,
+      }
+    : null;
+
+  return (
+    <div className="relative h-full w-full">
+      {map ? (
+        <MapCanvas
+          mapKey={map.id}
+          api={canvas}
+          src={mapImage(map.image_path)}
+          width={map.width}
+          height={map.height}
+          grid={grid}
+          gridShown={map.grid_shown}
+          walls={walls}
+          showWalls={isDm && showWalls}
+          tokens={canvasTokens}
+          canMove
+          onMove={move}
+          selected={selected}
+          onSelect={setSelected}
+          fog={canvasFog}
+          tool={isDm && fogOn && paint ? paint : "pan"}
+          onPaint={(op) => changeFog({ ops: addFogOp(fogRef.current?.ops ?? [], op) })}
+        />
+      ) : (
+        loaded && (
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+            <p className="max-w-sm text-sm text-zinc-400">{isDm ? t.noneDm : t.none}</p>
+            {isDm && (
+              <button type="button" onClick={() => setLibrary(true)} className="inline-flex h-9 items-center gap-2 rounded-lg bg-dnd-red px-4 text-sm font-semibold text-white hover:bg-dnd-red-dark">
+                <FaBookOpen /> {t.library}
+              </button>
+            )}
+          </div>
+        )
+      )}
+
+      {/* The DM's tools */}
+      {isDm && map && (
+        <div className={twMerge("absolute top-3 left-3 flex flex-wrap gap-1", floating)}>
+          <button type="button" className={toolButton} onClick={() => setLibrary(true)}>
+            <FaBookOpen /> <span className="hidden sm:inline">{t.library}</span>
+          </button>
+          <button type="button" className={toolButton} onClick={() => setEditing(map)} title={t.editMap}>
+            <FaPen /> <span className="hidden sm:inline">{t.edit}</span>
+          </button>
+          <button
+            type="button"
+            className={twMerge(toolButton, adding && "bg-zinc-800 text-zinc-100")}
+            onClick={() => {
+              setAdding(!adding);
+              setFogPanel(false);
+              setPaint(null);
+            }}
+            aria-expanded={adding}
+          >
+            <FaPlus /> <span className="hidden sm:inline">{t.addToken}</span>
+          </button>
+          <button type="button" className={twMerge(toolButton, showWalls && "bg-zinc-800 text-amber-400")} aria-pressed={showWalls} onClick={() => setShowWalls(!showWalls)}>
+            <GiStoneWall /> <span className="hidden sm:inline">{t.showWalls}</span>
+          </button>
+          <button
+            type="button"
+            className={twMerge(toolButton, (fogPanel || fogOn) && "bg-zinc-800 text-zinc-100")}
+            aria-expanded={fogPanel}
+            onClick={() => {
+              setFogPanel(!fogPanel);
+              setAdding(false);
+              if (fogPanel) setPaint(null);
+            }}
+          >
+            <GiFog /> <span className="hidden sm:inline">{t.fog.title}</span>
+          </button>
+          {/* The DM's alone: players never get this button */}
+          {fogOn && (
+            <button
+              type="button"
+              className={twMerge(toolButton, seeThrough && "text-sky-300")}
+              aria-pressed={seeThrough}
+              onClick={() => setSeeThrough(!seeThrough)}
+              title={t.fog.seeThroughHint}
+            >
+              {seeThrough ? <FaEye /> : <FaEyeSlash />} <span className="hidden sm:inline">{t.fog.seeThrough}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* The fog, for the DM to paint */}
+      {isDm && map && fogPanel && (
+        <FogPanel
+          fog={fog}
+          paint={paint}
+          brush={brush}
+          onPaint={setPaint}
+          onBrush={setBrush}
+          onChange={changeFog}
+          onClose={() => {
+            setFogPanel(false);
+            setPaint(null);
+          }}
+        />
+      )}
+
+      {/* Laying tokens */}
+      {isDm && map && adding && (
+        <AddTokens
+          onClose={() => setAdding(false)}
+          characters={(party?.members ?? []).map((m) => ({ id: m.seat.characterId, name: m.character.name, image: m.character.image_url }))}
+          onMap={(id) => tokens.some((tk) => tk.character_id === id)}
+          onAdd={lay}
+        />
+      )}
+
+      {/* Zoom, for everyone */}
+      {map && (
+        <div className={twMerge("absolute top-3 right-3 flex gap-1", floating)}>
+          <button type="button" className={toolButton} onClick={() => canvas.current?.zoom(1 / 1.25)} title={t.zoomOut} aria-label={t.zoomOut}>
+            <FaMagnifyingGlassMinus />
+          </button>
+          <button type="button" className={toolButton} onClick={() => canvas.current?.zoom(1.25)} title={t.zoomIn} aria-label={t.zoomIn}>
+            <FaMagnifyingGlassPlus />
+          </button>
+          <button type="button" className={toolButton} onClick={() => canvas.current?.fit()} title={t.fit} aria-label={t.fit}>
+            <FaCompress />
+          </button>
+        </div>
+      )}
+
+      {/* The chosen token, for the DM to change */}
+      {isDm && chosen && (
+        <div className="absolute bottom-3 left-3 flex w-72 flex-col gap-3 rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t.selected}</span>
+            <button type="button" onClick={() => setSelected(null)} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+              <FaXmark className="mx-auto" />
+            </button>
+          </div>
+          <input
+            key={chosen.id}
+            defaultValue={chosen.name}
+            onBlur={(e) => {
+              const name = e.target.value.trim().slice(0, 80);
+              if (name && name !== chosen.name) change(chosen.id, { name });
+            }}
+            aria-label={t.creatureName}
+            className="h-9 rounded-lg border border-line bg-zinc-950 px-2.5 text-sm text-zinc-100"
+          />
+          <label className="flex items-center gap-2 text-sm text-zinc-300">
+            <span className="flex-1">{t.size}</span>
+            <select
+              value={chosen.size}
+              onChange={(e) => change(chosen.id, { size: Number(e.target.value) })}
+              className="h-8 rounded-lg border border-line bg-zinc-950 py-0 pr-7 pl-2 text-sm text-zinc-100"
+            >
+              {SIZES.map((s) => (
+                <option key={s} value={s}>
+                  {t.sizes[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <TokenPicture
+            value={chosen.image_url}
+            color={chosen.color}
+            onChange={(image_url) => change(chosen.id, { image_url })}
+            portrait={chosen.character_id ? (party?.members.find((m) => m.seat.characterId === chosen.character_id)?.character.image_url ?? null) : undefined}
+          />
+          <Swatches value={chosen.color} onChange={(color) => change(chosen.id, { color })} label={t.colour} />
+          <button type="button" onClick={() => drop(chosen.id)} className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:border-red-500/60 hover:text-red-400">
+            <FaTrash /> {t.remove}
+          </button>
+        </div>
+      )}
+
+      {isDm && (
+        <MapLibrary
+          isOpen={library}
+          onClose={() => setLibrary(false)}
+          shownId={map?.id ?? null}
+          onShow={show}
+          onEdit={(m) => {
+            setLibrary(false);
+            setEditing(m);
+          }}
+          version={libVersion}
+        />
+      )}
+
+      {isDm && editing && (
+        <MapEditor
+          key={editing.id}
+          map={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(row) => {
+            setLibVersion((v) => v + 1);
+            if (row.id === mapRef.current?.id) {
+              mapRef.current = row;
+              setMap(row);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+/**
+ * A token's picture: a round preview, upload or change it, take it away, and
+ * for a character, go back to their own portrait
+ */
+const TokenPicture: React.FC<{
+  value: string | null;
+  color: string;
+  onChange: (url: string | null) => void;
+  /** A character's own portrait, to go back to */
+  portrait?: string | null;
+}> = ({ value, color, onChange, portrait }) => {
+  const t = useDict().play.map;
+  const picker = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const pick = async (original: File) => {
+    setUploading(true);
+    try {
+      const file = await prepareImage(original, { maxDimension: 512 });
+      if (file) onChange(await uploadTokenImage(file));
+    } catch (e) {
+      toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
+    } finally {
+      setUploading(false);
+    }
+  };
+  const small = "h-7 rounded-lg border border-line bg-transparent px-2 text-[11px] font-semibold text-zinc-300 hover:bg-zinc-800";
+  return (
+    <div className="flex items-center gap-3">
+      <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-zinc-800" style={{ border: `3px solid ${color}` }}>
+        {value && (
+          // eslint-disable-next-line @next/next/no-img-element -- a token's picture
+          <img src={value} alt="" className="h-full w-full object-cover object-top" />
+        )}
+      </span>
+      <span className="flex flex-wrap gap-1.5">
+        <button type="button" className={small} disabled={uploading} onClick={() => picker.current?.click()}>
+          {uploading ? t.pictureUploading : value ? t.changePicture : t.pickPicture}
+        </button>
+        {portrait !== undefined && portrait && value !== portrait && (
+          <button type="button" className={small} onClick={() => onChange(portrait)}>
+            {t.usePortrait}
+          </button>
+        )}
+        {value && (
+          <button type="button" className={small} onClick={() => onChange(null)}>
+            {t.removePicture}
+          </button>
+        )}
+      </span>
+      <input
+        ref={picker}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) pick(f);
+        }}
+      />
+    </div>
+  );
+};
+
+const Swatches: React.FC<{ value: string; onChange: (c: string) => void; label: string }> = ({ value, onChange, label }) => (
+  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
+    {TOKEN_COLOURS.map((c) => (
+      <button
+        key={c}
+        type="button"
+        role="radio"
+        aria-checked={value === c}
+        aria-label={c}
+        onClick={() => onChange(c)}
+        className={twMerge("h-6 w-6 rounded-full border-2 p-0", value === c ? "border-white" : "border-transparent")}
+        style={{ background: c }}
+      />
+    ))}
+  </div>
+);
+
+const Toggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }> = ({ checked, onChange, label, hint }) => (
+  <label className="flex cursor-pointer items-start gap-3">
+    <span className="flex-1">
+      <span className="block text-sm text-zinc-200">{label}</span>
+      {hint && <span className="block text-xs text-zinc-500">{hint}</span>}
+    </span>
+    <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+    <span
+      aria-hidden
+      className={twMerge(
+        "relative mt-0.5 h-5 w-9 shrink-0 rounded-full bg-zinc-700 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-400",
+        checked && "bg-dnd-red",
+      )}
+    >
+      <span className={twMerge("absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform", checked && "translate-x-4")} />
+    </span>
+  </label>
+);
+
+/** The DM's fog of war: on or off, the brush, all at once, and the party's sight */
+const FogPanel: React.FC<{
+  fog: FogState | null;
+  paint: "reveal" | "hide" | null;
+  brush: number;
+  onPaint: (p: "reveal" | "hide" | null) => void;
+  onBrush: (b: number) => void;
+  onChange: (patch: Partial<FogState>) => void;
+  onClose: () => void;
+}> = ({ fog, paint, brush, onPaint, onBrush, onChange, onClose }) => {
+  const t = useDict().play.map;
+  const tf = t.fog;
+  const on = !!fog?.enabled;
+  const radius = fog?.vision_radius ?? 6;
+  const label = "text-[11px] font-semibold uppercase tracking-wider text-zinc-500";
+  return (
+    <div className="absolute top-16 left-3 flex max-h-[calc(100%-5rem)] w-80 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+      <div className="flex items-center">
+        <h3 className="text-sm font-semibold text-zinc-100">{tf.title}</h3>
+        <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+          <FaXmark className="mx-auto" />
+        </button>
+      </div>
+      <Toggle checked={on} onChange={(v) => onChange({ enabled: v })} label={tf.on} hint={tf.onHint} />
+
+      {on && fog && (
+        <>
+          <section className="flex flex-col gap-2.5">
+            <span className={label}>{tf.paint}</span>
+            <div className="flex gap-1 rounded-xl border border-line bg-zinc-950/50 p-1">
+              {([null, "reveal", "hide"] as const).map((p) => (
+                <button
+                  key={p ?? "move"}
+                  type="button"
+                  aria-pressed={paint === p}
+                  onClick={() => onPaint(p)}
+                  className={twMerge(
+                    "h-8 flex-1 rounded-lg bg-transparent text-xs font-semibold text-zinc-300 hover:bg-zinc-800",
+                    paint === p && "bg-zinc-100 text-zinc-900 hover:bg-white",
+                  )}
+                >
+                  {p === null ? t.tools.pan : p === "reveal" ? tf.reveal : tf.hide}
+                </button>
+              ))}
+            </div>
+            <label className="flex flex-col gap-1.5">
+              <span className="flex items-baseline text-sm text-zinc-300">
+                <span className="flex-1">{tf.brush}</span>
+                <span className="text-xs text-zinc-400 tabular-nums">{tf.squares(brush)}</span>
+              </span>
+              <input type="range" min={0.5} max={12} step={0.5} value={brush} onChange={(e) => onBrush(Number(e.target.value))} className="w-full accent-[var(--color-dnd-red)]" />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => onChange({ ops: addFogOp(fog.ops, { m: "all" }) })} className="h-8 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:bg-zinc-800">
+                {tf.revealAll}
+              </button>
+              <button type="button" onClick={() => window.confirm(tf.hideAllConfirm) && onChange({ ops: [] })} className="h-8 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:bg-zinc-800">
+                {tf.hideAll}
+              </button>
+            </div>
+          </section>
+
+          <section className="flex flex-col gap-2.5">
+            <Toggle checked={fog.vision} onChange={(v) => onChange({ vision: v })} label={tf.vision} hint={tf.visionHint} />
+            {fog.vision && (
+              <div className="flex items-center gap-2 text-sm text-zinc-300">
+                <span className="flex-1">{tf.radius}</span>
+                <button type="button" aria-label={`${tf.radius} −`} disabled={radius <= 1} onClick={() => onChange({ vision_radius: radius - 1 })} className="h-7 w-7 rounded-lg bg-zinc-800 p-0 text-zinc-300 hover:bg-zinc-700">
+                  −
+                </button>
+                <span className="w-20 text-center text-xs tabular-nums">{tf.squares(radius)}</span>
+                <button type="button" aria-label={`${tf.radius} +`} disabled={radius >= 60} onClick={() => onChange({ vision_radius: radius + 1 })} className="h-7 w-7 rounded-lg bg-zinc-800 p-0 text-zinc-300 hover:bg-zinc-700">
+                  +
+                </button>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+};
+
+/** The DM's token tray: the party's characters, and creatures by name */
+const AddTokens: React.FC<{
+  onClose: () => void;
+  characters: { id: number; name: string; image: string | null }[];
+  onMap: (characterId: number) => boolean;
+  onAdd: (token: Pick<Token, "name" | "kind" | "color" | "size" | "image_url" | "character_id">) => void;
+}> = ({ onClose, characters, onMap, onAdd }) => {
+  const t = useDict().play.map;
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<"enemy" | "neutral">("enemy");
+  const [color, setColor] = useState(TOKEN_COLOURS[0]);
+  const [size, setSize] = useState(1);
+  const [image, setImage] = useState<string | null>(null);
+  return (
+    <div className="absolute top-16 left-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+      <div className="flex items-center">
+        <h3 className="text-sm font-semibold text-zinc-100">{t.addToken}</h3>
+        <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+          <FaXmark className="mx-auto" />
+        </button>
+      </div>
+
+      {characters.length > 0 && (
+        <section className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t.characters}</span>
+          {characters.map((c) => {
+            const there = onMap(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                disabled={there}
+                onClick={() => onAdd({ name: c.name, kind: "character", color: "#2563eb", size: 1, image_url: c.image, character_id: c.id })}
+                className="flex h-10 items-center justify-start gap-2.5 rounded-lg border border-line bg-transparent px-2 text-left text-sm font-normal text-zinc-200 hover:bg-zinc-800"
+              >
+                {c.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a small portrait
+                  <img src={c.image} alt="" className="h-7 w-7 rounded-full object-cover object-top" />
+                ) : (
+                  <span className="h-7 w-7 rounded-full bg-zinc-700" />
+                )}
+                <span className="flex-1 truncate">{c.name}</span>
+                {there ? <span className="text-xs text-zinc-500">{t.onMap}</span> : <FaPlus className="text-zinc-500" />}
+              </button>
+            );
+          })}
+        </section>
+      )}
+
+      <form
+        className="flex flex-col gap-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = name.trim().slice(0, 80);
+          if (!n) return;
+          onAdd({ name: n, kind, color, size, image_url: image, character_id: null });
+          setName("");
+          setImage(null);
+        }}
+      >
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t.creature}</span>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t.creatureName}
+          aria-label={t.creatureName}
+          maxLength={80}
+          className="h-9 rounded-lg border border-line bg-zinc-950 px-2.5 text-sm text-zinc-100"
+        />
+        <div className="flex gap-2">
+          <select value={kind} onChange={(e) => setKind(e.target.value as "enemy" | "neutral")} aria-label={t.kinds.enemy} className="h-8 flex-1 rounded-lg border border-line bg-zinc-950 py-0 pr-7 pl-2 text-sm text-zinc-100">
+            <option value="enemy">{t.kinds.enemy}</option>
+            <option value="neutral">{t.kinds.neutral}</option>
+          </select>
+          <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label={t.size} className="h-8 flex-1 rounded-lg border border-line bg-zinc-950 py-0 pr-7 pl-2 text-sm text-zinc-100">
+            {SIZES.map((s) => (
+              <option key={s} value={s}>
+                {t.sizes[s]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <TokenPicture value={image} color={color} onChange={setImage} />
+        <Swatches value={color} onChange={setColor} label={t.colour} />
+        <button type="submit" disabled={!name.trim()} className="h-9 rounded-lg bg-dnd-red text-sm font-semibold text-white hover:bg-dnd-red-dark">
+          {t.add}
+        </button>
+      </form>
+    </div>
+  );
+};
+
+export default MapTab;

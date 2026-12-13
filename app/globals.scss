@@ -4,18 +4,33 @@
 // Theme tokens
 // =============================================================================
 
+// The dnd-* colours are the app's palette. They default to the dark app
+// (zinc greys, a clear red), and .paper switches them back to parchment for
+// what's read like a book: rulebook pages, the journal, stat blocks, the
+// printed sheet. Components use the same classes on both grounds.
 @theme {
-  --color-dnd-red: oklch(44.4% 0.177 26.899);
-  --color-dnd-red-dark: #68211b;
-  --color-dnd-gold: #cdb37a;
-  --color-dnd-ink: #4a4138;
+  --color-dnd-red: #dc2626;
+  --color-dnd-red-dark: #f87171;
+  --color-dnd-gold: #3f3f46;
+  --color-dnd-ink: #d4d4d8;
 
-  --color-dnd-bg: #fff7df;
-  --color-skeleton: #cbc8bc;
+  --color-dnd-bg: rgb(24 24 27 / 0.88);
+  // Inputs and other white-on-paper fields
+  --color-dnd-field: #09090b;
 
-  --color-dnd-accent-red: #edabab;
-  --color-dnd-accent-yellow: #f5ebd1;
-  --color-dnd-accent-green: #d1e2b6;
+  // The ground behind everything (under the backdrop picture)
+  --color-app: #0c0c10;
+  // Cards, the sidebar and the footer lie on the backdrop, slightly see-through.
+  // No backdrop-filter: the blur is baked into the picture.
+  --color-surface: rgb(24 24 27 / 0.88);
+  --color-chrome: rgb(12 12 16 / 0.84);
+  // Hairlines between things
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-skeleton: #27272a;
+
+  --color-dnd-accent-red: #3f1d1d;
+  --color-dnd-accent-yellow: #2c2717;
+  --color-dnd-accent-green: #1b2a20;
 
   --color-body: palevioletred;
   --color-soul: mediumslateblue;
@@ -34,6 +49,363 @@
   --font-merriweather: "Merriweather", serif;
 }
 
+// Parchment: the palette of the printed rulebook
+.paper {
+  --color-dnd-red: oklch(44.4% 0.177 26.899);
+  --color-dnd-red-dark: #68211b;
+  --color-dnd-gold: #cdb37a;
+  --color-dnd-ink: #4a4138;
+  --color-dnd-bg: #fff7df;
+  --color-dnd-field: #ffffff;
+  --color-skeleton: #cbc8bc;
+  --color-dnd-accent-red: #edabab;
+  --color-dnd-accent-yellow: #f5ebd1;
+  --color-dnd-accent-green: #d1e2b6;
+  // UI cards and lines on parchment fall back to paper and gold
+  --color-surface: #fff7df;
+  --color-line: rgb(205 179 122 / 0.7);
+  color: var(--color-dnd-ink);
+  // The book's voice: serif. The app around it is sans-serif.
+  font-family: var(--font-merriweather);
+}
+
+// -----------------------------------------------------------------------------
+// Modes and themes: data-mode (dark, light) and data-theme on <html>, from
+// cookies (lib/theme.ts). A theme sets the accent ("you can act") and the
+// backdrop's tint; a mode the greys. Parchment (.paper) looks the same in all.
+// -----------------------------------------------------------------------------
+
+html {
+  // Ember, the default
+  --felt: #7f1d1d;
+  --accent-d: #dc2626;
+  --accent-l: #b91c1c;
+  --title-d: #f87171;
+  --title-l: #7f1d1d;
+  --tint: rgb(127 29 29 / 0.22);
+  --backdrop: url("/img/new-web/backdrops/gate-dark.webp");
+  --color-dnd-red: var(--accent-d);
+  --color-dnd-red-dark: var(--title-d);
+}
+html[data-theme="arcane"] {
+  --felt: #312e81;
+  --accent-d: #6366f1;
+  --accent-l: #4f46e5;
+  --title-d: #a5b4fc;
+  --title-l: #3730a3;
+  --tint: rgb(49 46 129 / 0.35);
+}
+html[data-theme="verdant"] {
+  --felt: #065f46;
+  --accent-d: #059669;
+  --accent-l: #047857;
+  --title-d: #6ee7b7;
+  --title-l: #065f46;
+  --tint: rgb(6 78 59 / 0.3);
+}
+html[data-theme="gilded"] {
+  --felt: #78350f;
+  --accent-d: #d97706;
+  --accent-l: #b45309;
+  --title-d: #fcd34d;
+  --title-l: #78350f;
+  --tint: rgb(120 53 15 / 0.3);
+}
+html[data-theme="dusk"] {
+  --felt: #581c87;
+  --accent-d: #9333ea;
+  --accent-l: #7e22ce;
+  --title-d: #d8b4fe;
+  --title-l: #581c87;
+  --tint: rgb(88 28 135 / 0.3);
+}
+
+// Light: the greys run the other way, so zinc-900 surfaces turn pale and
+// zinc-100 text turns dark without touching the components
+html[data-mode="light"] {
+  --backdrop: url("/img/new-web/backdrops/gate-light.webp");
+  --color-dnd-red: var(--accent-l);
+  --color-dnd-red-dark: var(--title-l);
+  --color-dnd-gold: #d4d4d8;
+  --color-dnd-ink: #27272a;
+  --color-dnd-bg: rgb(255 255 255 / 0.9);
+  --color-dnd-field: #ffffff;
+  --color-app: #f4f4f5;
+  --color-skeleton: #e4e4e7;
+  --color-surface: rgb(255 255 255 / 0.88);
+  --color-chrome: rgb(250 250 250 / 0.86);
+  --color-line: rgb(0 0 0 / 0.1);
+  --color-dnd-accent-red: #fee2e2;
+  --color-dnd-accent-yellow: #fef3c7;
+  --color-dnd-accent-green: #e8f0dc;
+  --color-accent-red: #dc2626;
+  --color-accent-blue: #2563eb;
+  --color-accent-green: #059669;
+  --color-accent-yellow: #b45309;
+  --color-accent-purple: #7c3aed;
+  --color-zinc-50: oklch(14.1% 0.005 285.823);
+  --color-zinc-100: oklch(21% 0.006 285.885);
+  --color-zinc-200: oklch(27.4% 0.006 286.033);
+  --color-zinc-300: oklch(37% 0.013 285.805);
+  --color-zinc-400: oklch(44.2% 0.017 285.786);
+  --color-zinc-500: oklch(55.2% 0.016 285.938);
+  --color-zinc-600: oklch(70.5% 0.015 286.067);
+  --color-zinc-700: oklch(87.1% 0.006 286.286);
+  --color-zinc-800: oklch(92% 0.004 286.32);
+  --color-zinc-900: oklch(96.7% 0.001 286.375);
+  --color-zinc-950: oklch(98.5% 0 0);
+  color-scheme: light;
+}
+html:not([data-mode="light"]) {
+  color-scheme: dark;
+}
+// The picture behind everything: its own fixed layer, so scrolling never
+// repaints it (unlike background-attachment: fixed), and no live blur
+.app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--tint), var(--tint)),
+    var(--color-app) var(--backdrop) center / cover no-repeat;
+  transform: translateZ(0);
+}
+html[data-mode="light"] .app-backdrop {
+  opacity: 0.95;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.55)),
+    linear-gradient(var(--tint), var(--tint)),
+    var(--color-app) var(--backdrop) center / cover no-repeat;
+}
+
+/* Parchment with texture. The photo doesn't tile, so it's stood on end and
+   fills the page: a journal page (2 : 3) shows it whole. */
+.parchment {
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp") center / cover no-repeat;
+}
+
+/* A page longer than the photo (the rulebook's article): the photo across the
+   top, fading into plain parchment where it ends. */
+.parchment-top {
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment-top.webp") top / 100% auto no-repeat;
+}
+
+/* A page that fills the screen (the play view) has no footer under it */
+body:has(.full-bleed) footer {
+  display: none;
+}
+
+/* The dice tray's felt: the photo's grain (greyscale) in the theme's --felt
+   colour, the same luminosity blend as the leather */
+.felt {
+  background: var(--felt) url("/img/new-web/textures/felt.webp") center / cover no-repeat;
+  background-blend-mode: luminosity;
+}
+
+/* The journal: leather binding, paper pages and the closed cover.
+   The leather takes its colour from --leather: the photo's lightness over the
+   colour's hue (luminosity blend), so it stays leather. Brown is the photo as is. */
+.book-binding,
+.book-cover {
+  --leather: #2a1a12;
+  --leather-blend: normal;
+  background-color: var(--leather);
+  background-image: url("/img/new-web/textures/leather.webp");
+  background-size: cover;
+  background-blend-mode: var(--leather-blend);
+}
+.book-binding {
+  background-position: center;
+}
+.book-cover {
+  background-position: 30% center;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    inset 10px 0 18px -6px rgb(0 0 0 / 0.6),
+    0 18px 40px -10px rgb(0 0 0 / 0.7);
+}
+[data-leather="black"] { --leather: #2b2b2e; --leather-blend: luminosity; }
+[data-leather="crimson"] { --leather: #8c1a1a; --leather-blend: luminosity; }
+[data-leather="green"] { --leather: #1f5a35; --leather-blend: luminosity; }
+[data-leather="navy"] { --leather: #1d3466; --leather-blend: luminosity; }
+[data-leather="plum"] { --leather: #5c2457; --leather-blend: luminosity; }
+
+/* Leaf (gold or silver) for the cover's lettering, frame and symbol: a gradient
+   behind clipped text or a masked symbol, no filters. --leaf-line is the solid
+   colour for the frame and the rule. */
+.book-cover,
+[data-leaf] {
+  --leaf: linear-gradient(172deg, #ecd69c 0%, #cba659 24%, #a67f3b 50%, #d3b068 72%, #b28c47 100%);
+  --leaf-line: #b28c47;
+}
+[data-leaf="silver"] {
+  --leaf: linear-gradient(172deg, #f4f4f2 0%, #c4c6c8 24%, #8e9195 50%, #d6d8da 72%, #a3a6aa 100%);
+  --leaf-line: #a3a6aa;
+}
+.leaf {
+  background: var(--leaf);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* A symbol in leaf: the gradient showing through the symbol's shape */
+.leaf-symbol {
+  background: var(--leaf);
+  -webkit-mask: var(--symbol) center / contain no-repeat;
+  mask: var(--symbol) center / contain no-repeat;
+}
+
+/* A page of the journal: always 2 : 3 (the border's own shape), the border
+   laid over it at 30% and the text scrolling inside. */
+.book-page {
+  overflow: hidden;
+  container-type: size;
+}
+/* The text area carries its own copy of the page's parchment, lined up with
+   it, because its fade (a mask) isolates what's inside: pictures can only
+   multiply with a background inside the same group. The page's parchment is
+   the photo (1000 × 1712) scaled to the page's width and centred, and the
+   text area sits 6% in and 5.5% down (the classes on it in journal.tsx), so
+   this lands on exactly the same spot. Where the text fades, the page's own
+   parchment shows, which is the same picture. */
+.book-page .page-scroll {
+  background: var(--color-dnd-bg) url("/img/new-web/textures/parchment.webp") no-repeat;
+  background-size: 100cqw auto;
+  background-position: 0 calc(50cqh - 85.6cqw);
+}
+/* Pictures on a page multiply with the parchment */
+.page-scroll img {
+  mix-blend-mode: multiply;
+}
+/* The stack of pages under a journal page: VVD's open spread, each page showing its own half */
+.book-stack {
+  background: url("/img/new-web/textures/pages.webp") 0 0 / 200% 100% no-repeat;
+}
+/* A page's own scrollbar: thin, ink-coloured, inside the border */
+.page-scroll {
+  --fade-above: 0px;
+  --fade-below: 0px;
+  /* Text fades out at an end with more past it, as a hint to scroll */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-above),
+    #000 calc(100% - var(--fade-below)),
+    transparent 100%
+  );
+  scrollbar-width: thin;
+  scrollbar-color: rgb(74 65 56 / 0.3) transparent;
+}
+.page-scroll[data-more-above] {
+  --fade-above: calc(5.5% + 3.5rem);
+}
+.page-scroll[data-more-below] {
+  --fade-below: calc(5.5% + 3.5rem);
+}
+.page-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.page-scroll::-webkit-scrollbar-thumb {
+  background: rgb(74 65 56 / 0.3);
+  border-radius: 3px;
+}
+.page-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* The tarot font, for the names on tarot cards */
+@font-face {
+  font-family: "Tarotheque";
+  src: url("/fonts/Tarotheque-Michal.otf") format("opentype");
+  font-display: swap;
+}
+/* A tarot card (the character's portrait, a class): the card at 3 : 5 in the
+   hand-drawn frame (frame-tarot.png, a black line on transparent) stretched
+   with border-image so its corners keep their shape; the picture takes what
+   the black line and the name's strip leave. Frame, padding and line are
+   variables, thinner on small cards. */
+.tarot-card {
+  --tarot-frame: 10px;
+  --tarot-pad: 7px;
+  --tarot-line: 2px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 3 / 5;
+  padding: var(--tarot-pad);
+  container-type: inline-size;
+}
+.tarot-card-small {
+  --tarot-frame: 5px;
+  --tarot-pad: 3px;
+  --tarot-line: 1px;
+}
+/* The portrait: as wide as the page allows */
+.tarot-portrait {
+  width: min(82cqw, calc(100cqh * 3 / 5));
+}
+.tarot-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: var(--tarot-frame) solid transparent;
+  border-image: url("/img/new-web/frame-tarot.png") 40 / var(--tarot-frame) stretch;
+  opacity: 0.85;
+  mix-blend-mode: multiply;
+}
+/* A locked class: grey and faint. Set on the picture, the line and the name
+   rather than the card, since opacity or a filter on the card would isolate
+   it and the picture couldn't multiply with the page. */
+.tarot-faded img {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+.tarot-faded::after,
+.tarot-faded figcaption {
+  opacity: 0.35;
+}
+.tarot-line {
+  border-top: var(--tarot-line) solid #000;
+}
+/* The name's strip: one size and one baseline for every name. Sized as if
+   every name had accents: Tarotheque's accented capitals reach 0.96 em, so
+   0.9 / 0.9615 × the strip's height puts their top 5% below the strip's top
+   and the baseline 5% above its bottom; plain capitals (0.75 em, about 70%
+   of the strip) sit on that baseline with room above. Letters below the line
+   (J drops 0.36 em) hang past the strip. With line-height 1 the baseline is
+   0.7355 em below the line's top. */
+.tarot-name {
+  --strip: 14cqw;
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: flex-start;
+  height: var(--strip);
+  overflow: visible;
+  white-space: nowrap;
+  font-family: "Tarotheque", var(--font-libre-baskerville);
+  font-size: calc(var(--strip) * 0.9 / 0.9615);
+  line-height: 1;
+  text-transform: uppercase;
+  color: #000;
+}
+.tarot-name > span {
+  display: inline-block;
+  position: relative;
+  top: calc(var(--strip) * 0.95 - 0.7355em);
+  transform-origin: center;
+}
+.book-page::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("/img/new-web/textures/page-border.webp") center / 100% 100% no-repeat;
+  opacity: 0.3;
+}
+
 // =============================================================================
 // Base styles
 // =============================================================================
@@ -45,7 +417,7 @@
 
   ::selection,
   ::-moz-selection {
-    background: var(--color-dnd-accent-red);
+    background: #edabab;
     color: black;
     text-shadow: none;
   }
@@ -60,13 +432,12 @@
 
   html {
     scroll-behavior: smooth;
-
-    background-color: white;
+    background-color: var(--color-app);
   }
 
+  // The backdrop shows through (.app-backdrop); the html keeps the ground colour for overscroll
   body {
-    @apply bg-white text-dnd-ink font-merriweather text-sm;
-    background: url("../public/img/bg.webp") no-repeat center center fixed;
+    @apply text-dnd-ink font-sans text-sm;
   }
 
   // -------------------------------------
@@ -103,13 +474,14 @@
   input,
   select,
   textarea {
-    @apply bg-white/80 rounded-none border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-dnd-red focus:border-dnd-red;
+    @apply bg-dnd-field rounded-lg border border-dnd-gold px-3 py-2 focus:outline-none focus:ring-2 focus:ring-dnd-red/40 focus:border-dnd-red;
   }
 
+  // Plain buttons are the primary action; components/ui/button.tsx has the rest
   button,
   a.button,
   label.button {
-    @apply bg-dnd-red text-white px-4 py-2 hover:bg-dnd-red/80 transition-colors duration-200 hover:cursor-pointer rounded-full;
+    @apply inline-flex items-center justify-center gap-1.5 bg-dnd-red text-white px-4 py-2 text-sm font-sans font-medium rounded-lg hover:bg-dnd-red/85 transition-colors duration-150 hover:cursor-pointer;
   }
   // Every button fades out while it can't be used
   button:disabled {
@@ -125,8 +497,7 @@
 
   // A text link with an arrow, e.g. "Create an account →"
   .button-link {
-    @apply inline-block font-bold text-dnd-red-dark transition-transform hover:translate-x-0.5;
-    font-family: var(--font-libre-baskerville);
+    @apply inline-block font-semibold text-dnd-red-dark transition-transform hover:translate-x-0.5;
   }
   // On a <button>, drop the red pill it would otherwise get
   button.button-link {
@@ -250,38 +621,12 @@
   // bottom, and the four corner triangles. A toast can't hold the
   // DecorativeBorder divs, and sonner uses the toast's own ::before/::after,
   // so the corners hang off its content block, placed against the toast.
-  .story-toast {
-    --toast-ink: var(--color-dnd-ink);
-    @apply flex w-full items-center gap-3 px-5 py-4 text-sm text-dnd-ink bg-dnd-accent-green border-y-2;
-    border-color: var(--toast-ink);
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.35);
-
-    > [data-content]::before,
-    > [data-content]::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 10px;
-      pointer-events: none;
-    }
-    > [data-content]::before {
-      top: -12px;
-      background:
-        linear-gradient(to top left, var(--toast-ink) 50%, transparent 50%) left / 20px 10px no-repeat,
-        linear-gradient(to top right, var(--toast-ink) 50%, transparent 50%) right / 20px 10px no-repeat;
-    }
-    > [data-content]::after {
-      bottom: -12px;
-      background:
-        linear-gradient(to bottom left, var(--toast-ink) 50%, transparent 50%) left / 20px 10px no-repeat,
-        linear-gradient(to bottom right, var(--toast-ink) 50%, transparent 50%) right / 20px 10px no-repeat;
-    }
+  // Toasts: small dark cards, like the rest of the app's tools
+  .app-toast {
+    @apply flex w-[356px] max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl border border-line bg-zinc-900 px-4 py-3 font-sans text-sm text-zinc-100 shadow-lg shadow-black/30;
   }
-  // Errors keep the shape, in the red of error alerts
-  .story-toast-error {
-    --toast-ink: var(--color-dnd-red);
-    @apply bg-dnd-accent-red text-dnd-red-dark;
+  .app-toast-error {
+    @apply border-red-500/40 text-red-200;
   }
 
   .corner {
@@ -334,7 +679,8 @@
     size: A4 portrait;
     margin: 10mm;
   }
-  body {
+  body,
+  html {
     background: white;
   }
   // Keep the parchment and resource colours on paper
@@ -378,4 +724,256 @@
     margin: 0;
     max-width: none;
   }
+}
+/* Stickers on a journal page stay stickers: they don't multiply like the pictures printed on it */
+.page-scroll .ink-sticker img {
+  mix-blend-mode: normal;
+}
+/* A turned page: the new pages slide in from the side they came from */
+@keyframes page-in-next {
+  from {
+    opacity: 0;
+    transform: translateX(4%);
+  }
+}
+@keyframes page-in-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-4%);
+  }
+}
+.page-in-next {
+  animation: page-in-next 0.22s ease-out;
+}
+.page-in-prev {
+  animation: page-in-prev 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-in-next,
+  .page-in-prev {
+    animation: none;
+  }
+}
+/* A page's buttons and fields always stay above its ink and stickers (the
+   ink layer is z-10), so a drawing or a sticker never covers one */
+.page-scroll :where(button, a, input, select, textarea, [contenteditable]):not(.absolute) {
+  position: relative;
+  z-index: 20;
+}
+
+// The table's board: dots on a see-through dark ground (the backdrop's tint
+// shows through), one every grid step (table/layout.ts GRID), placed so a
+// snapped applet's corner lies on a dot
+.table-dots {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--color-zinc-300) 28%, transparent) 1.1px, transparent 1.6px);
+  background-size: 20px 20px;
+  background-position: -10px -10px;
+}
+
+// A roll that came in while the log was closed: it shows, then fades away
+.roll-ghost {
+  animation: roll-ghost 8s ease-in forwards;
+}
+@keyframes roll-ghost {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-ghost {
+    animation-timing-function: steps(1, end);
+  }
+}
+
+// The board's scrollbars: thin, out of the way
+.board-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-zinc-700) transparent;
+}
+
+// -----------------------------------------------------------------------------
+// Text applets at the table (rules, notes, the wiki to come): a sheet of paper
+// with small, plain ink type, so a page fits a window beside the others. The
+// pages keep their pictures, headings, tables and cards; only the size and the
+// colour step back. Unlayered, so it wins over the page's own utility classes.
+// -----------------------------------------------------------------------------
+.applet-paper {
+  background: var(--color-dnd-bg) url("/img/new-web/textures/paper.webp") center / cover;
+  color: var(--color-dnd-ink);
+  font-family: var(--font-merriweather);
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 14px 18px 22px;
+  hyphens: auto;
+  overflow-wrap: break-word;
+
+  // One size for all text; headings set their own below
+  * {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  > * + *,
+  .applet-text > * + * {
+    margin-top: 0.6em;
+  }
+  p,
+  ul,
+  ol,
+  table,
+  aside,
+  figure,
+  blockquote {
+    margin-top: 0.6em;
+    margin-bottom: 0;
+  }
+  ul:not([class]) {
+    list-style: disc;
+    padding-left: 1.3em;
+  }
+  ol:not([class]) {
+    list-style: decimal;
+    padding-left: 1.3em;
+  }
+  li + li {
+    margin-top: 0.2em;
+  }
+
+  // Headings: ink, small capitals, no flourish
+  :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-libre-baskerville);
+    color: var(--color-dnd-ink);
+    font-weight: 700;
+    text-transform: none;
+    font-variant: small-caps;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+    margin: 1.1em 0 0.35em;
+    padding: 0;
+    border: 0;
+    &::first-letter {
+      font-size: 1em;
+    }
+  }
+  h1 {
+    font-size: 16px;
+    margin-top: 0;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid var(--color-dnd-gold);
+  }
+  h2 {
+    font-size: 14px;
+    padding-bottom: 0.15em;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-dnd-gold) 60%, transparent);
+  }
+  h3 {
+    font-size: 13px;
+  }
+  :is(h4, h5, h6) {
+    font-size: 12px;
+  }
+  > :first-child,
+  .applet-text > :first-child {
+    margin-top: 0;
+  }
+
+  // Colour steps back: red only for links and things to click
+  .text-dnd-red,
+  .text-dnd-red-dark {
+    color: var(--color-dnd-ink);
+  }
+  a,
+  a .text-dnd-red {
+    color: var(--color-dnd-red);
+  }
+  .bg-dnd-accent-green,
+  .bg-dnd-accent-yellow {
+    background-color: color-mix(in srgb, var(--color-dnd-ink) 5%, transparent);
+  }
+  .shadow,
+  .shadow-md,
+  .shadow-lg,
+  .shadow-xl {
+    box-shadow: none;
+  }
+
+  // Cards, examples and notes: tighter
+  aside,
+  .rounded-lg,
+  .rounded-xl {
+    border-radius: 6px;
+  }
+  aside {
+    padding: 8px 10px;
+  }
+  hr {
+    margin: 1em 0;
+    border-top-width: 1px;
+  }
+
+  // Pictures: never wider than the window; side pictures sit above the text instead
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+  figure {
+    float: none;
+    width: auto;
+    margin: 0.8em auto 0;
+  }
+  figure img {
+    max-height: 240px;
+    width: auto;
+    margin-inline: auto;
+  }
+  figure:has(img.aspect-\[3\/4\]) {
+    max-width: 10rem;
+  }
+  figcaption {
+    margin-top: 0.3em;
+    font-style: italic;
+    opacity: 0.8;
+  }
+
+  // Tables: small cells, scrolled sideways when wide
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  :is(th, td) {
+    padding: 0.25em 0.45em;
+  }
+
+  // Rows of cards: as many as fit the window, not the screen
+  .clear-both.grid {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 8px;
+  }
+}
+
+/* A hidden portion of a wiki entry, in the DM's editor: a dashed box with its label */
+.wiki-secret {
+  position: relative;
+  margin: 0.9em 0;
+  padding: 1.1em 0.8em 0.4em;
+  border: 1px dashed color-mix(in oklab, var(--color-dnd-red) 70%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--color-dnd-red) 7%, transparent);
+}
+.wiki-secret::before {
+  content: attr(data-label);
+  position: absolute;
+  top: 0.25em;
+  left: 0.8em;
+  font-family: var(--font-sans, system-ui), sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-dnd-red);
 }
