@@ -82,6 +82,12 @@ export const savePlayState = async (
   if (error) throw error;
 };
 
+/** A character's personality and backstory, written from the journal; the database lets only the owner */
+export const setCharacterStory = async (characterId: number, patch: { personality?: string; backstory?: string }) => {
+  const { error } = await (await db()).from("characters").update(patch).eq("id", characterId);
+  if (error) throw error;
+};
+
 /** Money in copper and Material; leave one out to keep it */
 export const setPurse = async (characterId: number, coinsCopper?: number, material?: number) => {
   const { error } = await (await db()).rpc("set_character_purse", {
@@ -117,7 +123,8 @@ export const setPlayerSettings = async (campaignId: number, settings: Record<str
 
 // -----------------------------------------------------------------------------
 // The journal's notes: the player's own, for their character in a campaign.
-// The database lets only the character's owner write them; the DM reads.
+// The database lets only the character's owner write them; everyone in the
+// campaign reads them (any note can lie on the table as an applet).
 // -----------------------------------------------------------------------------
 
 export const fetchNotes = async (campaignId: number, characterId: number) => {
@@ -130,6 +137,18 @@ export const fetchNotes = async (campaignId: number, characterId: number) => {
   if (error) throw error;
   return data;
 };
+
+/** Every note in a campaign, with whose it is and its category, for the table's notes applets */
+export const fetchCampaignNotes = async (campaignId: number) => {
+  const { data, error } = await (await db())
+    .from("journal_notes")
+    .select("*, character:characters(name, image_url), category:journal_note_categories(name)")
+    .eq("campaign_id", campaignId)
+    .order("created_at");
+  if (error) throw error;
+  return data;
+};
+export type CampaignNote = Awaited<ReturnType<typeof fetchCampaignNotes>>[number];
 
 /** A new, empty note; returns it */
 export const createNote = async (campaignId: number, characterId: number) => {
@@ -220,5 +239,46 @@ export const renameNoteCategory = async (id: number, name: string) => {
 
 export const deleteNoteCategory = async (id: number) => {
   const { error } = await (await db()).from("journal_note_categories").delete().eq("id", id);
+  if (error) throw error;
+};
+
+// The table's roll log. Everyone in the campaign reads it (hidden rolls only
+// the DM); anyone rolls for their own character, the DM for anyone; the DM
+// clears it.
+// -----------------------------------------------------------------------------
+
+/** The latest rolls, newest first */
+export const fetchRolls = async (campaignId: number, limit = 100) => {
+  const { data, error } = await (await db())
+    .from("campaign_rolls")
+    .select()
+    .eq("campaign_id", campaignId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data;
+};
+
+export const addRoll = async (roll: {
+  campaignId: number;
+  characterId: number | null;
+  who: string;
+  label: string | null;
+  result: Json;
+  hidden: boolean;
+}) => {
+  const { error } = await (await db()).from("campaign_rolls").insert({
+    campaign_id: roll.campaignId,
+    character_id: roll.characterId,
+    who: roll.who.slice(0, 80) || "?",
+    label: roll.label?.slice(0, 200) ?? null,
+    result: roll.result,
+    hidden: roll.hidden,
+  });
+  if (error) throw error;
+};
+
+export const clearRolls = async (campaignId: number) => {
+  const { error } = await (await db()).from("campaign_rolls").delete().eq("campaign_id", campaignId);
   if (error) throw error;
 };

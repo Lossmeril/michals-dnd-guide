@@ -16,6 +16,7 @@ import {
   FaBookOpen,
   FaHouse,
   FaMapLocationDot,
+  FaScroll,
   FaScrewdriverWrench,
   FaUsers,
   FaXmark,
@@ -51,6 +52,8 @@ export const ADMIN_LINKS = [
 type Props = {
   user: { name: string; avatar?: string } | null;
   isAdmin: boolean;
+  /** A DM (or an admin): their adventures and wiki */
+  isDm: boolean;
   showLangSwitch: boolean;
   collapsed: boolean;
 };
@@ -120,6 +123,7 @@ const AdminLinks: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
 const Menu: React.FC<Props & { onToggle?: () => void; onNavigate?: () => void }> = ({
   user,
   isAdmin,
+  isDm,
   showLangSwitch,
   collapsed,
   onToggle,
@@ -154,6 +158,7 @@ const Menu: React.FC<Props & { onToggle?: () => void; onNavigate?: () => void }>
           <>
             <Item href="/characters" icon={<FaUsers />} label={dict.home.characters} collapsed={collapsed} onNavigate={onNavigate} />
             <Item href="/campaigns" icon={<FaMapLocationDot />} label={dict.home.campaigns} collapsed={collapsed} onNavigate={onNavigate} />
+            {isDm && <Item href="/adventures" icon={<FaScroll />} label={dict.adventures.nav} collapsed={collapsed} onNavigate={onNavigate} />}
           </>
         )}
       </nav>

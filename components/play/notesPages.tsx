@@ -2,7 +2,7 @@
 
 // The journal's Notes: the player's own pages, outside the book's page count.
 // The last spread of the book holds two contents pages: Knowledge on the
-// left (the DM's shared pages, later) and the Notes' on the right, grouped by
+// left (the DM's shared wiki entries, knowledgePages.tsx) and the Notes' on the right, grouped by
 // the player's own categories. A note opens on a spread of its own: the note
 // on the left, the facing page free for pictures and drawings. A note is read
 // as it's written; the pencil by its title edits it (the title, the category
@@ -10,7 +10,6 @@
 // the character's owner writes; the DM reads them as they are.
 
 import { useState } from "react";
-import { twMerge } from "tailwind-merge";
 import { LuCheck, LuFolderPlus, LuPencil, LuPlus, LuTrash2 } from "react-icons/lu";
 import MarkdownText from "@/components/ui/markdownText";
 import RichTextEditor from "@/components/ui/richTextEditor";
@@ -18,7 +17,7 @@ import Segmented from "@/components/ui/segmented";
 import { useDict } from "@/lib/i18n/client";
 import type { NotesSort } from "@/lib/rules/playerSettings";
 import { usePlay, type Note } from "./playStore";
-import { PageTitle, RunningHead } from "./journalPages";
+import { PageIcon, PageTitle, RunningHead } from "./journalPages";
 
 /** Notes in the player's order: oldest first, or by title (untitled last) */
 export const sortNotes = (notes: Note[], by: NotesSort, lang: string) =>
@@ -31,27 +30,6 @@ export const sortNotes = (notes: Note[], by: NotesSort, lang: string) =>
   );
 
 /** A small icon button on the parchment */
-const PageIcon: React.FC<{
-  label: string;
-  onClick: () => void;
-  danger?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}> = ({ label, onClick, danger, className, children }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    title={label}
-    aria-label={label}
-    className={twMerge(
-      "inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent p-0 text-sm text-dnd-ink/60 hover:bg-dnd-ink/10 hover:text-dnd-red-dark",
-      danger && "hover:text-dnd-red",
-      className,
-    )}
-  >
-    {children}
-  </button>
-);
 
 const dateOf = (iso: string, lang: string, long = false) =>
   new Date(iso).toLocaleDateString(
@@ -306,19 +284,6 @@ export const NotesContents: React.FC<{ onOpen: (id: number) => void }> = ({ onOp
           </section>
         );
       })}
-    </>
-  );
-};
-
-/** Knowledge, on the left of the last spread: the pages the DM shares, once there are any */
-export const KnowledgeContents: React.FC = () => {
-  const dict = useDict();
-  const t = dict.play.journal.notes;
-  return (
-    <>
-      <RunningHead>{dict.play.journal.contents}</RunningHead>
-      <PageTitle>{t.knowledge}</PageTitle>
-      <p className="italic text-dnd-ink/60">{t.knowledgeNone}</p>
     </>
   );
 };

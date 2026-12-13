@@ -18,11 +18,13 @@ import {
   FaListUl,
   FaPaperclip,
   FaQuoteLeft,
+  FaEyeSlash,
   FaStrikethrough,
 } from "react-icons/fa6";
 import { LuHeading } from "react-icons/lu";
 import { twMerge } from "tailwind-merge";
 import FileButton from "./fileButton";
+import { SecretBlock } from "./secretBlock";
 import { useDict } from "@/lib/i18n/client";
 
 interface RichTextEditorProps {
@@ -40,6 +42,8 @@ interface RichTextEditorProps {
    * the editor is in use, the text without padding
    */
   bare?: boolean;
+  /** Hidden portions (the wiki): a button that wraps blocks in one, labelled with this text */
+  secrets?: string;
   className?: string;
 }
 
@@ -81,7 +85,8 @@ const Toolbar: React.FC<{
   bare?: boolean;
   onUploadImage?: RichTextEditorProps["onUploadImage"];
   onUploadFile?: RichTextEditorProps["onUploadFile"];
-}> = ({ editor, disabled, bare, onUploadImage, onUploadFile }) => {
+  secrets?: string;
+}> = ({ editor, disabled, bare, onUploadImage, onUploadFile, secrets }) => {
   const [uploading, setUploading] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   // Re-render the buttons when the selection's marks change
@@ -96,6 +101,7 @@ const Toolbar: React.FC<{
       ordered: e.isActive("orderedList"),
       quote: e.isActive("blockquote"),
       link: e.isActive("link"),
+      secret: e.isActive("secret"),
     }),
   });
   const t = useDict().ui;
@@ -119,6 +125,9 @@ const Toolbar: React.FC<{
     { label: t.tools.numbers, icon: <FaListOl />, on: active.ordered, run: () => chain().toggleOrderedList().run() },
     { label: t.tools.quote, icon: <FaQuoteLeft />, on: active.quote, run: () => chain().toggleBlockquote().run() },
     { label: active.link ? t.tools.unlink : t.tools.link, icon: <FaLink />, on: active.link, run: setLink },
+    ...(secrets
+      ? [{ label: secrets, icon: <FaEyeSlash />, on: active.secret, run: () => chain().toggleSecret().run() }]
+      : []),
   ];
 
   return (
@@ -198,6 +207,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   onUploadImage,
   onUploadFile,
   bare,
+  secrets,
   className,
 }) => {
   const editor = useEditor({
@@ -210,6 +220,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       }),
       Image.configure({ allowBase64: false }),
       Placeholder.configure({ placeholder }),
+      ...(secrets ? [SecretBlock.configure({ label: secrets })] : []),
       Markdown,
     ],
     content: initial,
@@ -241,6 +252,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
             bare={bare}
             onUploadImage={onUploadImage}
             onUploadFile={onUploadFile}
+            secrets={secrets}
           />
           <EditorContent editor={editor} />
         </>

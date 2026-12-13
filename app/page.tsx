@@ -9,7 +9,7 @@ const HomePage = async () => {
 
   return (
     <>
-      <Heading level={1} className="mb-10">
+      <Heading level={1} className="mt-8 mb-10 lg:mt-12">
         {t.welcome}
       </Heading>
       <CardGrid>

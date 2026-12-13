@@ -1,12 +1,8 @@
-import { redirect } from "next/navigation";
-import { fetchPlaySeats } from "@/lib/endpoints/play";
+import { tablePage } from "./tablePage";
 
-// /campaigns/7/play opens the user's own character there, or the first one for the DM
-const PlayRedirect = async ({ params }: PageProps<"/campaigns/[id]/play">) => {
-  const { id } = await params;
-  const seats = await fetchPlaySeats(Number(id));
-  const seat = seats.find((s) => s.isMine) ?? seats[0];
-  redirect(seat ? `/campaigns/${id}/play/${seat.characterId}` : `/campaigns/${id}`);
+const TablePage = async ({ params, searchParams }: PageProps<"/campaigns/[id]/play">) => {
+  const [{ id }, { open, panel }] = await Promise.all([params, searchParams]);
+  return tablePage(Number(id), null, typeof open === "string" ? open : typeof panel === "string" ? panel : undefined);
 };
 
-export default PlayRedirect;
+export default TablePage;

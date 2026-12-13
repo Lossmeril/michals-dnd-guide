@@ -42,16 +42,17 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {/* The blurred, tinted picture behind everything (globals.scss) */}
         <div className="app-backdrop print:hidden" aria-hidden />
-        {/* Toasts look like story boxes; styles: .story-toast in globals.scss */}
+        {/* Toasts are small dark cards; styles: .app-toast in globals.scss */}
         <Toaster
-          gap={36}
+          gap={10}
           toastOptions={{
             unstyled: true,
             classNames: {
-              toast: "story-toast",
-              error: "story-toast-error",
+              toast: "app-toast",
+              error: "app-toast-error",
               content: "flex flex-1 flex-col gap-0.5",
-              title: "libre italic",
+              title: "font-medium",
+              description: "text-xs text-zinc-400",
               icon: "shrink-0",
             },
           }}

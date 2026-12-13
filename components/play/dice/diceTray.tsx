@@ -30,6 +30,8 @@ import {
 } from "@/lib/rules/dice";
 import { readTheme, THEME_SWATCH } from "@/lib/theme";
 import { usePlay } from "../playStore";
+import { HiddenToggle, type Roller, useRollLog } from "../rollLog";
+import { verdictOf } from "./verdict";
 import { loadDiceBox, mountDiceBox, throwDice, unmountDiceBox } from "./diceBox";
 
 export type RollOption = { label: string; setup: RollSetup };
@@ -53,7 +55,9 @@ export const DiceProvider: React.FC<{
   children: React.ReactNode;
   /** 3D dice; off shows plain numbers */
   animate?: boolean;
-}> = ({ children, animate = true }) => {
+  /** Who rolls here, for the table's roll log */
+  roller?: Roller;
+}> = ({ children, animate = true, roller }) => {
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<RollSetup>(emptySetup);
   const [opts, setOpts] = useState<OpenOptions>({});
@@ -69,6 +73,7 @@ export const DiceProvider: React.FC<{
       {children}
       <DiceTray
         animate={animate}
+        roller={roller}
         isOpen={open}
         onClose={() => setOpen(false)}
         setup={setup}
@@ -101,19 +106,26 @@ export const RollButton: React.FC<{ label: string; onClick: () => void; classNam
 );
 
 /** The dice tray for a seat in play, with the player's 3D setting */
-export const PlayDiceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <DiceProvider animate={usePlay().settings.diceAnimation}>{children}</DiceProvider>
-);
+export const PlayDiceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { settings, seat } = usePlay();
+  return (
+    <DiceProvider animate={settings.diceAnimation} roller={{ who: seat.characterName, characterId: seat.characterId }}>
+      {children}
+    </DiceProvider>
+  );
+};
 
 const DiceTray: React.FC<{
   animate: boolean;
+  roller?: Roller;
   isOpen: boolean;
   onClose: () => void;
   setup: RollSetup;
   onSetup: (s: RollSetup) => void;
   options: RollOption[];
   onResult?: OpenOptions["onResult"];
-}> = ({ animate, isOpen, onClose, setup, onSetup, options, onResult }) => {
+}> = ({ animate, roller, isOpen, onClose, setup, onSetup, options, onResult }) => {
+  const log = useRollLog();
   const dict = useDict();
   const t = dict.dice;
   const trayRef = useRef<HTMLDivElement>(null);
@@ -178,6 +190,8 @@ const DiceTray: React.FC<{
       if (mine !== throwRef.current) return;
       const r = evaluate(setup, thrown);
       setResult(r);
+      // Onto the table's log, for everyone (the DM's hidden ones only for the DM)
+      if (log && roller) log.post(roller, setup, r);
       if (onResult) {
         onResult(r, setup);
         setRecorded(setup.kind === "dying");
@@ -304,6 +318,7 @@ const DiceTray: React.FC<{
             </div>
           )}
 
+          <HiddenToggle />
           </div>
           <div className="flex gap-2 border-t border-line p-4">
             <Button
@@ -344,23 +359,7 @@ const ResultPanel: React.FC<{ setup: RollSetup; result: RollResult; recorded: bo
   recorded,
 }) => {
   const t = useDict().dice;
-  const o = result.outcome;
-  let verdict: { text: string; tone: string } | null = null;
-  if (o?.kind === "success" || o?.kind === "failure") {
-    const crit = o.critical ? (setup.kind === "challenge" ? t.criticalChallenge : t.critical) : null;
-    verdict =
-      setup.kind === "challenge"
-        ? { text: crit ?? "", tone: "text-amber-300" }
-        : {
-            text: [o.kind === "success" ? t.success : t.failure, crit].filter(Boolean).join(" · "),
-            tone: o.kind === "success" ? "text-emerald-300" : "text-red-300",
-          };
-  }
-  if (o?.kind === "dying")
-    verdict = {
-      text: t.dyingResult(o.successes, o.failures),
-      tone: o.successes ? "text-emerald-300" : "text-red-300",
-    };
+  const verdict = verdictOf(setup.kind, result, t);
 
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-zinc-950/85 px-4 py-3">

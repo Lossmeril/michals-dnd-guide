@@ -1,19 +1,10 @@
-import PlayView from "@/components/play/playView";
-import { fetchCampaign } from "@/lib/endpoints/campaigns";
-import { fetchPlaySeats } from "@/lib/endpoints/play";
-import { notFound } from "next/navigation";
+import { tablePage } from "../tablePage";
 
-// The table view of one character in a campaign: its player plays it here,
-// the DM can open any of them
-const PlayPage = async ({ params }: PageProps<"/campaigns/[id]/play/[characterId]">) => {
-  const { id, characterId } = await params;
-  const campaignId = Number(id);
-  const [campaign, seats] = await Promise.all([fetchCampaign(campaignId), fetchPlaySeats(campaignId)]);
-  if (!campaign) notFound();
-  const seat = seats.find((s) => s.characterId === Number(characterId)) ?? null;
-  // The DM switches between every character; a player only sees their own
-  const switchable = seat?.isDm ? seats : seats.filter((s) => s.isMine);
-  return <PlayView campaignId={campaignId} campaignName={campaign.name ?? ""} seat={seat} seats={switchable} />;
+// The table with this character open: its journal and applets; its player plays it
+// here, the DM can open any of them
+const SeatPage = async ({ params, searchParams }: PageProps<"/campaigns/[id]/play/[characterId]">) => {
+  const [{ id, characterId }, { open, panel }] = await Promise.all([params, searchParams]);
+  return tablePage(Number(id), Number(characterId), typeof open === "string" ? open : typeof panel === "string" ? panel : undefined);
 };
 
-export default PlayPage;
+export default SeatPage;

@@ -21,6 +21,10 @@ import type { Tables } from "@/lib/types/database.types";
 import type { Dict } from "@/lib/i18n/dictionaries";
 import { ItemActions } from "./itemControls";
 import Pouch from "./pouch";
+import { LuCheck, LuPencil } from "react-icons/lu";
+import RichTextEditor from "@/components/ui/richTextEditor";
+import { useDict } from "@/lib/i18n/client";
+import { usePlay } from "./playStore";
 
 type Item = Tables<"items">;
 type Row = Tables<"character_items">;
@@ -82,6 +86,109 @@ export type JournalPage = {
   fill?: boolean;
   /** False: left out of the contents (the portrait) */
   listed?: boolean;
+};
+
+/** A small icon button on a page: edit, save, delete */
+export const PageIcon: React.FC<{
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ label, onClick, danger, className, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={label}
+    aria-label={label}
+    className={twMerge(
+      "inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-transparent p-0 text-sm text-dnd-ink/60 hover:bg-dnd-ink/10 hover:text-dnd-red-dark",
+      danger && "hover:text-dnd-red",
+      className,
+    )}
+  >
+    {children}
+  </button>
+);
+
+/**
+ * The personality or the backstory, written straight in the book by the
+ * character's owner: the pencil opens it, the tick saves it (it also saves a
+ * moment after typing stops). Everyone else reads it, live.
+ */
+const StoryField: React.FC<{ field: "personality" | "backstory"; title: string; heading: "sub" | "running" }> = ({
+  field,
+  title,
+  heading,
+}) => {
+  const t = useDict().play.journal;
+  const play = usePlay();
+  const text = play[field];
+  const [editing, setEditing] = useState(false);
+  const mine = play.seat.isMine;
+  const head =
+    heading === "sub" ? (
+      <SubHead className="my-0">{title}</SubHead>
+    ) : (
+      <RunningHead>{title}</RunningHead>
+    );
+  return (
+    <>
+      <div className={twMerge("flex items-center gap-1", heading === "sub" && "mt-5 mb-1")}>
+        <div className="min-w-0 flex-1">{head}</div>
+        {mine &&
+          (editing ? (
+            <PageIcon
+              label={t.saveStory}
+              onClick={() => {
+                play.saveStory();
+                setEditing(false);
+              }}
+              className="text-dnd-red-dark"
+            >
+              <LuCheck aria-hidden />
+            </PageIcon>
+          ) : (
+            <PageIcon label={t.editStory(title)} onClick={() => setEditing(true)}>
+              <LuPencil aria-hidden />
+            </PageIcon>
+          ))}
+      </div>
+      {editing ? (
+        field === "backstory" ? (
+          <RichTextEditor
+            bare
+            initial={text}
+            onChange={(backstory) => play.editStory({ backstory })}
+            placeholder={t.backstoryPlaceholder}
+            className="text-xs leading-snug"
+          />
+        ) : (
+          <textarea
+            value={text}
+            onChange={(e) => play.editStory({ personality: e.target.value })}
+            placeholder={t.personalityPlaceholder}
+            aria-label={title}
+            rows={Math.max(3, text.split("\n").length + 1)}
+            className="w-full resize-y rounded-md border border-dnd-gold/60 bg-dnd-field/40 p-2 text-sm text-dnd-ink outline-none placeholder:text-dnd-ink/40 focus:border-dnd-red/60"
+          />
+        )
+      ) : !text.trim() ? (
+        <p className="italic text-dnd-ink/60">{t.notWritten}</p>
+      ) : field === "backstory" ? (
+        <MarkdownText text={text} className="text-xs leading-snug" />
+      ) : (
+        text
+          .split(/\n+/)
+          .filter((line) => line.trim())
+          .map((line, i) => (
+            <p key={i} className="mb-1.5 last:mb-0">
+              {line}
+            </p>
+          ))
+      )}
+    </>
+  );
 };
 
 // -----------------------------------------------------------------------------
@@ -195,6 +302,10 @@ export const characterPages = (
   const details = (
     <>
       <RunningHead>{t.character}</RunningHead>
+      {character.emblem_url && (
+        // eslint-disable-next-line @next/next/no-img-element -- the character's coat of arms, multiplied with the parchment
+        <img src={character.emblem_url} alt="" className="float-right ml-3 h-16 w-16 object-contain" />
+      )}
       <PageTitle sub={t.levelN(character.level)}>{character.name}</PageTitle>
       <Facts
         rows={[
@@ -213,50 +324,55 @@ export const characterPages = (
           ]}
         />
       </div>
-      {character.personality && (
-        <>
-          <SubHead className="mt-5">{t.personality}</SubHead>
-          {character.personality
-            .split(/\n+/)
-            .filter((line) => line.trim())
-            .map((line, i) => (
-              <p key={i} className="mb-1.5 last:mb-0">
-                {line}
-              </p>
-            ))}
-        </>
-      )}
-      {traits.length > 0 && (
-        <>
-          <SubHead className="mt-5">{t.traits}</SubHead>
-          <ul className="space-y-2">
-            {traits.map((t) => (
-              <li key={t.id}>
-                <strong className="libre text-dnd-red">{t.name}.</strong>{" "}
-                <span className="text-emerald-800">+ {t.upside}</span>{" "}
-                <span className="text-dnd-red-dark">− {t.downside}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <StoryField field="personality" title={t.personality} heading="sub" />
+    </>
+  );
+
+  // Traits on a page of their own, each set like a perk: picture, name, flavour, then what it gives and what it costs
+  const traitsPage = (
+    <>
+      <RunningHead>{t.character}</RunningHead>
+      <PageTitle>{t.traits}</PageTitle>
+      <div className="flex flex-col gap-4">
+        {traits.map((trait) => (
+          <article key={trait.id} className="flex gap-3 border-b border-dotted border-dnd-ink/30 pb-3 last:border-b-0">
+            {trait.image_url && (
+              // eslint-disable-next-line @next/next/no-img-element -- a small picture from storage, multiplied with the parchment
+              <img src={trait.image_url} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-md border border-dnd-gold object-cover" />
+            )}
+            <div className="min-w-0 flex-1">
+              <h4 className="libre text-sm font-bold text-dnd-red">{trait.name}</h4>
+              {trait.flavour && <p className="mb-1 font-bold italic">{trait.flavour}</p>}
+              {trait.description && <p className="mb-1.5 text-dnd-ink/80">{trait.description}</p>}
+              <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
+                <dt className="libre font-bold text-dnd-ink">+</dt>
+                <dd>
+                  <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-dnd-ink/60">{dict.customTrait.upside}</span>
+                  {trait.upside}
+                </dd>
+                <dt className="libre font-bold text-dnd-red-dark">−</dt>
+                <dd>
+                  <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-dnd-ink/60">{dict.customTrait.downside}</span>
+                  {trait.downside}
+                </dd>
+              </dl>
+            </div>
+          </article>
+        ))}
+      </div>
     </>
   );
 
   const backstory = (
     <>
-      <RunningHead>{t.backstory}</RunningHead>
-      {character.backstory ? (
-        <MarkdownText text={character.backstory} className="text-xs leading-snug" />
-      ) : (
-        <p className="italic text-dnd-ink/60">{t.notWritten}</p>
-      )}
+      <StoryField field="backstory" title={t.backstory} heading="running" />
     </>
   );
 
   return [
     { id: "portrait", title: t.portrait, body: <Portrait character={character} />, fill: true, listed: false },
     { id: "details", title: t.details, body: details },
+    ...(traits.length > 0 ? [{ id: "traits", title: t.traits, body: traitsPage }] : []),
     { id: "backstory", title: t.backstory, body: backstory },
   ];
 };
@@ -361,7 +477,9 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
     // Gear splits by category: ammunition, mounts…
     const byCategory = new Map<string, Row[]>();
     for (const r of rows) {
-      const cat = kind === "gear" || kind === "tool" ? (itemOf(r)?.category ?? "") : "";
+      // A bundle's pieces stay together, under the bundle's own category
+      const source = r.bundle_id ? (rb.items.find((i) => i.id === r.bundle_id) ?? itemOf(r)) : itemOf(r);
+      const cat = kind === "gear" || kind === "tool" ? (source?.category ?? "") : "";
       byCategory.set(cat, [...(byCategory.get(cat) ?? []), r]);
     }
     return [...byCategory].map(([cat, list]) => ({
@@ -381,24 +499,23 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
         {groups.map((g) => (
           <section key={g.key} className="mb-3 break-inside-avoid">
             <SubHead className="mt-0">{g.title}</SubHead>
-            {groupByBundle(g.rows).map((b, i) =>
-              b.bundle ? (
-                <div key={`${b.bundle}-${i}`} className="mt-1">
-                  <p className="font-bold">{itemName(rb.items, b.bundle)}</p>
-                  <ul className="pl-3">
-                    {b.rows.map((r) => (
-                      <InventoryLine key={r.id} row={r} item={itemOf(r)} t={t} />
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <ul key={i}>
-                  {b.rows.map((r) => (
-                    <InventoryLine key={r.id} row={r} item={itemOf(r)} t={t} />
-                  ))}
-                </ul>
-              ),
-            )}
+            {/* One list per group, so every line is spaced the same; a bundle's name is a line of its own */}
+            <ul>
+              {groupByBundle(g.rows).map((b, i) =>
+                b.bundle ? (
+                  <li key={`${b.bundle}-${i}`}>
+                    <p className="flex min-h-[29px] items-center border-b border-dotted border-dnd-ink/25 py-0.5 pl-9 font-bold">{itemName(rb.items, b.bundle)}</p>
+                    <ul className="pl-3">
+                      {b.rows.map((r) => (
+                        <InventoryLine key={r.id} row={r} item={itemOf(r)} t={t} />
+                      ))}
+                    </ul>
+                  </li>
+                ) : (
+                  b.rows.map((r) => <InventoryLine key={r.id} row={r} item={itemOf(r)} t={t} />)
+                ),
+              )}
+            </ul>
           </section>
         ))}
       </div>

@@ -26,13 +26,14 @@ const MeritCounter: React.FC<{
     else setPoints(next);
   };
 
+  const step = "flex size-7 items-center justify-center rounded-md border border-line bg-zinc-800 p-0 text-sm text-zinc-100 hover:bg-zinc-700";
   return (
-    <div className="flex items-center gap-2 text-xs mt-2">
-      <span className="font-bold">{t.meritPoints}</span>
+    <div className="flex items-center gap-2 text-xs">
+      <span className="flex-1 text-zinc-400">{t.meritPoints}</span>
       {canSpend && (
         <button
           type="button"
-          className="button-secondary px-2 py-0 leading-5"
+          className={step}
           aria-label={t.spendMerit}
           disabled={pending || points === 0}
           onClick={() => change(points - 1)}
@@ -40,11 +41,11 @@ const MeritCounter: React.FC<{
           −
         </button>
       )}
-      <span>{points}</span>
+      <span className="min-w-5 text-center text-sm font-semibold tabular-nums text-zinc-100">{points}</span>
       {canAward && (
         <button
           type="button"
-          className="button-secondary px-2 py-0 leading-5"
+          className={step}
           aria-label={t.awardMerit}
           disabled={pending}
           onClick={() => change(points + 1)}

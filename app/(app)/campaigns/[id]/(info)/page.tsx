@@ -15,6 +15,7 @@ import { useLoad } from "@/lib/hooks/useLoad";
 import { fetchCampaignDetails } from "@/lib/specialFecthers/playerCampaigns";
 import type { Campaign } from "@/lib/types/campaign";
 import Link from "next/link";
+import { FaUser } from "react-icons/fa6";
 import {
   addPlayerToCampaign,
   deleteCampaign,
@@ -112,7 +113,7 @@ const CampaignDetailsPage = ({ params }: PageProps<"/campaigns/[id]">) => {
         readOnly={!isDm}
         className="mb-2"
       />
-      <p className="text-xs text-dnd-ink/75 mb-8">{t.dmedBy} {dmName}</p>
+      <p className="text-xs text-zinc-400 mb-8">{t.dmedBy} {dmName}</p>
 
       <EditableText
         value={campaign}
@@ -134,26 +135,58 @@ const CampaignDetailsPage = ({ params }: PageProps<"/campaigns/[id]">) => {
           onAdd={addPlayer}
         />
       )}
-      <CardGrid empty={t.noMembers} className="mb-20">
+      <CardGrid empty={t.noMembers} className="mb-20 grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
         {members.map(({ membership, player, playerName, character }) => {
           const mine = membership.player === userId;
+          const canGrant = isDm && character && levels[character.id];
           return (
             <Card
               key={membership.id}
               title={character?.name ?? playerName}
+              subtitle={character ? t.levelPlayedBy(character.level, playerName) : undefined}
               imageUrl={character?.image_url ?? player?.avatar_url}
+              aspect="portrait"
+              placeholder={<FaUser aria-hidden />}
+              footer={
+                (character && (mine || isDm)) || canGrant || isDm || mine ? (
+                  <>
+                    {character && (mine || isDm) && (
+                      <Link
+                        href={`/campaigns/${campaign.id}/play/${character.id}`}
+                        className={buttonClass(mine ? "primary" : "dark", "sm", "flex-1")}
+                      >
+                        {mine ? t.playAs(character.name) : t.openInPlay}
+                      </Link>
+                    )}
+                    {canGrant && (
+                      <GrantLevelButton
+                        characterId={character.id}
+                        characterName={character.name}
+                        level={character.level}
+                        info={levels[character.id]}
+                        campaignId={campaign.id}
+                        onChange={reload}
+                        className={buttonClass("dark", "sm", "flex-1")}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className={buttonClass("dark-ghost", "sm", "w-full")}
+                      onClick={() => removePlayer(membership.player, playerName)}
+                    >
+                      {mine ? t.leave : t.removeFrom}
+                    </button>
+                  </>
+                ) : undefined
+              }
             >
-              <p className="text-xs text-dnd-ink/75">
-                {character
-                  ? t.levelPlayedBy(character.level, playerName)
-                  : t.noCharacterYet(playerName)}
-              </p>
+              {!character && <p>{t.noCharacterYet(playerName)}</p>}
               {mine &&
                 (myCharacters.length > 0 ? (
-                  <label className="block text-xs font-bold mt-3">
-                    {t.yourCharacter}
+                  <label className="block">
+                    <span className="mb-1 block">{t.yourCharacter}</span>
                     <select
-                      className="block mt-1 w-full font-normal"
+                      className="block h-8 w-full rounded-lg border border-line bg-zinc-900 px-2 py-0 text-xs text-zinc-100"
                       value={membership.character_id ?? ""}
                       onChange={(e) => putForward(e.target.value)}
                     >
@@ -166,48 +199,19 @@ const CampaignDetailsPage = ({ params }: PageProps<"/campaigns/[id]">) => {
                     </select>
                   </label>
                 ) : (
-                  <p className="text-xs mt-3">
+                  <p>
                     {t.noOwnCharacters}{" "}
                     <Link href="/characters/new" className="link">
                       {t.createOne}
                     </Link>
                   </p>
                 ))}
-              {character && (mine || isDm) && (
-                <Link
-                  href={`/campaigns/${campaign.id}/play/${character.id}`}
-                  className={buttonClass(mine ? "primary" : "secondary", "sm", "mt-3 w-full")}
-                >
-                  {mine ? t.playAs(character.name) : t.openInPlay}
-                </Link>
-              )}
-              {isDm && character && levels[character.id] && (
-                <div className="mt-3">
-                  <GrantLevelButton
-                    characterId={character.id}
-                    characterName={character.name}
-                    level={character.level}
-                    info={levels[character.id]}
-                    campaignId={campaign.id}
-                    onChange={reload}
-                  />
-                </div>
-              )}
               <MeritCounter
                 points={membership.merit_points}
                 canAward={isDm}
                 canSpend={isDm || mine}
                 onChange={(points) => setMeritPoints(membership.id, points)}
               />
-              {(isDm || mine) && (
-                <button
-                  type="button"
-                  className="button-secondary text-xs px-3 py-1 mt-3"
-                  onClick={() => removePlayer(membership.player, playerName)}
-                >
-                  {mine ? t.leave : t.removeFrom}
-                </button>
-              )}
             </Card>
           );
         })}

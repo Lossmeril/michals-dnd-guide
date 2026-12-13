@@ -31,12 +31,15 @@ import {
   fetchPlayState,
   savePlayState,
   setPlayerSettings,
+  setCharacterStory,
   setPurse,
   updateInventoryRow,
   updateNote,
   type Seat,
 } from "@/lib/endpoints/play";
+import { fetchKnowledge } from "@/lib/endpoints/wiki";
 import { useDict } from "@/lib/i18n/client";
+import type { KnownEntry } from "@/lib/rules/wiki";
 import { backgroundVariant, type Build, type Rulebook } from "@/lib/rules/character";
 import { emptyPlayState, playStateChanges, playStateFromRow, type PlayState } from "@/lib/rules/play";
 import { readSettings, type PlayerSettings } from "@/lib/rules/playerSettings";
@@ -70,7 +73,7 @@ const usePlaySession = ({
   const failed = (e: unknown) => toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
 
   // Saves still on their way, per kind; live changes of that kind wait for them
-  const pending = useRef({ state: 0, purse: 0, items: 0, notes: 0, marks: 0 });
+  const pending = useRef({ state: 0, purse: 0, items: 0, notes: 0, marks: 0, story: 0 });
   const track = <T,>(kind: keyof typeof pending.current, saving: Promise<T>) => {
     pending.current[kind]++;
     return saving.finally(() => pending.current[kind]--);
@@ -129,6 +132,40 @@ const usePlaySession = ({
       failed(e);
     });
   };
+
+  // --- Personality and backstory: the character's, written in the journal --
+  type Story = { personality: string; backstory: string };
+  const [story, setStoryState] = useState<Story>({
+    personality: character.personality ?? "",
+    backstory: character.backstory ?? "",
+  });
+  const storyRef = useRef(story);
+  const storyUnsaved = useRef<Partial<Story>>({});
+  const storyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flushStory = () => {
+    clearTimeout(storyTimer.current);
+    const patch = storyUnsaved.current;
+    if (Object.keys(patch).length === 0) return;
+    storyUnsaved.current = {};
+    track("story", setCharacterStory(character.id, patch)).catch(failed);
+  };
+  /** Typed in the journal; saved after a pause, on Save, or on leaving */
+  const editStory = (patch: Partial<Story>) => {
+    if (!seat.isMine) return;
+    storyRef.current = { ...storyRef.current, ...patch };
+    setStoryState(storyRef.current);
+    storyUnsaved.current = { ...storyUnsaved.current, ...patch };
+    clearTimeout(storyTimer.current);
+    storyTimer.current = setTimeout(flushStory, NOTE_SAVE_DELAY);
+  };
+  useEffect(() => {
+    window.addEventListener("pagehide", flushStory);
+    return () => {
+      window.removeEventListener("pagehide", flushStory);
+      flushStory();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- flushStory only reads refs
+  }, []);
 
   // --- Items: the character's, everywhere ----------------------------------
   const [items, setItems] = useState<Row[]>(inventory);
@@ -189,6 +226,29 @@ const usePlaySession = ({
     }
     putMarks(back);
     return false;
+  };
+
+  // --- What the character knows: wiki entries the DMs shared ------------------
+  // Reloaded whole on any change (the live event carries no adventure), a moment after it settles
+  const [knowledge, setKnowledge] = useState<KnownEntry[]>([]);
+  const knowledgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reloadKnowledge = useRef(() => {});
+  useEffect(() => {
+    let live = true;
+    reloadKnowledge.current = () =>
+      fetchKnowledge(seat.characterId, seat.campaignId).then(
+        (list) => live && setKnowledge(list),
+        () => {},
+      );
+    reloadKnowledge.current();
+    return () => {
+      live = false;
+      if (knowledgeTimer.current) clearTimeout(knowledgeTimer.current);
+    };
+  }, [seat.characterId, seat.campaignId]);
+  const knowledgeChanged = () => {
+    if (knowledgeTimer.current) clearTimeout(knowledgeTimer.current);
+    knowledgeTimer.current = setTimeout(() => reloadKnowledge.current(), 500);
   };
 
   // --- The journal's notes: this campaign's, the owner's to write -------------
@@ -357,6 +417,14 @@ const usePlaySession = ({
         { event: "UPDATE", schema: "public", table: "characters", filter: `id=eq.${characterId}` },
         (e) => {
           const row = e.new as Tables<"characters">;
+          // The story, unless it's being typed here
+          if (!pending.current.story && Object.keys(storyUnsaved.current).length === 0) {
+            const next = { personality: row.personality ?? "", backstory: row.backstory ?? "" };
+            if (next.personality !== storyRef.current.personality || next.backstory !== storyRef.current.backstory) {
+              storyRef.current = next;
+              setStoryState(next);
+            }
+          }
           if (pending.current.purse) return;
           const next = {
             coins: row.coins_copper ?? purseRef.current.coins,
@@ -410,6 +478,14 @@ const usePlaySession = ({
           putNotes(list.some((n) => n.id === row.id) ? list.map((n) => (n.id === row.id ? row : n)) : [...list, row]);
         },
       )
+      // Knowledge shared or taken back, and changes to the entries and adventures (the database sends only what this user reads)
+      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_knowledge", filter: `character_id=eq.${characterId}` }, knowledgeChanged)
+      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_entries" }, knowledgeChanged)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "adventures" }, knowledgeChanged)
+      // A hidden portion learned or forgotten, or rewritten; what the party knows
+      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_reveals", filter: `campaign_id=eq.${campaignId}` }, knowledgeChanged)
+      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_secrets" }, knowledgeChanged)
+      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_party_notes", filter: `campaign_id=eq.${campaignId}` }, knowledgeChanged)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "journal_note_categories", filter: `character_id=eq.${characterId}` },
@@ -469,6 +545,11 @@ const usePlaySession = ({
     toggleBroken: (id: number) => changeItem(id, (r) => ({ ...r, broken: !r.broken })),
     toggleCarried: (id: number) => changeItem(id, (r) => ({ ...r, carried: !r.carried })),
     remove: (id: number) => changeItem(id, () => null),
+    personality: story.personality,
+    backstory: story.backstory,
+    editStory,
+    saveStory: flushStory,
+    knowledge,
     notes,
     addNote,
     editNote,

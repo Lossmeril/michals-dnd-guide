@@ -19,6 +19,7 @@ const Navbar = async () => {
           : null
       }
       isAdmin={profile?.role === "admin"}
+      isDm={profile?.role === "admin" || profile?.role === "dm"}
       showLangSwitch={CZECH_PUBLISHED}
       collapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}
     />

@@ -7,6 +7,17 @@ import { twMerge } from "tailwind-merge";
 export const cardClass = "rounded-2xl border border-line bg-surface shadow-lg shadow-black/20";
 export const panelClass = `${cardClass} p-6`;
 
+/**
+ * A see-through card holding a whole thing that works together (a campaign,
+ * a character's sheet, the character editor), so it reads as one piece on
+ * the backdrop; the cards inside stand out on it.
+ */
+export const groupClass = "rounded-3xl border border-line bg-surface/45 p-4 sm:p-6";
+
+export const Group: React.FC<{ className?: string; children: React.ReactNode }> = ({ className, children }) => (
+  <div className={twMerge(groupClass, className)}>{children}</div>
+);
+
 interface PanelProps {
   as?: "div" | "section" | "aside" | "li" | "form";
   /** Smaller padding, for cards in a list */

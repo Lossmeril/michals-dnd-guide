@@ -101,6 +101,8 @@ export type PlayerSettings = {
   cover: BookCover;
   /** How the journal's notes are ordered: by when they were written (oldest first), or by title */
   notesSort: NotesSort;
+  /** Adventures whose entries the journal's Knowledge hides */
+  hiddenAdventures: number[];
 };
 
 export const NOTES_SORTS = ["date", "title"] as const;
@@ -111,6 +113,7 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   diceAnimation: true,
   cover: DEFAULT_COVER,
   notesSort: "date",
+  hiddenAdventures: [],
 };
 
 const oneOf = <T extends string>(
@@ -145,5 +148,8 @@ export const readSettings = (json: unknown): PlayerSettings => {
     diceAnimation: s.diceAnimation !== false,
     cover: readCover(s.cover),
     notesSort: oneOf(NOTES_SORTS, s.notesSort, DEFAULT_SETTINGS.notesSort),
+    hiddenAdventures: (Array.isArray(s.hiddenAdventures) ? s.hiddenAdventures : [])
+      .filter((n): n is number => Number.isInteger(n))
+      .slice(0, 200),
   };
 };

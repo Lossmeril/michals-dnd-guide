@@ -14,6 +14,9 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { LuPaintbrush } from "react-icons/lu";
+import { GiRollingDices } from "react-icons/gi";
+import { useDice } from "./dice/diceTray";
+import { skillRoll } from "@/lib/rules/dice";
 import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
 import { PerkNotes, SpellDetails } from "@/components/game/perkCard";
@@ -61,7 +64,8 @@ import { usePlay } from "./playStore";
 import CoverFace, { coverText } from "./bookCover";
 import CoverDialog, { settleCover } from "./coverDialog";
 import type { BookCover } from "@/lib/rules/playerSettings";
-import { KnowledgeContents, NotePage, NotesContents } from "./notesPages";
+import { KnowledgeContents, KnowledgePage } from "./knowledgePages";
+import { NotePage, NotesContents } from "./notesPages";
 import type { Marks } from "./playStore";
 
 // The sticker editor brings its handles library; it loads only when opened
@@ -107,26 +111,54 @@ const PerkEntry: React.FC<{
   </article>
 );
 
-/** A skill: its resource, name and bonus on one line, and what it covers below */
+/** A skill: its resource, name and bonus on one line, and what it covers below. The line rolls it. */
 const SkillRow: React.FC<{
   skill: Tables<"skills">;
   level: number;
   unique: string;
-}> = ({ skill, level, unique }) => (
-  <li className="border-b border-dotted border-dnd-ink/30 py-1.5">
-    <div className="flex items-baseline gap-2">
-      <span className={RESOURCE_STYLES[skill.resource as Pool]?.text}>
-        {RESOURCE_STYLES[skill.resource as Pool]?.icon}
-      </span>
-      <span className="flex-1 text-sm font-bold">
-        {skill.name}
-        {skill.is_unique && <span className="ml-1 font-normal italic text-dnd-ink/50">{unique}</span>}
-      </span>
-      <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
-    </div>
-    {skill.description && <RuleText className="mt-0.5 pl-6 text-dnd-ink/80" text={skill.description} />}
-  </li>
-);
+  /** Where the bonus comes from, e.g. "Juggler 3" */
+  source: string;
+}> = ({ skill, level, unique, source }) => {
+  const dice = useDice();
+  const t = useDict().play.journal;
+  return (
+    <li className="border-b border-dotted border-dnd-ink/30 py-1.5">
+      <button
+        type="button"
+        onClick={() => dice.open(skillRoll(skill.name, level, source))}
+        title={t.rollSkill(skill.name)}
+        className="group flex w-full items-baseline justify-start gap-2 rounded-none bg-transparent p-0 text-left font-normal text-dnd-ink hover:bg-transparent hover:text-dnd-red"
+      >
+        <span className={RESOURCE_STYLES[skill.resource as Pool]?.text}>
+          {RESOURCE_STYLES[skill.resource as Pool]?.icon}
+        </span>
+        <span className="flex-1 text-sm font-bold">
+          {skill.name}
+          {skill.is_unique && <span className="ml-1 font-normal italic text-dnd-ink/50">{unique}</span>}
+        </span>
+        <GiRollingDices className="self-center text-dnd-red opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-60" aria-hidden />
+        <span className="libre font-bold text-dnd-red-dark tabular-nums">+{level}</span>
+      </button>
+      {skill.description && <RuleText className="mt-0.5 pl-6 text-dnd-ink/80" text={skill.description} />}
+    </li>
+  );
+};
+
+/** Any roll the class covers, with its level: a skill check by default, changed in the tray */
+const ClassRoll: React.FC<{ name: string; level: number }> = ({ name, level }) => {
+  const dice = useDice();
+  const t = useDict().play.journal;
+  return (
+    <button
+      type="button"
+      onClick={() => dice.open(skillRoll(name, level, `${name} ${level}`))}
+      title={t.classRollHint}
+      className="mt-1.5 inline-flex h-7 items-center gap-1.5 rounded-md border border-dnd-red/60 bg-transparent px-2 text-xs font-semibold text-dnd-red hover:bg-dnd-red hover:text-white"
+    >
+      <GiRollingDices aria-hidden /> {t.classRoll(name, level)}
+    </button>
+  );
+};
 
 /** The sections after the Index, in reading order */
 const sectionsOf = (
@@ -210,12 +242,13 @@ const sectionsOf = (
             <p className="text-dnd-ink/70">
               {t.rollsAdd} <strong className="text-dnd-red-dark">+{level}</strong>.
             </p>
+            <ClassRoll name={c.name} level={level} />
           </div>
         </div>
         <SubHead>{t.skills}</SubHead>
         <ul className="mb-4">
           {skills.map((s) => (
-            <SkillRow key={s.id} skill={s} level={level} unique={t.unique} />
+            <SkillRow key={s.id} skill={s} level={level} unique={t.unique} source={`${c.name} ${level}`} />
           ))}
         </ul>
         {classAspects.length > 0 && (
@@ -642,7 +675,7 @@ const Journal: React.FC<{
 }> = ({ rb, build, character }) => {
   const dict = useDict();
   const t = dict.play.journal;
-  const { items, notes, settings, changeSettings, seat, marks, saveMarks } = usePlay();
+  const { items, notes, knowledge, settings, changeSettings, seat, marks, saveMarks } = usePlay();
   // Changing the cover: the dialog, or the sticker editor in the book's place (both with a draft)
   const [coverEdit, setCoverEdit] = useState<
     null | { mode: "dialog"; draft?: BookCover } | { mode: "stickers"; draft: BookCover }
@@ -668,12 +701,15 @@ const Journal: React.FC<{
   const last = leaves.length - 1;
   // One page at a time skips the blanks, which only keep sections starting on the left
   const visible = leaves.flatMap((l, i) => (l.kind === "blank" ? [] : [i]));
-  // A note open on a spread of its own: "note:<id>"; one page at a time, "note:<id>:facing" is its facing page.
-  // A note that's gone (deleted) leaves the book on the notes' contents.
-  const noteMatch = /^note:(\d+)(:facing)?$/.exec(page.key);
-  const viewed = noteMatch ? notes.find((n) => n.id === Number(noteMatch[1])) : undefined;
-  const facing = !!noteMatch?.[2];
-  const found = noteMatch ? notesAt : leaves.findIndex((l) => l.key === page.key);
+  // A note or a wiki entry open on a spread of its own: "note:<id>" or "wiki:<id>"; one page at a time,
+  // ":facing" after it is its facing page. One that's gone (deleted, taken back) leaves the book on the contents.
+  const ownMatch = /^(note|wiki):(\d+)(:facing)?$/.exec(page.key);
+  const ownKind = ownMatch?.[1] as "note" | "wiki" | undefined;
+  const viewedNote = ownKind === "note" ? notes.find((n) => n.id === Number(ownMatch![2])) : undefined;
+  const viewedEntry = ownKind === "wiki" ? knowledge.find((e) => e.id === Number(ownMatch![2])) : undefined;
+  const viewed = viewedNote ?? viewedEntry;
+  const facing = !!ownMatch?.[3];
+  const found = ownMatch ? notesAt : leaves.findIndex((l) => l.key === page.key);
   const clamped = Math.min(found >= 0 ? found : page.at, last);
   const at = wide
     ? clamped - (clamped % 2)
@@ -701,10 +737,10 @@ const Journal: React.FC<{
     const to = Math.max(0, Math.min(last, i));
     setPage({ key: leaves[to].key, at: to, turn: turn ?? (to === at ? undefined : to > at ? "next" : "prev") });
   };
-  /** A note on its own spread; one page at a time, its facing page with `onFacing` */
-  const openNote = (id: number, turn: "next" | "prev" = "next", onFacing = false) => {
+  /** A note or an entry on its own spread; one page at a time, its facing page with `onFacing` */
+  const openOwn = (kind: "note" | "wiki", id: number, turn: "next" | "prev" = "next", onFacing = false) => {
     if (draw) return void toast(td.locked);
-    setPage({ key: `note:${id}${onFacing ? ":facing" : ""}`, at: notesAt, turn });
+    setPage({ key: `${kind}:${id}${onFacing ? ":facing" : ""}`, at: notesAt, turn });
   };
   /** Opens a page of section i by its id, even one that's about to appear */
   const goToIn = (i: number) => (pageId: string) => {
@@ -721,17 +757,23 @@ const Journal: React.FC<{
   /** Where a ribbon opens: the Index, a section's contents, or the last spread for the notes */
   const ribbonTarget = (i: number) => (i === 0 ? 1 : i <= sections.length ? starts[i - 1] : notesAt);
 
-  // What's on show: the book's pages, or a note's own spread (no page numbers)
+  // What's on show: the book's pages, or a note's or an entry's own spread (no page numbers)
   const display: { leaf: Leaf; side: "left" | "right"; folio?: number }[] = viewed
     ? (() => {
         const tab = sections.length + 1;
+        // Marks are kept by these keys, so a note's and an entry's pages each keep their own drawing
+        const base = viewedNote ? `notes-note-${viewed.id}` : `wiki-entry-${viewed.id}`;
         const notePage: Leaf = {
-          key: `notes-note-${viewed.id}`,
+          key: base,
           tab,
           kind: "page",
-          page: { id: `note-${viewed.id}`, title: viewed.title, body: <NotePage note={viewed} /> },
+          page: {
+            id: viewedNote ? `note-${viewed.id}` : `wiki-${viewed.id}`,
+            title: viewed.title,
+            body: viewedNote ? <NotePage note={viewedNote} /> : <KnowledgePage entry={viewedEntry!} />,
+          },
         };
-        const facingPage: Leaf = { key: `notes-note-${viewed.id}-facing`, tab, kind: "blank" };
+        const facingPage: Leaf = { key: `${base}-facing`, tab, kind: "blank" };
         return wide
           ? [
               { leaf: notePage, side: "left" as const },
@@ -747,8 +789,11 @@ const Journal: React.FC<{
   if (viewed) {
     // Back goes straight to the contents (one page at a time, the facing page first goes back to its note);
     // the only way on is to the facing page
-    goPrev = !wide && facing ? () => openNote(viewed.id, "prev") : () => go(notesAt, "prev");
-    goNext = !wide && !facing ? () => openNote(viewed.id, "next", true) : null;
+    // (an entry goes back to Knowledge, on the left of the last spread)
+    const kind = ownKind!;
+    const contents = kind === "wiki" ? notesAt - 1 : notesAt;
+    goPrev = !wide && facing ? () => openOwn(kind, viewed.id, "prev") : () => go(contents, "prev");
+    goNext = !wide && !facing ? () => openOwn(kind, viewed.id, "next", true) : null;
   } else {
     goPrev = () => (prev === null ? setOpen(false) : go(prev));
     goNext = () => (next === null ? setOpen(false) : go(next));
@@ -946,6 +991,7 @@ const Journal: React.FC<{
             {/* Knowledge and notes, on the last spread */}
             <li>
               <ul>
+                <ContentsLine title={t.knowledge.title} folio={notesAt} onGo={() => go(notesAt - 1)} strong />
                 <ContentsLine title={t.notes.tab} folio={notesAt + 1} onGo={() => go(notesAt)} strong />
               </ul>
             </li>
@@ -964,8 +1010,8 @@ const Journal: React.FC<{
         </>
       );
     }
-    if (leaf.kind === "knowledge") return <KnowledgeContents />;
-    if (leaf.kind === "notes") return <NotesContents onOpen={(id) => openNote(id)} />;
+    if (leaf.kind === "knowledge") return <KnowledgeContents onOpen={(id) => openOwn("wiki", id)} />;
+    if (leaf.kind === "notes") return <NotesContents onOpen={(id) => openOwn("note", id)} />;
     if (leaf.kind === "opening" && leaf.section !== undefined) {
       const i = leaf.section;
       return sections[i].opening?.(goToIn(i));

@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import Card from "@/components/ui/card";
+import { buttonClass } from "@/components/ui/button";
 import { FaArrowUp, FaCircleExclamation, FaUser } from "react-icons/fa6";
 import { twMerge } from "tailwind-merge";
 import { GrantLevelButton } from "@/components/game/levelGrant";
@@ -39,71 +40,42 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
     (levelInfo.grantableIn.length > 0 ||
       levelInfo.grants.some((g) => g.canUndo));
   return (
-    <div className="group h-full flex flex-col rounded-2xl border border-line bg-surface shadow-lg shadow-black/20 overflow-hidden transition-colors hover:border-zinc-500">
-      <Link
-        href={`/characters/${character.id}`}
-        className="flex-1 flex flex-col text-dnd-ink no-underline hover:no-underline"
-      >
-        <div className="relative aspect-[3/4] overflow-hidden bg-skeleton">
-          {character.image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={character.image_url}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-            />
-          ) : (
-            <FaUser
-              aria-hidden
-              className="absolute inset-0 m-auto text-5xl text-dnd-ink/20"
-            />
-          )}
-        </div>
-        <div className="p-2.5 flex-1">
-          <p className="font-semibold text-zinc-100 leading-tight">
-            {character.name}
-          </p>
-          <p className="text-xs text-dnd-ink/75 font-bold mt-0.5">
-            {[t.level(character.level), raceName].filter(Boolean).join(" · ")}
-          </p>
-          <p className="text-xs text-dnd-ink/75 mt-1 line-clamp-2">
-            {classes.join(" · ") || t.noClasses}
-          </p>
-          {status && status.unspent > 0 && (
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-dnd-ink mt-1.5">
-              <FaArrowUp aria-hidden className="text-dnd-red shrink-0" />
-              {t.newLevels(status.unspent)}
-            </p>
-          )}
-          {status && (status.problems.length > 0 || status.over > 0) && (
-            <p
-              className="flex items-center gap-1.5 text-xs font-semibold text-dnd-red mt-1.5"
-              title={status.problems.join("\n")}
-            >
-              <FaCircleExclamation aria-hidden className="shrink-0" />
-              {t.notReady}
-            </p>
-          )}
-          {ownerName && (
-            <p className="text-xs italic text-dnd-ink/60 mt-1 truncate">
-              {t.playedBy(ownerName)}
-            </p>
-          )}
-        </div>
-      </Link>
-      {levelInfo && canGrant && (
-        <div className="px-2.5 pb-2.5">
+    <Card
+      title={character.name}
+      subtitle={[t.level(character.level), raceName].filter(Boolean).join(" · ")}
+      imageUrl={character.image_url}
+      aspect="portrait"
+      placeholder={<FaUser aria-hidden />}
+      link={`/characters/${character.id}`}
+      footer={
+        levelInfo &&
+        canGrant && (
           <GrantLevelButton
             characterId={character.id}
             characterName={character.name}
             level={character.level}
             info={levelInfo}
             onChange={() => onLevelChange?.()}
-            className="button-secondary text-xs px-3 py-1 w-full"
+            className={buttonClass("dark", "sm", "w-full")}
           />
-        </div>
+        )
+      }
+    >
+      <p className="line-clamp-2">{classes.join(" · ") || t.noClasses}</p>
+      {status && status.unspent > 0 && (
+        <p className="flex items-center gap-1.5 font-medium text-zinc-200">
+          <FaArrowUp aria-hidden className="shrink-0 text-dnd-red" />
+          {t.newLevels(status.unspent)}
+        </p>
       )}
-    </div>
+      {status && (status.problems.length > 0 || status.over > 0) && (
+        <p className="flex items-center gap-1.5 font-medium text-red-400" title={status.problems.join("\n")}>
+          <FaCircleExclamation aria-hidden className="shrink-0" />
+          {t.notReady}
+        </p>
+      )}
+      {ownerName && <p className="truncate italic">{t.playedBy(ownerName)}</p>}
+    </Card>
   );
 };
 
@@ -121,11 +93,11 @@ export const CharacterGrid: React.FC<{
     )}
   >
     {loading ? (
-      <div className="aspect-[3/4] rounded-lg bg-skeleton/60 animate-pulse" />
+      <div className="aspect-[3/4] rounded-2xl bg-skeleton/60 animate-pulse" />
     ) : children?.length ? (
       children
     ) : (
-      <p className="col-span-full text-sm text-dnd-ink/70">{empty}</p>
+      <p className="col-span-full text-sm text-zinc-400">{empty}</p>
     )}
   </div>
 );

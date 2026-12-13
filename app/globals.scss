@@ -621,38 +621,12 @@ body:has(.full-bleed) footer {
   // bottom, and the four corner triangles. A toast can't hold the
   // DecorativeBorder divs, and sonner uses the toast's own ::before/::after,
   // so the corners hang off its content block, placed against the toast.
-  .story-toast {
-    --toast-ink: var(--color-dnd-ink);
-    @apply flex w-full items-center gap-3 px-5 py-4 text-sm text-dnd-ink bg-dnd-accent-green border-y-2;
-    border-color: var(--toast-ink);
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.35);
-
-    > [data-content]::before,
-    > [data-content]::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 10px;
-      pointer-events: none;
-    }
-    > [data-content]::before {
-      top: -12px;
-      background:
-        linear-gradient(to top left, var(--toast-ink) 50%, transparent 50%) left / 20px 10px no-repeat,
-        linear-gradient(to top right, var(--toast-ink) 50%, transparent 50%) right / 20px 10px no-repeat;
-    }
-    > [data-content]::after {
-      bottom: -12px;
-      background:
-        linear-gradient(to bottom left, var(--toast-ink) 50%, transparent 50%) left / 20px 10px no-repeat,
-        linear-gradient(to bottom right, var(--toast-ink) 50%, transparent 50%) right / 20px 10px no-repeat;
-    }
+  // Toasts: small dark cards, like the rest of the app's tools
+  .app-toast {
+    @apply flex w-[356px] max-w-[calc(100vw-2rem)] items-center gap-3 rounded-xl border border-line bg-zinc-900 px-4 py-3 font-sans text-sm text-zinc-100 shadow-lg shadow-black/30;
   }
-  // Errors keep the shape, in the red of error alerts
-  .story-toast-error {
-    --toast-ink: var(--color-dnd-red);
-    @apply bg-dnd-accent-red text-dnd-red-dark;
+  .app-toast-error {
+    @apply border-red-500/40 text-red-200;
   }
 
   .corner {
@@ -785,4 +759,221 @@ body:has(.full-bleed) footer {
 .page-scroll :where(button, a, input, select, textarea, [contenteditable]):not(.absolute) {
   position: relative;
   z-index: 20;
+}
+
+// The table's board: dots on a see-through dark ground (the backdrop's tint
+// shows through), one every grid step (table/layout.ts GRID), placed so a
+// snapped applet's corner lies on a dot
+.table-dots {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--color-zinc-300) 28%, transparent) 1.1px, transparent 1.6px);
+  background-size: 20px 20px;
+  background-position: -10px -10px;
+}
+
+// A roll that came in while the log was closed: it shows, then fades away
+.roll-ghost {
+  animation: roll-ghost 8s ease-in forwards;
+}
+@keyframes roll-ghost {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-ghost {
+    animation-timing-function: steps(1, end);
+  }
+}
+
+// The board's scrollbars: thin, out of the way
+.board-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-zinc-700) transparent;
+}
+
+// -----------------------------------------------------------------------------
+// Text applets at the table (rules, notes, the wiki to come): a sheet of paper
+// with small, plain ink type, so a page fits a window beside the others. The
+// pages keep their pictures, headings, tables and cards; only the size and the
+// colour step back. Unlayered, so it wins over the page's own utility classes.
+// -----------------------------------------------------------------------------
+.applet-paper {
+  background: var(--color-dnd-bg) url("/img/new-web/textures/paper.webp") center / cover;
+  color: var(--color-dnd-ink);
+  font-family: var(--font-merriweather);
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 14px 18px 22px;
+  hyphens: auto;
+  overflow-wrap: break-word;
+
+  // One size for all text; headings set their own below
+  * {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  > * + *,
+  .applet-text > * + * {
+    margin-top: 0.6em;
+  }
+  p,
+  ul,
+  ol,
+  table,
+  aside,
+  figure,
+  blockquote {
+    margin-top: 0.6em;
+    margin-bottom: 0;
+  }
+  ul:not([class]) {
+    list-style: disc;
+    padding-left: 1.3em;
+  }
+  ol:not([class]) {
+    list-style: decimal;
+    padding-left: 1.3em;
+  }
+  li + li {
+    margin-top: 0.2em;
+  }
+
+  // Headings: ink, small capitals, no flourish
+  :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-libre-baskerville);
+    color: var(--color-dnd-ink);
+    font-weight: 700;
+    text-transform: none;
+    font-variant: small-caps;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+    margin: 1.1em 0 0.35em;
+    padding: 0;
+    border: 0;
+    &::first-letter {
+      font-size: 1em;
+    }
+  }
+  h1 {
+    font-size: 16px;
+    margin-top: 0;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid var(--color-dnd-gold);
+  }
+  h2 {
+    font-size: 14px;
+    padding-bottom: 0.15em;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-dnd-gold) 60%, transparent);
+  }
+  h3 {
+    font-size: 13px;
+  }
+  :is(h4, h5, h6) {
+    font-size: 12px;
+  }
+  > :first-child,
+  .applet-text > :first-child {
+    margin-top: 0;
+  }
+
+  // Colour steps back: red only for links and things to click
+  .text-dnd-red,
+  .text-dnd-red-dark {
+    color: var(--color-dnd-ink);
+  }
+  a,
+  a .text-dnd-red {
+    color: var(--color-dnd-red);
+  }
+  .bg-dnd-accent-green,
+  .bg-dnd-accent-yellow {
+    background-color: color-mix(in srgb, var(--color-dnd-ink) 5%, transparent);
+  }
+  .shadow,
+  .shadow-md,
+  .shadow-lg,
+  .shadow-xl {
+    box-shadow: none;
+  }
+
+  // Cards, examples and notes: tighter
+  aside,
+  .rounded-lg,
+  .rounded-xl {
+    border-radius: 6px;
+  }
+  aside {
+    padding: 8px 10px;
+  }
+  hr {
+    margin: 1em 0;
+    border-top-width: 1px;
+  }
+
+  // Pictures: never wider than the window; side pictures sit above the text instead
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+  figure {
+    float: none;
+    width: auto;
+    margin: 0.8em auto 0;
+  }
+  figure img {
+    max-height: 240px;
+    width: auto;
+    margin-inline: auto;
+  }
+  figure:has(img.aspect-\[3\/4\]) {
+    max-width: 10rem;
+  }
+  figcaption {
+    margin-top: 0.3em;
+    font-style: italic;
+    opacity: 0.8;
+  }
+
+  // Tables: small cells, scrolled sideways when wide
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  :is(th, td) {
+    padding: 0.25em 0.45em;
+  }
+
+  // Rows of cards: as many as fit the window, not the screen
+  .clear-both.grid {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 8px;
+  }
+}
+
+/* A hidden portion of a wiki entry, in the DM's editor: a dashed box with its label */
+.wiki-secret {
+  position: relative;
+  margin: 0.9em 0;
+  padding: 1.1em 0.8em 0.4em;
+  border: 1px dashed color-mix(in oklab, var(--color-dnd-red) 70%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--color-dnd-red) 7%, transparent);
+}
+.wiki-secret::before {
+  content: attr(data-label);
+  position: absolute;
+  top: 0.25em;
+  left: 0.8em;
+  font-family: var(--font-sans, system-ui), sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-dnd-red);
 }

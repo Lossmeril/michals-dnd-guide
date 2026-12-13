@@ -4,7 +4,6 @@ import Link from "next/link";
 import { AvatarGroup, SkeletonAvatarGroup } from "@/components/ui/avatar";
 import Breadcrumbs from "@/components/ui/breadcrumbs";
 import Card, { CardGrid } from "@/components/ui/card";
-import Eyebrow from "@/components/ui/eyebrow";
 import { Heading, SkeletonInlineText } from "@/components/ui/typography";
 import { canRunCampaigns, requireUser } from "@/lib/auth";
 import { campaignCover } from "@/lib/campaignCover";
@@ -36,13 +35,12 @@ const CampaignCard: React.FC<{
       link={`/campaigns/${campaign.id}`}
       imageUrl={cover.src}
       imageClassName={cover.className}
-      eyebrows={
-<Eyebrow text={t.newCrumb} color="green" />
+      subtitle={
+        <>
+          {t.dmedBy} {data?.dm?.display_name || <SkeletonInlineText />}
+        </>
       }
     >
-      <p className="text-xs text-dnd-ink/75 mb-4">
-        {t.dmedBy} {data?.dm?.display_name || <SkeletonInlineText />}
-      </p>
 
       {loading ? (
         <SkeletonAvatarGroup count={3} />
