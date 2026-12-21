@@ -9,7 +9,8 @@ import { useState } from "react";
 import { FaEye, FaEyeSlash, FaPlus, FaTrash } from "react-icons/fa6";
 import { toast } from "sonner";
 import { twMerge } from "tailwind-merge";
-import Button from "@/components/ui/button";
+import Link from "next/link";
+import Button, { buttonClass } from "@/components/ui/button";
 import FileButton from "@/components/ui/fileButton";
 import { Group } from "@/components/ui/panel";
 import MarkdownText from "@/components/ui/markdownText";
@@ -326,6 +327,39 @@ const StatBlockEditor: React.FC<{ entry: Entry; onChange: (body: string) => void
   );
 };
 
+/** An entry the admin bestiary writes: read here, edited there */
+const FromBestiary: React.FC<{ entry: Entry }> = ({ entry }) => {
+  const dict = useDict();
+  const t = dict.adventures;
+  return (
+    <div className={card}>
+      <p className="text-sm text-zinc-300">{t.fromBestiary}</p>
+      <Link href={`/admin/bestiary/creatures/${entry.creatureId}`} className={twMerge(buttonClass("light", "sm"), "mt-3")}>
+        {t.editInBestiary}
+      </Link>
+      <div className="mt-4 flex items-start gap-4">
+        {entry.image_url && (
+          // eslint-disable-next-line @next/next/no-img-element -- the entry's picture from storage
+          <img src={entry.image_url} alt="" className="h-36 w-auto max-w-40 rounded-lg border border-line object-contain" />
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className={sectionTitle}>{entry.title}</h2>
+          <MarkdownText text={entry.body} />
+        </div>
+      </div>
+      {entry.statBlock && (
+        <div className="paper mt-4 min-w-0 rounded-lg p-2">
+          <StatBlockCard
+            data={parseStatBlock("npc", entry.statBlock, dict.lang)}
+            md={(md, inline) => (inline ? <span>{md}</span> : <MarkdownText text={md} />)}
+            lang={dict.lang}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
+
 /** The chosen entry: its fields, saved together with Save; its picture and who knows it change at once */
 const EntryEditor: React.FC<{
   entry: Entry;
@@ -377,75 +411,79 @@ const EntryEditor: React.FC<{
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={card}>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-48 flex-1">
-            <label className={label} htmlFor="entry-title">
-              {t.entryTitle}
-            </label>
-            <input id="entry-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div>
-            <label className={label} htmlFor="entry-category">
-              {t.category}
-            </label>
-            <select id="entry-category" value={category} onChange={(e) => setCategory(e.target.value as WikiCategory)} className="w-auto">
-              {WIKI_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {k.categories[c]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button variant="light" onClick={save} disabled={saving || !dirty}>
-            {saving ? t.saving : t.save}
-          </Button>
-        </div>
-
-        <div className="mt-4 flex items-start gap-4">
-          {entry.image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element -- the entry's picture from storage
-            <img src={entry.image_url} alt="" className="h-36 w-auto max-w-40 rounded-lg border border-line object-contain" />
-          ) : (
-            <div className="flex h-36 w-28 items-center justify-center rounded-lg border border-dashed border-line text-[11px] text-zinc-500">
-              {t.noPicture}
+      {entry.creatureId ? (
+        <FromBestiary entry={entry} />
+      ) : (
+        <div className={card}>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-48 flex-1">
+              <label className={label} htmlFor="entry-title">
+                {t.entryTitle}
+              </label>
+              <input id="entry-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
             </div>
-          )}
-          <div className="flex flex-col gap-2">
-            <span className={label}>{t.picture}</span>
-            <FileButton
-              secondary
-              disabled={picture.uploading}
-              onFile={async (file) => {
-                const url = await picture.upload(file);
-                if (url) setImage(url);
-              }}
-              className={twMerge("h-8 px-3 text-xs")}
-            >
-              {picture.uploading ? t.uploading : entry.image_url ? t.changePicture : t.addPicture}
-            </FileButton>
-            {entry.image_url && (
-              <Button size="sm" variant="dark-ghost" onClick={() => setImage(null)}>
-                {t.removePicture}
-              </Button>
+            <div>
+              <label className={label} htmlFor="entry-category">
+                {t.category}
+              </label>
+              <select id="entry-category" value={category} onChange={(e) => setCategory(e.target.value as WikiCategory)} className="w-auto">
+                {WIKI_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {k.categories[c]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button variant="light" onClick={save} disabled={saving || !dirty}>
+              {saving ? t.saving : t.save}
+            </Button>
+          </div>
+
+          <div className="mt-4 flex items-start gap-4">
+            {entry.image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the entry's picture from storage
+              <img src={entry.image_url} alt="" className="h-36 w-auto max-w-40 rounded-lg border border-line object-contain" />
+            ) : (
+              <div className="flex h-36 w-28 items-center justify-center rounded-lg border border-dashed border-line text-[11px] text-zinc-500">
+                {t.noPicture}
+              </div>
             )}
+            <div className="flex flex-col gap-2">
+              <span className={label}>{t.picture}</span>
+              <FileButton
+                secondary
+                disabled={picture.uploading}
+                onFile={async (file) => {
+                  const url = await picture.upload(file);
+                  if (url) setImage(url);
+                }}
+                className={twMerge("h-8 px-3 text-xs")}
+              >
+                {picture.uploading ? t.uploading : entry.image_url ? t.changePicture : t.addPicture}
+              </FileButton>
+              {entry.image_url && (
+                <Button size="sm" variant="dark-ghost" onClick={() => setImage(null)}>
+                  {t.removePicture}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <span className={label}>{t.text}</span>
+            <p className="mb-1.5 text-xs text-zinc-500">{t.textHint}</p>
+            <RichTextEditor
+              key={`${entry.id}-${revision}`}
+              initial={revision ? body : entry.body}
+              onChange={setBody}
+              placeholder={t.textPlaceholder}
+              onUploadImage={bodyImage.upload}
+              secrets={t.hiddenLabel}
+              className="w-full"
+            />
           </div>
         </div>
-
-        <div className="mt-4">
-          <span className={label}>{t.text}</span>
-          <p className="mb-1.5 text-xs text-zinc-500">{t.textHint}</p>
-          <RichTextEditor
-            key={`${entry.id}-${revision}`}
-            initial={revision ? body : entry.body}
-            onChange={setBody}
-            placeholder={t.textPlaceholder}
-            onUploadImage={bodyImage.upload}
-            secrets={t.hiddenLabel}
-            className="w-full"
-          />
-        </div>
-      </div>
+      )}
 
       <div className={card}>
         <h2 className={sectionTitle}>{t.whoKnows}</h2>
@@ -453,12 +491,15 @@ const EntryEditor: React.FC<{
         <Knowledge entry={entry} tables={tables} onChange={onKnowledge} />
       </div>
 
-      <Reveals entry={entry} tables={tables} unsaved={body !== entry.body} onChange={(reveals) => onSaved({ reveals })} />
+      {!entry.creatureId && (
+        <Reveals entry={entry} tables={tables} unsaved={body !== entry.body} onChange={(reveals) => onSaved({ reveals })} />
+      )}
       <PartyNotes entry={entry} tables={tables} onChange={(partyNotes) => onSaved({ partyNotes })} />
-      {STAT_BLOCK_CATEGORIES.includes(category) && (
+      {STAT_BLOCK_CATEGORIES.includes(category) && !entry.creatureId && (
         <StatBlockEditor entry={entry} onChange={(statBlock) => onSaved({ statBlock })} />
       )}
 
+      {!entry.creatureId && (
       <div className="flex justify-end">
         <Button
           variant="danger"
@@ -476,6 +517,7 @@ const EntryEditor: React.FC<{
           <FaTrash aria-hidden /> {t.deleteEntry}
         </Button>
       </div>
+      )}
     </div>
   );
 };
@@ -529,7 +571,7 @@ const AdventureEditor: React.FC<{ adventure: AdventureWithEntries; tables: Table
     if (!newTitle.trim()) return;
     try {
       const created = await createEntry(adventure.id, newCategory, newTitle.trim());
-      setEntries((list) => [...list, { ...created, knowledge: [], reveals: [], partyNotes: [], statBlock: "" }]);
+      setEntries((list) => [...list, { ...created, knowledge: [], reveals: [], partyNotes: [], statBlock: "", creatureId: null }]);
       setNewTitle("");
       choose(created.id);
     } catch (err) {

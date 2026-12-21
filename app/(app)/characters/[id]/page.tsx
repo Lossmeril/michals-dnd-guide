@@ -16,6 +16,8 @@ import Button, { buttonClass } from "@/components/ui/button";
 import { SkeletonCard } from "@/components/ui/card";
 import DeleteButton from "@/components/ui/deleteButton";
 import { Group } from "@/components/ui/panel";
+import Modal from "@/components/ui/modal";
+import { SelectField } from "@/components/ui/formControls";
 import { useDict } from "@/lib/i18n/client";
 import { fetchLevelInfo } from "@/lib/endpoints/level_grants";
 import { useLoad } from "@/lib/hooks/useLoad";
@@ -31,23 +33,27 @@ import {
 } from "@/lib/rules/character";
 import { FORTUNE_SECTIONS } from "@/lib/rules/fortune";
 import { formatCoins, resourceName } from "@/lib/rules/format";
-import { deleteCharacter, restoreCharacter, setCharacterPicture } from "../_character/actions";
+import { deleteCharacter, listPlayers, restoreCharacter, setCharacterPicture, transferCharacter } from "../_character/actions";
 import { useImageUpload } from "@/lib/hooks/useImageUpload";
 import { TraitRow } from "../_character/steps";
+import { NicknameButton } from "@/components/game/assets";
+import AssetCard from "@/components/play/assetCard";
+import { canManageAssets, fetchAssets, removeAsset } from "@/lib/endpoints/character_assets";
+import { ASSET_KINDS, assetKind, assetName, type CharacterAsset } from "@/lib/rules/assets";
 import { type CharacterSheet, useCharacterSheet } from "./useCharacterSheet";
 
 const POOLS = ["body", "soul", "charisma"] as const;
-const TABS = ["abilities", "gear", "background", "story"] as const;
+const TABS = ["abilities", "gear", "retinue", "background", "story"] as const;
 type Tab = (typeof TABS)[number];
 
 /** A label that opens the file picker, styled by whoever uses it */
-const FileButton: React.FC<{ onFile: (f: File) => void; accept?: string; disabled?: boolean; className?: string; children: React.ReactNode }> = ({
-  onFile,
-  accept = "image/*",
-  disabled,
-  className,
-  children,
-}) => (
+const FileButton: React.FC<{
+  onFile: (f: File) => void;
+  accept?: string;
+  disabled?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ onFile, accept = "image/*", disabled, className, children }) => (
   <label className={twMerge("inline-flex cursor-pointer items-center justify-center", disabled && "cursor-wait opacity-60", className)}>
     {children}
     <input
@@ -86,12 +92,12 @@ const PortraitButton: React.FC<{ characterId: number; onDone: () => void }> = ({
 };
 
 /** The coat of arms or symbol beside the name: shown when there is one; added, changed or removed by the owner or their DM */
-const Emblem: React.FC<{ characterId: number; url: string | null; canChange: boolean; onDone: () => void }> = ({
-  characterId,
-  url,
-  canChange,
-  onDone,
-}) => {
+const Emblem: React.FC<{
+  characterId: number;
+  url: string | null;
+  canChange: boolean;
+  onDone: () => void;
+}> = ({ characterId, url, canChange, onDone }) => {
   const t = useDict().sheet;
   const { uploading, upload } = useImageUpload((fd) => setCharacterPicture(characterId, "emblem", fd));
   const pick = async (f: File) => {
@@ -136,14 +142,79 @@ const Emblem: React.FC<{ characterId: number; url: string | null; canChange: boo
   );
 };
 
+/** Admins only: hand the character, deleted or not, to another player */
+const TransferButton: React.FC<{
+  characterId: number;
+  name: string;
+  ownerId: string | null;
+  onDone: () => void;
+}> = ({ characterId, name, ownerId, onDone }) => {
+  const e = useDict().editor;
+  const [open, setOpen] = useState(false);
+  const [players, setPlayers] = useState<{ id: string; name: string; email: string }[] | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const show = async () => {
+    setOpen(true);
+    setTo(null);
+    if (players) return;
+    const { data, error } = await listPlayers();
+    if (error) return toast.error(error);
+    setPlayers(data);
+  };
+  const confirm = async () => {
+    if (!to) return;
+    setBusy(true);
+    const { error } = await transferCharacter(characterId, to);
+    setBusy(false);
+    if (error) return toast.error(error);
+    toast.success(e.transferred(name, players?.find((p) => p.id === to)?.name ?? ""));
+    setOpen(false);
+    onDone();
+  };
+
+  return (
+    <>
+      <Button variant="dark" size="sm" onClick={show}>
+        {e.transfer}
+      </Button>
+      <Modal
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        tone="dark"
+        size="sm"
+        title={e.transferTitle(name)}
+        description={e.transferHint}
+        footer={
+          <Button size="sm" onClick={confirm} disabled={!to || busy}>
+            {e.transferConfirm}
+          </Button>
+        }
+      >
+        <SelectField
+          label={e.transferTo}
+          id="transfer-to"
+          value={to}
+          onChange={setTo}
+          none={e.transferPick}
+          options={(players ?? [])
+            .filter((p) => p.id !== ownerId)
+            .map((p) => ({
+              value: p.id,
+              label: p.name === p.email ? p.email : `${p.name} (${p.email})`,
+            }))}
+        />
+      </Modal>
+    </>
+  );
+};
+
 /** The character sheet: who they are and their pools on top, the rest in tabs */
 const CharacterSheetPage = ({ params }: PageProps<"/characters/[id]">) => {
   const characterId = Number(use(params).id);
   const { loading, sheet, reload } = useCharacterSheet(characterId);
-  const { data: levels, reload: reloadLevels } = useLoad(
-    async () => (await fetchLevelInfo([characterId]))[characterId],
-    [characterId],
-  );
+  const { data: levels, reload: reloadLevels } = useLoad(async () => (await fetchLevelInfo([characterId]))[characterId], [characterId]);
   const dict = useDict();
   const e = dict.editor;
   const lv = dict.levels;
@@ -161,7 +232,7 @@ const CharacterSheetPage = ({ params }: PageProps<"/characters/[id]">) => {
   if (loading) return <SkeletonCard />;
   if (!sheet) return <p>{e.errors.notFound}</p>;
 
-  const { rb, character, build, ownerName, isOwner } = sheet;
+  const { rb, character, build, ownerName, isOwner, isAdmin } = sheet;
   // The owner, or the DM of a campaign the character is in, can change its pictures
   const canDress = isOwner || (levels?.grantableIn.length ?? 0) > 0;
   // Granted levels not spent yet (> 0), or picks over after an undo (< 0)
@@ -214,7 +285,10 @@ const CharacterSheetPage = ({ params }: PageProps<"/characters/[id]">) => {
                 <span className="text-sm text-zinc-400">{dict.sheet.noClasses}</span>
               ) : (
                 classes.map((c) => (
-                  <span key={c.id} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-zinc-800/60 px-2 py-1 text-sm text-zinc-100">
+                  <span
+                    key={c.id}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-zinc-800/60 px-2 py-1 text-sm text-zinc-100"
+                  >
                     {c.name} <span className="font-semibold tabular-nums">{build.classes[c.id]}</span>
                     <MagicBadge magic={c.magic} />
                   </span>
@@ -245,6 +319,7 @@ const CharacterSheetPage = ({ params }: PageProps<"/characters/[id]">) => {
               <Link href={`/characters/${character.id}/print`} className={buttonClass("dark", "sm")}>
                 {e.printSheet}
               </Link>
+              {isAdmin && <TransferButton characterId={character.id} name={character.name} ownerId={character.owner} onDone={reload} />}
               {isOwner && (
                 <DeleteButton
                   what="character"
@@ -317,6 +392,7 @@ const CharacterSheetPage = ({ params }: PageProps<"/characters/[id]">) => {
           <div className="p-4 sm:p-6">
             {tab === "abilities" && <AbilitiesTab sheet={sheet} />}
             {tab === "gear" && <GearTab sheet={sheet} />}
+            {tab === "retinue" && <RetinueTab characterId={character.id} isOwner={isOwner} />}
             {tab === "background" && <BackgroundTab sheet={sheet} />}
             {tab === "story" && (
               <StoryTab
@@ -467,6 +543,74 @@ const GearTab: React.FC<{ sheet: CharacterSheet }> = ({ sheet }) => {
   );
 };
 
+// ----- Retinue: companions, units, networks, organizations, ritual items -----
+
+const RetinueTab: React.FC<{ characterId: number; isOwner: boolean }> = ({ characterId, isOwner }) => {
+  const t = useDict().sheet.assets;
+  const { data, reload } = useLoad(async () => {
+    const [assets, canManage] = await Promise.all([fetchAssets(characterId), canManageAssets(characterId)]);
+    return { assets, canManage };
+  }, [characterId]);
+  if (!data) return <SkeletonCard />;
+  const { assets, canManage } = data;
+  const remove = async (a: CharacterAsset) => {
+    if (!window.confirm(t.removeConfirm(assetName(a.body)))) return;
+    const { error } = await removeAsset(a.id);
+    if (error) return toast.error(error);
+    reload();
+  };
+  const kinds = ASSET_KINDS.filter((k) => assets.some((a) => assetKind(a) === k));
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-prose text-sm text-zinc-400">{t.intro}</p>
+        {canManage && (
+          <Link href={`/characters/${characterId}/retinue/new`} className={buttonClass("primary", "sm")}>
+            {t.add}
+          </Link>
+        )}
+      </div>
+      {assets.length === 0 && <p className="text-sm text-zinc-500">{t.none}</p>}
+      {kinds.map((k) => (
+        <Block key={k} title={t.kinds[k]}>
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+            {assets
+              .filter((a) => assetKind(a) === k)
+              .map((a) => (
+                <AssetCard
+                  key={a.id}
+                  asset={a}
+                  editable={isOwner || canManage}
+                  className="self-start"
+                  actions={
+                    (canManage || (isOwner && a.nicknamable)) && (
+                      <>
+                        {(a.nicknamable || a.nickname) && (isOwner || canManage) && (
+                          <NicknameButton key={a.nickname} asset={a} tone="dark" onSaved={reload} />
+                        )}
+                        {canManage && (
+                          <>
+                            <Link href={`/characters/${characterId}/retinue/${a.id}`} className={buttonClass("dark", "sm")}>
+                              {t.edit}
+                            </Link>
+                            <Button variant="dark-ghost" size="sm" onClick={() => remove(a)}>
+                              {t.remove}
+                            </Button>
+                          </>
+                        )}
+                      </>
+                    )
+                  }
+                />
+              ))}
+          </div>
+        </Block>
+      ))}
+    </div>
+  );
+};
+
 // ----- Background: occupation, fortunes, languages, clothes -----
 
 const BackgroundTab: React.FC<{ sheet: CharacterSheet }> = ({ sheet }) => {
@@ -475,7 +619,9 @@ const BackgroundTab: React.FC<{ sheet: CharacterSheet }> = ({ sheet }) => {
   const { rb, build, character } = sheet;
   const background = rb.backgrounds.find((b) => b.id === build.backgroundId);
   const variant = backgroundVariant(rb, build);
-  const languages = [...freeLanguages(rb, build), ...build.languages].map((id) => rb.languages.find((l) => l.id === id)).filter((l) => l !== undefined);
+  const languages = [...freeLanguages(rb, build), ...build.languages]
+    .map((id) => rb.languages.find((l) => l.id === id))
+    .filter((l) => l !== undefined);
 
   return (
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
@@ -515,7 +661,9 @@ const BackgroundTab: React.FC<{ sheet: CharacterSheet }> = ({ sheet }) => {
           </div>
         </Block>
         <Block title={t.cc.clothes}>
-          <p className="whitespace-pre-line text-sm text-zinc-300">{character.clothes || <span className="text-zinc-500">{t.cc.nothingWritten}</span>}</p>
+          <p className="whitespace-pre-line text-sm text-zinc-300">
+            {character.clothes || <span className="text-zinc-500">{t.cc.nothingWritten}</span>}
+          </p>
         </Block>
       </div>
     </div>
@@ -524,7 +672,10 @@ const BackgroundTab: React.FC<{ sheet: CharacterSheet }> = ({ sheet }) => {
 
 // ----- Story: personality, traits, backstory, level history -----
 
-const StoryTab: React.FC<{ sheet: CharacterSheet; history: React.ReactNode }> = ({ sheet, history }) => {
+const StoryTab: React.FC<{
+  sheet: CharacterSheet;
+  history: React.ReactNode;
+}> = ({ sheet, history }) => {
   const t = useDict();
   const { rb, build, character } = sheet;
   const traits = rb.traits.filter((x) => build.traitIds.includes(x.id));

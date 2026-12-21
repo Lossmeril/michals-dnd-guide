@@ -14,6 +14,56 @@ export type Database = {
   }
   public: {
     Tables: {
+      character_assets: {
+        Row: {
+          body: string
+          character_id: number
+          created_at: string
+          created_by: string | null
+          id: number
+          kind: string
+          nickname: string | null
+          nicknamable: boolean
+          sort: number
+          state: Json
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          character_id: number
+          created_at?: string
+          created_by?: string | null
+          id?: never
+          kind: string
+          nickname?: string | null
+          nicknamable?: boolean
+          sort?: number
+          state?: Json
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          character_id?: number
+          created_at?: string
+          created_by?: string | null
+          id?: never
+          kind?: string
+          nickname?: string | null
+          nicknamable?: boolean
+          sort?: number
+          state?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_assets_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       backgrounds: {
         Row: {
           archetypes: string | null
@@ -240,6 +290,7 @@ export type Database = {
           id: number
           image_url: string | null
           map_id: number | null
+          map_moves: string
           name: string | null
         }
         Insert: {
@@ -248,6 +299,7 @@ export type Database = {
           id?: number
           image_url?: string | null
           map_id?: number | null
+          map_moves?: string
           name?: string | null
         }
         Update: {
@@ -256,6 +308,7 @@ export type Database = {
           id?: number
           image_url?: string | null
           map_id?: number | null
+          map_moves?: string
           name?: string | null
         }
         Relationships: [
@@ -820,6 +873,7 @@ export type Database = {
           name: string
           sort: number
           stat_block: string | null
+          wiki_entry_id: number | null
         }
         Insert: {
           category_id: string
@@ -829,6 +883,7 @@ export type Database = {
           name: string
           sort?: number
           stat_block?: string | null
+          wiki_entry_id?: number | null
         }
         Update: {
           category_id?: string
@@ -838,8 +893,16 @@ export type Database = {
           name?: string
           sort?: number
           stat_block?: string | null
+          wiki_entry_id?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "creatures_wiki_entry_id_fkey"
+            columns: ["wiki_entry_id"]
+            isOneToOne: true
+            referencedRelation: "wiki_entries"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "creatures_category_id_fkey"
             columns: ["category_id"]
@@ -1165,6 +1228,7 @@ export type Database = {
           map_id: number
           name: string
           size: number
+          speed: number
           x: number
           y: number
         }
@@ -1179,6 +1243,7 @@ export type Database = {
           map_id: number
           name: string
           size?: number
+          speed?: number
           x: number
           y: number
         }
@@ -1193,6 +1258,58 @@ export type Database = {
           map_id?: number
           name?: string
           size?: number
+          speed?: number
+          x?: number
+          y?: number
+        }
+        Relationships: []
+      }
+      map_templates: {
+        Row: {
+          angle: number
+          campaign_id: number
+          color: string
+          created_at: string
+          id: number
+          label: string | null
+          map_id: number
+          owner: string
+          secret: boolean
+          shape: string
+          size: number
+          width: number
+          x: number
+          y: number
+        }
+        Insert: {
+          angle?: number
+          campaign_id: number
+          color?: string
+          created_at?: string
+          id?: never
+          label?: string | null
+          map_id: number
+          owner?: string
+          secret?: boolean
+          shape: string
+          size: number
+          width?: number
+          x: number
+          y: number
+        }
+        Update: {
+          angle?: number
+          campaign_id?: number
+          color?: string
+          created_at?: string
+          id?: never
+          label?: string | null
+          map_id?: number
+          owner?: string
+          secret?: boolean
+          shape?: string
+          size?: number
+          width?: number
           x?: number
           y?: number
         }
@@ -1679,6 +1796,7 @@ export type Database = {
         Row: {
           created_at: string
           dm: string
+          holds_bestiary: boolean
           icon_url: string | null
           id: number
           name: string
@@ -1688,6 +1806,7 @@ export type Database = {
         Insert: {
           created_at?: string
           dm?: string
+          holds_bestiary?: boolean
           icon_url?: string | null
           id?: never
           name: string
@@ -1696,6 +1815,7 @@ export type Database = {
         Update: {
           created_at?: string
           dm?: string
+          holds_bestiary?: boolean
           icon_url?: string | null
           id?: never
           name?: string
@@ -1958,6 +2078,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      set_asset_nickname: { Args: { p_asset_id: number; p_nickname: string }; Returns: undefined }
+      set_asset_state: { Args: { p_asset_id: number; p_state: Json }; Returns: undefined }
+      dms_character: { Args: { cid: number }; Returns: boolean }
       can_read_wiki_entry: { Args: { eid: number }; Returns: boolean }
       runs_adventure: { Args: { aid: number }; Returns: boolean }
       runs_entry: { Args: { eid: number }; Returns: boolean }
@@ -2015,6 +2138,10 @@ export type Database = {
       }
       delete_character: { Args: { p_character_id: number }; Returns: undefined }
       restore_character: { Args: { p_character_id: number }; Returns: undefined }
+      transfer_character: {
+        Args: { p_character_id: number; p_new_owner: string }
+        Returns: undefined
+      }
       set_campaign_character: {
         Args: { p_campaign_id: number; p_character_id: number | null }
         Returns: undefined

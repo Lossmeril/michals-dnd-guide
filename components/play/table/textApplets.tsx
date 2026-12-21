@@ -12,6 +12,8 @@ import { twMerge } from "tailwind-merge";
 import MarkdownText from "@/components/ui/markdownText";
 import { fetchCampaignNotes, type CampaignNote } from "@/lib/endpoints/play";
 import { fetchCampaignWiki } from "@/lib/endpoints/wiki";
+import { fetchCampaignAssets } from "@/lib/endpoints/character_assets";
+import AssetCard from "../assetCard";
 import type { KnownEntry } from "@/lib/rules/wiki";
 import { EntryExtras } from "../knowledgePages";
 import { useDict } from "@/lib/i18n/client";
@@ -294,4 +296,53 @@ export const WikiProvider: React.FC<{ campaignId: number; children: React.ReactN
     };
   }, [campaignId]);
   return <Wiki.Provider value={entries}>{children}</Wiki.Provider>;
+};
+
+// The retinue of the characters at the table: companions, units, networks,
+// organizations and ritual items, each as its journal page in an applet.
+// Anyone in the campaign reads them; a change reloads the list.
+// -----------------------------------------------------------------------------
+
+export type TableAsset = Awaited<ReturnType<typeof fetchCampaignAssets>>[number];
+const Retinue = createContext<TableAsset[]>([]);
+export const useCampaignRetinue = () => useContext(Retinue);
+
+export const RetinueProvider: React.FC<{ campaignId: number; children: React.ReactNode }> = ({ campaignId, children }) => {
+  const [assets, setAssets] = useState<TableAsset[]>([]);
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const reload = () =>
+      fetchCampaignAssets(campaignId).then(
+        (list) => alive && setAssets(list),
+        () => {},
+      );
+    reload();
+    const later = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(reload, 600);
+    };
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`table-retinue:${campaignId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "character_assets" }, later)
+      .on("postgres_changes", { event: "*", schema: "public", table: "campaign_players", filter: `campaign_id=eq.${campaignId}` }, later)
+      .subscribe();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [campaignId]);
+  return <Retinue.Provider value={assets}>{children}</Retinue.Provider>;
+};
+
+export const RetinueApplet: React.FC<{ asset: TableAsset | undefined }> = ({ asset }) => {
+  const dict = useDict();
+  if (!asset) return <p className="p-3 text-xs italic text-zinc-500">{dict.play.table.retinue.gone}</p>;
+  return (
+    <div className="h-full overflow-y-auto overscroll-contain">
+      <AssetCard key={asset.id} asset={asset} editable={asset.canPlay} characterName={asset.characterName} bare />
+    </div>
+  );
 };

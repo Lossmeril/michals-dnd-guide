@@ -1,15 +1,23 @@
 "use client";
 
 // The map tab at the table: the map the DM shows, with its tokens, live for
-// everyone. Anyone can drag a token; the DM picks the map from the library,
-// opens it in the editor, lays tokens (the party's characters and creatures)
-// and changes or removes them.
+// everyone. The DM picks the map from the library, opens it in the editor,
+// lays tokens (the party's characters and creatures), changes or removes them,
+// and decides who may move them (everyone, players only their own character,
+// or only the DM). A chosen token shows its walking and running reach.
+// Anyone lays spell templates; whoever laid one, or the DM, moves, changes or
+// removes it, and the DM can lay secret ones.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   FaBookOpen,
   FaCompress,
+  FaLock,
+  FaLockOpen,
+  FaShapes,
+  FaPersonWalking,
+  FaUserLock,
   FaEye,
   FaEyeSlash,
   FaMagnifyingGlassMinus,
@@ -24,8 +32,17 @@ import { twMerge } from "tailwind-merge";
 import { createClient } from "@/utils/supabase/client";
 import { useDict } from "@/lib/i18n/client";
 import {
+  addTemplate,
   addToken,
+  changeTemplate,
   changeToken,
+  clearTemplates,
+  fetchTemplates,
+  type MapMoves,
+  removeTemplate,
+  setMapMoves,
+  type TemplatePatch,
+  type TemplateRow,
   fetchFog,
   fetchMap,
   fetchShownMap,
@@ -42,9 +59,10 @@ import {
 } from "@/lib/endpoints/maps";
 import { readWalls, snapToken, TOKEN_COLOURS } from "@/lib/rules/maps";
 import { addFogOp, readFogOps, type FogOp } from "@/lib/rules/fog";
+import { readShape, TEMPLATE_COLOURS, TEMPLATE_SHAPES, type Template } from "@/lib/rules/templates";
 import { useParty } from "../table/situation";
 import { prepareImage } from "@/lib/hooks/useImageUpload";
-import MapCanvas, { type CanvasApi, type CanvasFog } from "./mapCanvas";
+import MapCanvas, { type CanvasApi, type CanvasFog, type CanvasTemplate, type TemplateDraft } from "./mapCanvas";
 import MapEditor from "./mapEditor";
 import MapLibrary from "./mapLibrary";
 
@@ -65,6 +83,18 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
   const party = useParty();
   const [map, setMap] = useState<MapRow | null>(null);
   const [tokens, setTokens] = useState<Token[]>([]);
+  // Who moves tokens, who I am and which characters are mine (for "own")
+  const [moves, setMoves] = useState<MapMoves>("all");
+  const [me, setMe] = useState<string | null>(null);
+  const [mine, setMine] = useState<Set<number>>(new Set());
+  // Templates, the one chosen, and the template tool (its shape, width and colour)
+  const [templates, setTemplates] = useState<TemplateRow[]>([]);
+  const [chosenTemplate, setChosenTemplate] = useState<number | null>(null);
+  const [templating, setTemplating] = useState(false);
+  const [draft, setDraft] = useState<TemplateDraft>({ shape: "circle", width: 1, color: TEMPLATE_COLOURS[0] });
+  const [secretDraft, setSecretDraft] = useState(false);
+  const [showReach, setShowReach] = useState(true);
+  const templateSaving = useRef(new Set<number>());
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [library, setLibrary] = useState(false);
@@ -91,8 +121,12 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
     mapRef.current = m;
     setMap(m);
     setSelected(null);
-    const [tk, fg] = m ? await Promise.all([fetchTokens(campaignId, m.id), fetchFog(campaignId, m.id)]) : [[], null];
+    setChosenTemplate(null);
+    const [tk, fg, tp] = m
+      ? await Promise.all([fetchTokens(campaignId, m.id), fetchFog(campaignId, m.id), fetchTemplates(campaignId, m.id)])
+      : [[], null, []];
     setTokens(tk);
+    setTemplates(tp);
     fogRef.current = fogOf(fg);
     setFog(fogRef.current);
   };
@@ -116,15 +150,29 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
 
   useEffect(() => {
     let live = true;
+    const supabase = createClient();
+    supabase.auth.getUser().then(async ({ data }) => {
+      const uid = data.user?.id ?? null;
+      if (!live || !uid) return;
+      setMe(uid);
+      const { data: own } = await supabase.from("characters").select("id").eq("owner", uid);
+      if (live) setMine(new Set((own ?? []).map((c) => c.id)));
+    });
     fetchShownMap(campaignId)
-      .then((m) => (live ? load(m) : undefined))
+      .then((shown) => {
+        if (!live) return;
+        setMoves(shown.moves);
+        return load(shown.map);
+      })
       .catch((e) => live && toast.error(e instanceof Error ? `${t.loadFailed} ${e.message}` : t.loadFailed))
       .finally(() => live && setLoaded(true));
 
     const channel = createClient()
       .channel(`map-${campaignId}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaignId}` }, (e) => {
-        const id = (e.new as { map_id: number | null }).map_id;
+        const row = e.new as { map_id: number | null; map_moves?: MapMoves };
+        if (row.map_moves) setMoves(row.map_moves);
+        const id = row.map_id;
         if (id === (mapRef.current?.id ?? null)) return;
         (id ? fetchMap(id) : Promise.resolve(null)).then((m) => (live ? load(m) : undefined)).catch(() => {});
       })
@@ -143,6 +191,17 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
         const row = e.new as Token;
         if (row.map_id !== mapRef.current?.id || moving.current.has(row.id)) return;
         setTokens((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "map_templates", filter: `campaign_id=eq.${campaignId}` }, (e) => {
+        if (e.eventType === "DELETE") {
+          // With row security, a deletion only carries the id
+          const id = (e.old as { id: number }).id;
+          setTemplates((ts) => ts.filter((x) => x.id !== id));
+          return;
+        }
+        const row = e.new as TemplateRow;
+        if (row.map_id !== mapRef.current?.id || templateSaving.current.has(row.id)) return;
+        setTemplates((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "map_fog", filter: `campaign_id=eq.${campaignId}` }, (e) => {
         if (e.eventType === "DELETE") {
@@ -179,7 +238,7 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
 
   const grid = map ? { size: map.grid_size, x: map.grid_x, y: map.grid_y } : { size: 70, x: 0, y: 0 };
 
-  const lay = async (token: Pick<Token, "name" | "kind" | "color" | "size" | "image_url" | "character_id">) => {
+  const lay = async (token: Pick<Token, "name" | "kind" | "color" | "size" | "image_url" | "character_id" | "speed">) => {
     if (!map) return;
     const c = canvas.current?.centre() ?? { x: map.width / 2, y: map.height / 2 };
     // A little apart from what's already in the middle
@@ -227,6 +286,88 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
 
   const chosen = tokens.find((tk) => tk.id === selected) ?? null;
 
+  // Templates ---------------------------------------------------------------
+  const layTemplate = async (tp: Template) => {
+    if (!map) return;
+    try {
+      const row = await addTemplate({
+        campaign_id: campaignId,
+        map_id: map.id,
+        shape: tp.shape,
+        x: tp.x,
+        y: tp.y,
+        angle: tp.angle,
+        size: tp.size,
+        width: tp.width,
+        color: draft.color,
+        label: null,
+        secret: isDm && secretDraft,
+      });
+      setTemplates((ts) => (ts.some((x) => x.id === row.id) ? ts : [...ts, row]));
+      setChosenTemplate(row.id);
+    } catch (e) {
+      failed(e);
+    }
+  };
+  const editTemplate = (id: number, patch: TemplatePatch) => {
+    const before = templates.find((x) => x.id === id);
+    setTemplates((ts) => ts.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    templateSaving.current.add(id);
+    changeTemplate(id, patch)
+      .catch((e) => {
+        if (before) setTemplates((ts) => ts.map((x) => (x.id === id ? before : x)));
+        failed(e);
+      })
+      .finally(() => templateSaving.current.delete(id));
+  };
+  const dropTemplate = async (id: number) => {
+    setTemplates((ts) => ts.filter((x) => x.id !== id));
+    setChosenTemplate(null);
+    try {
+      await removeTemplate(id);
+    } catch (e) {
+      failed(e);
+    }
+  };
+  const clearAllTemplates = async () => {
+    if (!map || !window.confirm(t.templates.clearConfirm)) return;
+    setTemplates([]);
+    setChosenTemplate(null);
+    try {
+      await clearTemplates(campaignId, map.id);
+    } catch (e) {
+      failed(e);
+    }
+  };
+  const changeMoves = async (next: MapMoves) => {
+    const before = moves;
+    setMoves(next);
+    try {
+      await setMapMoves(campaignId, next);
+    } catch (e) {
+      setMoves(before);
+      failed(e);
+    }
+  };
+  const canvasTemplates: CanvasTemplate[] = useMemo(
+    () =>
+      templates.map((tp) => ({
+        id: tp.id,
+        shape: readShape(tp.shape),
+        x: tp.x,
+        y: tp.y,
+        angle: tp.angle,
+        size: tp.size,
+        width: tp.width,
+        color: tp.color,
+        label: tp.label,
+        secret: tp.secret,
+        editable: isDm || tp.owner === me,
+      })),
+    [templates, isDm, me],
+  );
+  const pickedTemplate = templates.find((x) => x.id === chosenTemplate) ?? null;
+
   // Kept the same between renders, so panning doesn't redraw the fog or work out sight again
   const mapWalls = map?.walls;
   const walls = useMemo(() => readWalls(mapWalls), [mapWalls]);
@@ -240,9 +381,11 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
         x: tk.x,
         y: tk.y,
         size: tk.size,
+        speed: tk.speed,
         character: tk.kind === "character",
+        movable: isDm || moves === "all" || (moves === "own" && tk.character_id !== null && mine.has(tk.character_id)),
       })),
-    [tokens],
+    [tokens, isDm, moves, mine],
   );
 
   const fogOn = !!fog?.enabled;
@@ -270,13 +413,20 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
           walls={walls}
           showWalls={isDm && showWalls}
           tokens={canvasTokens}
-          canMove
+          canMove={false}
           onMove={move}
           selected={selected}
           onSelect={setSelected}
           fog={canvasFog}
-          tool={isDm && fogOn && paint ? paint : "pan"}
+          tool={templating ? "template" : isDm && fogOn && paint ? paint : "pan"}
           onPaint={(op) => changeFog({ ops: addFogOp(fogRef.current?.ops ?? [], op) })}
+          showReach={showReach}
+          templates={canvasTemplates}
+          selectedTemplate={chosenTemplate}
+          onSelectTemplate={setChosenTemplate}
+          onTemplateChange={editTemplate}
+          draft={templating ? draft : null}
+          onTemplate={layTemplate}
         />
       ) : (
         loaded && (
@@ -307,6 +457,7 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
               setAdding(!adding);
               setFogPanel(false);
               setPaint(null);
+              setTemplating(false);
             }}
             aria-expanded={adding}
           >
@@ -322,11 +473,28 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
             onClick={() => {
               setFogPanel(!fogPanel);
               setAdding(false);
+              setTemplating(false);
               if (fogPanel) setPaint(null);
             }}
           >
             <GiFog /> <span className="hidden sm:inline">{t.fog.title}</span>
           </button>
+          <label className={twMerge(toolButton, "relative cursor-pointer", moves !== "all" && "text-amber-300")} title={t.moves.title}>
+            {moves === "none" ? <FaLock /> : moves === "own" ? <FaUserLock /> : <FaLockOpen />}
+            <span className="hidden sm:inline">{t.moves[moves]}</span>
+            <select
+              value={moves}
+              onChange={(e) => changeMoves(e.target.value as MapMoves)}
+              aria-label={t.moves.title}
+              className="absolute inset-0 cursor-pointer opacity-0"
+            >
+              {(["all", "own", "none"] as const).map((m) => (
+                <option key={m} value={m}>
+                  {t.moves[m]}
+                </option>
+              ))}
+            </select>
+          </label>
           {/* The DM's alone: players never get this button */}
           {fogOn && (
             <button
@@ -362,15 +530,49 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
       {isDm && map && adding && (
         <AddTokens
           onClose={() => setAdding(false)}
-          characters={(party?.members ?? []).map((m) => ({ id: m.seat.characterId, name: m.character.name, image: m.character.image_url }))}
+          characters={(party?.members ?? []).map((m) => ({
+            id: m.seat.characterId,
+            name: m.character.name,
+            image: m.character.image_url,
+            speed: party?.rb?.races.find((r) => r.id === m.build.raceId)?.speed ?? 6,
+          }))}
           onMap={(id) => tokens.some((tk) => tk.character_id === id)}
           onAdd={lay}
         />
       )}
 
-      {/* Zoom, for everyone */}
+      {/* Templates and reach, and zoom, for everyone */}
       {map && (
         <div className={twMerge("absolute top-3 right-3 flex gap-1", floating)}>
+          {!isDm && moves !== "all" && (
+            <span className={twMerge(toolButton, "cursor-default text-amber-300 hover:bg-transparent hover:text-amber-300")} title={t.moves[moves]}>
+              {moves === "none" ? <FaLock /> : <FaUserLock />}
+              <span className="hidden lg:inline">{t.moves.playerNotice[moves]}</span>
+            </span>
+          )}
+          <button
+            type="button"
+            className={twMerge(toolButton, templating && "bg-zinc-800 text-orange-300")}
+            aria-pressed={templating}
+            onClick={() => {
+              setTemplating(!templating);
+              setAdding(false);
+              setFogPanel(false);
+              setPaint(null);
+            }}
+            title={t.templates.title}
+          >
+            <FaShapes /> <span className="hidden sm:inline">{t.templates.title}</span>
+          </button>
+          <button
+            type="button"
+            className={twMerge(toolButton, showReach && "text-sky-300")}
+            aria-pressed={showReach}
+            onClick={() => setShowReach(!showReach)}
+            title={t.reach.hint}
+          >
+            <FaPersonWalking /> <span className="hidden sm:inline">{t.reach.title}</span>
+          </button>
           <button type="button" className={toolButton} onClick={() => canvas.current?.zoom(1 / 1.25)} title={t.zoomOut} aria-label={t.zoomOut}>
             <FaMagnifyingGlassMinus />
           </button>
@@ -383,8 +585,48 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
         </div>
       )}
 
+      {/* The template tool */}
+      {map && templating && (
+        <TemplateTool
+          draft={draft}
+          onDraft={setDraft}
+          isDm={isDm}
+          secret={secretDraft}
+          onSecret={setSecretDraft}
+          count={templates.length}
+          onClearAll={isDm ? clearAllTemplates : undefined}
+          onClose={() => setTemplating(false)}
+        />
+      )}
+
+      {/* The chosen template */}
+      {map && pickedTemplate && (
+        <TemplateCard
+          key={pickedTemplate.id}
+          template={pickedTemplate}
+          editable={isDm || pickedTemplate.owner === me}
+          isDm={isDm}
+          onChange={(patch) => editTemplate(pickedTemplate.id, patch)}
+          onRemove={() => dropTemplate(pickedTemplate.id)}
+          onClose={() => setChosenTemplate(null)}
+        />
+      )}
+
+      {/* The chosen token, for players: how far it goes */}
+      {!isDm && chosen && !pickedTemplate && (
+        <div className="absolute bottom-3 left-3 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-sm font-semibold text-zinc-100">{chosen.name}</span>
+            <button type="button" onClick={() => setSelected(null)} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+              <FaXmark className="mx-auto" />
+            </button>
+          </div>
+          <span className="text-xs text-zinc-400">{t.reach.line(chosen.speed)}</span>
+        </div>
+      )}
+
       {/* The chosen token, for the DM to change */}
-      {isDm && chosen && (
+      {isDm && chosen && !pickedTemplate && (
         <div className="absolute bottom-3 left-3 flex w-72 flex-col gap-3 rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t.selected}</span>
@@ -415,6 +657,26 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
                 </option>
               ))}
             </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm text-zinc-300">
+            <span className="flex-1">
+              {t.speed}
+              <span className="block text-xs text-zinc-500">{t.reach.line(chosen.speed)}</span>
+            </span>
+            <input
+              key={`speed-${chosen.id}`}
+              type="number"
+              min={0}
+              max={60}
+              step={1}
+              defaultValue={chosen.speed}
+              onBlur={(e) => {
+                const v = Math.max(0, Math.min(60, Number(e.target.value) || 0));
+                if (v !== chosen.speed) change(chosen.id, { speed: v });
+              }}
+              aria-label={t.speed}
+              className="h-8 w-16 rounded-lg border border-line bg-zinc-950 px-2 text-sm text-zinc-100"
+            />
           </label>
           <TokenPicture
             value={chosen.image_url}
@@ -525,9 +787,14 @@ const TokenPicture: React.FC<{
   );
 };
 
-const Swatches: React.FC<{ value: string; onChange: (c: string) => void; label: string }> = ({ value, onChange, label }) => (
+const Swatches: React.FC<{ value: string; onChange: (c: string) => void; label: string; colours?: string[] }> = ({
+  value,
+  onChange,
+  label,
+  colours = TOKEN_COLOURS,
+}) => (
   <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
-    {TOKEN_COLOURS.map((c) => (
+    {colours.map((c) => (
       <button
         key={c}
         type="button"
@@ -647,15 +914,16 @@ const FogPanel: React.FC<{
 /** The DM's token tray: the party's characters, and creatures by name */
 const AddTokens: React.FC<{
   onClose: () => void;
-  characters: { id: number; name: string; image: string | null }[];
+  characters: { id: number; name: string; image: string | null; speed: number }[];
   onMap: (characterId: number) => boolean;
-  onAdd: (token: Pick<Token, "name" | "kind" | "color" | "size" | "image_url" | "character_id">) => void;
+  onAdd: (token: Pick<Token, "name" | "kind" | "color" | "size" | "image_url" | "character_id" | "speed">) => void;
 }> = ({ onClose, characters, onMap, onAdd }) => {
   const t = useDict().play.map;
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"enemy" | "neutral">("enemy");
   const [color, setColor] = useState(TOKEN_COLOURS[0]);
   const [size, setSize] = useState(1);
+  const [speed, setSpeed] = useState(6);
   const [image, setImage] = useState<string | null>(null);
   return (
     <div className="absolute top-16 left-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
@@ -676,7 +944,7 @@ const AddTokens: React.FC<{
                 key={c.id}
                 type="button"
                 disabled={there}
-                onClick={() => onAdd({ name: c.name, kind: "character", color: "#2563eb", size: 1, image_url: c.image, character_id: c.id })}
+                onClick={() => onAdd({ name: c.name, kind: "character", color: "#2563eb", size: 1, image_url: c.image, character_id: c.id, speed: c.speed })}
                 className="flex h-10 items-center justify-start gap-2.5 rounded-lg border border-line bg-transparent px-2 text-left text-sm font-normal text-zinc-200 hover:bg-zinc-800"
               >
                 {c.image ? (
@@ -699,7 +967,7 @@ const AddTokens: React.FC<{
           e.preventDefault();
           const n = name.trim().slice(0, 80);
           if (!n) return;
-          onAdd({ name: n, kind, color, size, image_url: image, character_id: null });
+          onAdd({ name: n, kind, color, size, image_url: image, character_id: null, speed });
           setName("");
           setImage(null);
         }}
@@ -726,12 +994,162 @@ const AddTokens: React.FC<{
             ))}
           </select>
         </div>
+        <label className="flex items-center gap-2 text-sm text-zinc-300">
+          <span className="flex-1">{t.speed}</span>
+          <input
+            type="number"
+            min={0}
+            max={60}
+            value={speed}
+            onChange={(e) => setSpeed(Math.max(0, Math.min(60, Number(e.target.value) || 0)))}
+            aria-label={t.speed}
+            className="h-8 w-16 rounded-lg border border-line bg-zinc-950 px-2 text-sm text-zinc-100"
+          />
+        </label>
         <TokenPicture value={image} color={color} onChange={setImage} />
         <Swatches value={color} onChange={setColor} label={t.colour} />
         <button type="submit" disabled={!name.trim()} className="h-9 rounded-lg bg-dnd-red text-sm font-semibold text-white hover:bg-dnd-red-dark">
           {t.add}
         </button>
       </form>
+    </div>
+  );
+};
+
+const panelBox = "absolute bottom-3 left-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg";
+const sectionLabel = "text-[11px] font-semibold uppercase tracking-wider text-zinc-500";
+
+/** A number in squares, with − and + */
+const SquaresStepper: React.FC<{ label: string; value: number; onChange: (v: number) => void; min?: number; max?: number }> = ({
+  label,
+  value,
+  onChange,
+  min = 1,
+  max = 200,
+}) => (
+  <div className="flex items-center gap-2 text-sm text-zinc-300">
+    <span className="flex-1">{label}</span>
+    <button type="button" aria-label={`${label} −`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} className="h-7 w-7 rounded-lg bg-zinc-800 p-0 text-zinc-300 hover:bg-zinc-700">
+      −
+    </button>
+    <span className="w-12 text-center text-xs tabular-nums">{value} m</span>
+    <button type="button" aria-label={`${label} +`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} className="h-7 w-7 rounded-lg bg-zinc-800 p-0 text-zinc-300 hover:bg-zinc-700">
+      +
+    </button>
+  </div>
+);
+
+/** The template tool: which shape the next drag draws, a line's width, the colour */
+const TemplateTool: React.FC<{
+  draft: TemplateDraft;
+  onDraft: (d: TemplateDraft) => void;
+  isDm: boolean;
+  secret: boolean;
+  onSecret: (v: boolean) => void;
+  count: number;
+  onClearAll?: () => void;
+  onClose: () => void;
+}> = ({ draft, onDraft, isDm, secret, onSecret, count, onClearAll, onClose }) => {
+  const t = useDict().play.map;
+  const tt = t.templates;
+  return (
+    <div className="absolute top-16 right-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+      <div className="flex items-center">
+        <h3 className="text-sm font-semibold text-zinc-100">{tt.title}</h3>
+        <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+          <FaXmark className="mx-auto" />
+        </button>
+      </div>
+      <p className="text-xs text-zinc-400">{tt.hint}</p>
+      <div className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-zinc-950/50 p-1">
+        {TEMPLATE_SHAPES.map((shape) => (
+          <button
+            key={shape}
+            type="button"
+            aria-pressed={draft.shape === shape}
+            onClick={() => onDraft({ ...draft, shape })}
+            className={twMerge(
+              "flex h-12 flex-col items-center justify-center gap-0.5 rounded-lg bg-transparent p-0 text-[10px] font-semibold text-zinc-300 hover:bg-zinc-800",
+              draft.shape === shape && "bg-zinc-100 text-zinc-900 hover:bg-white",
+            )}
+          >
+            <ShapeIcon shape={shape} />
+            {tt.shapes[shape]}
+          </button>
+        ))}
+      </div>
+      {draft.shape === "line" && (
+        <SquaresStepper label={tt.width} value={draft.width} onChange={(width) => onDraft({ ...draft, width })} max={50} />
+      )}
+      <Swatches value={draft.color} onChange={(color) => onDraft({ ...draft, color })} label={t.colour} colours={TEMPLATE_COLOURS} />
+      {isDm && <Toggle checked={secret} onChange={onSecret} label={tt.secret} hint={tt.secretHint} />}
+      {onClearAll && count > 0 && (
+        <button type="button" onClick={onClearAll} className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:border-red-500/60 hover:text-red-400">
+          <FaTrash /> {tt.clearAll(count)}
+        </button>
+      )}
+    </div>
+  );
+};
+
+const ShapeIcon: React.FC<{ shape: Template["shape"] }> = ({ shape }) => (
+  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" fillOpacity={0.25} stroke="currentColor" strokeWidth={2} aria-hidden>
+    {shape === "circle" && <circle cx={12} cy={12} r={8} />}
+    {shape === "cone" && <path d="M3 12 L21 3 L21 21 Z" />}
+    {shape === "line" && <rect x={2} y={9} width={20} height={6} />}
+    {shape === "square" && <rect x={4} y={4} width={16} height={16} />}
+  </svg>
+);
+
+/** A chosen template: its size, a line's width, colour, label and secrecy, or remove it */
+const TemplateCard: React.FC<{
+  template: TemplateRow;
+  editable: boolean;
+  isDm: boolean;
+  onChange: (patch: TemplatePatch) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}> = ({ template, editable, isDm, onChange, onRemove, onClose }) => {
+  const t = useDict().play.map;
+  const tt = t.templates;
+  const shape = readShape(template.shape);
+  const sizeLabel = shape === "circle" ? tt.radius : shape === "square" ? tt.side : tt.length;
+  return (
+    <div className={panelBox}>
+      <div className="flex items-center gap-2">
+        <span className={sectionLabel}>{tt.shapes[shape]}</span>
+        {template.secret && <span className="text-[11px] font-semibold text-sky-300">{tt.secret}</span>}
+        <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+          <FaXmark className="mx-auto" />
+        </button>
+      </div>
+      {editable ? (
+        <>
+          <input
+            defaultValue={template.label ?? ""}
+            placeholder={tt.label}
+            aria-label={tt.label}
+            maxLength={60}
+            onBlur={(e) => {
+              const label = e.target.value.trim().slice(0, 60) || null;
+              if (label !== template.label) onChange({ label });
+            }}
+            className="h-9 rounded-lg border border-line bg-zinc-950 px-2.5 text-sm text-zinc-100"
+          />
+          <SquaresStepper label={sizeLabel} value={template.size} onChange={(size) => onChange({ size })} />
+          {shape === "line" && <SquaresStepper label={tt.width} value={template.width} onChange={(width) => onChange({ width })} max={50} />}
+          <Swatches value={template.color} onChange={(color) => onChange({ color })} label={t.colour} colours={TEMPLATE_COLOURS} />
+          {isDm && <Toggle checked={template.secret} onChange={(secret) => onChange({ secret })} label={tt.secret} hint={tt.secretHint} />}
+          <p className="text-xs text-zinc-500">{tt.dragHint}</p>
+          <button type="button" onClick={onRemove} className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:border-red-500/60 hover:text-red-400">
+            <FaTrash /> {tt.remove}
+          </button>
+        </>
+      ) : (
+        <p className="text-sm text-zinc-300">
+          {[template.label, `${sizeLabel} ${template.size} m`, shape === "line" && `${tt.width} ${template.width} m`].filter(Boolean).join(" · ")}
+        </p>
+      )}
     </div>
   );
 };

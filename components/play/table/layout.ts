@@ -32,7 +32,15 @@ export type NoteApplet = `note:${number}`;
 export type WikiApplet = `wiki:${number}`;
 /** A wiki entry's stat block in play, the DM's only, `stat:<entry id>` */
 export type StatApplet = `stat:${number}`;
-export type AppletId = FixedApplet | `${CharacterKind}:${number}` | NoteApplet | WikiApplet | StatApplet;
+/** A character's companion, unit, network, organization or ritual item, `asset:<asset id>` */
+export type AssetApplet = `asset:${number}`;
+export type AppletId = FixedApplet | `${CharacterKind}:${number}` | NoteApplet | WikiApplet | StatApplet | AssetApplet;
+
+/** A retinue applet's asset, or null */
+export const assetApplet = (id: AppletId): number | null => {
+  const m = /^asset:(\d+)$/.exec(id);
+  return m ? Number(m[1]) : null;
+};
 
 /** A stat block applet's entry, or null */
 export const statApplet = (id: AppletId): number | null => {
@@ -110,7 +118,7 @@ export const placeFor = (id: AppletId, view: { x: number; y: number }, count: nu
     ? CHARACTER_SIZES[one.kind]
     : statApplet(id) !== null
       ? STAT_SIZE
-      : noteApplet(id) !== null || wikiApplet(id) !== null
+      : noteApplet(id) !== null || wikiApplet(id) !== null || assetApplet(id) !== null
         ? NOTE_SIZE
         : SIZES[id as FixedApplet];
   const step = (count % 6) * GRID * 2;
@@ -126,7 +134,7 @@ export const DEFAULT_LOG: Anchored = { ax: "l", ay: "b", x: 12, y: 12, w: 440, h
 
 export const isApplet = (id: unknown): id is AppletId =>
   typeof id === "string" &&
-  ((APPLETS as readonly string[]).includes(id) || characterApplet(id as AppletId) !== null || noteApplet(id as AppletId) !== null || wikiApplet(id as AppletId) !== null || statApplet(id as AppletId) !== null);
+  ((APPLETS as readonly string[]).includes(id) || characterApplet(id as AppletId) !== null || noteApplet(id as AppletId) !== null || wikiApplet(id as AppletId) !== null || statApplet(id as AppletId) !== null || assetApplet(id as AppletId) !== null);
 
 /** Who may open what: the open character's applets only with one; the Situation and one-character applets only for the DM; notes and rules for everyone */
 export const appletAllowed = (id: AppletId, hasSeat: boolean, isDm: boolean) => {

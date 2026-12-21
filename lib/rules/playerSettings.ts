@@ -22,7 +22,7 @@ export const LEAVES = ["gold", "silver"] as const;
 export type Leaf = (typeof LEAVES)[number];
 
 /** Symbols above the title, drawn from public/img/new-web/symbols/<id>.svg */
-export const SYMBOLS = ["sea-horse"] as const;
+export const SYMBOLS = ["sea-horse", "lion", "eagle", "cat", "drakkar", "chalice", "hammer", "compass-star"] as const;
 export type CoverSymbol = (typeof SYMBOLS)[number];
 
 /**

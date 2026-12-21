@@ -24,6 +24,7 @@ import {
   GiSkills,
   GiSpellBook,
   GiSwordsEmblem,
+  GiWolfHowl,
   GiTwoCoins,
   GiTreasureMap,
 } from "react-icons/gi";
@@ -31,6 +32,8 @@ import { twMerge } from "tailwind-merge";
 import { saveTableLayout, type Seat } from "@/lib/endpoints/play";
 import type { Json } from "@/lib/types/database.types";
 import { useDict } from "@/lib/i18n/client";
+import { localize } from "@/lib/i18n/localize";
+import { assetName } from "@/lib/rules/assets";
 import { DiceProvider, useDice } from "./dice/diceTray";
 import { ClearLogButton, RollLine, RollLogProvider, RollTerminal, useRollLog } from "./rollLog";
 import AppletFrame from "./table/appletFrame";
@@ -38,6 +41,7 @@ import AddApplets from "./table/addApplets";
 import MapTab from "./map/mapTab";
 import {
   appletAllowed,
+  assetApplet,
   BOARD,
   characterApplet,
   noteApplet,
@@ -57,8 +61,11 @@ import {
 import {
   NoteApplet,
   NotesProvider,
+  RetinueApplet,
+  RetinueProvider,
   RulesApplet,
   useCampaignNotes,
+  useCampaignRetinue,
   useCampaignWiki,
   WikiApplet,
   WikiProvider,
@@ -105,6 +112,12 @@ const NoteTitle: React.FC<{ id: number }> = ({ id }) => {
 const WikiTitle: React.FC<{ id: number }> = ({ id }) => {
   const t = useDict().play.table;
   return <>{useCampaignWiki().find((e) => e.id === id)?.title ?? t.applets.wiki}</>;
+};
+
+const AssetTitle: React.FC<{ id: number }> = ({ id }) => {
+  const dict = useDict();
+  const a = useCampaignRetinue().find((x) => x.id === id);
+  return <>{a ? (a.nickname?.trim() || localize(assetName(a.body), dict.lang)) : dict.play.table.applets.asset}</>;
 };
 
 const KIND_ICONS: Record<CharacterKind, React.ReactNode> = {
@@ -350,6 +363,7 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
   const party = useParty();
   const notes = useCampaignNotes();
   const wiki = useCampaignWiki();
+  const retinue = useCampaignRetinue();
   const viewRef = useRef(layout.view);
   const [adding, setAdding] = useState(false);
 
@@ -399,6 +413,8 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
     if (entryId !== null) return <WikiApplet entry={wiki.find((e) => e.id === entryId)} />;
     const statId = statApplet(id);
     if (statId !== null) return <LiveStatBlock entry={wiki.find((e) => e.id === statId)} campaignId={campaignId} />;
+    const assetId = assetApplet(id);
+    if (assetId !== null) return <RetinueApplet asset={retinue.find((a) => a.id === assetId)} />;
     switch (id as FixedApplet) {
       case "vitals":
         return <VitalsApplet />;
@@ -537,7 +553,8 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
                 const noteId = noteApplet(o.id);
                 const entryId = wikiApplet(o.id);
                 const statId = statApplet(o.id);
-                const text = noteId !== null || entryId !== null;
+                const assetId = assetApplet(o.id);
+                const text = noteId !== null || entryId !== null || assetId !== null;
                 const fixed = o.id as FixedApplet;
                 return (
                   <AppletFrame
@@ -551,6 +568,8 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
                         <WikiTitle id={entryId} />
                       ) : statId !== null ? (
                         <WikiTitle id={statId} />
+                      ) : assetId !== null ? (
+                        <AssetTitle id={assetId} />
                       ) : (
                         t.applets[fixed]
                       )
@@ -564,7 +583,9 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
                             ? t.applets.wiki
                             : statId !== null
                               ? t.applets.stat
-                              : t.applets[fixed]
+                              : assetId !== null
+                                ? t.applets.asset
+                                : t.applets[fixed]
                     }
                     icon={
                       one ? (
@@ -575,6 +596,8 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
                         <GiScrollUnfurled />
                       ) : statId !== null ? (
                         <GiSwordsEmblem />
+                      ) : assetId !== null ? (
+                        <GiWolfHowl />
                       ) : (
                         ICONS[fixed]
                       )
@@ -639,6 +662,7 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
         characters={(party?.members ?? []).map((m) => ({ id: m.seat.characterId, name: m.character.name, image: m.character.image_url }))}
         notes={notes}
         wiki={wiki}
+        retinue={retinue}
         isDm={isDm}
       />
     </div>
@@ -694,6 +718,7 @@ const Workspace: React.FC<Props> = ({ initialLayout, ...props }) => {
     <RollLogProvider campaignId={props.campaignId} isDm={isDm}>
       <NotesProvider campaignId={props.campaignId}>
       <WikiProvider campaignId={props.campaignId}>
+      <RetinueProvider campaignId={props.campaignId}>
       <PartyProvider campaignId={props.campaignId} enabled={isDm}>
         <DiceProvider roller={roller}>
           <CaptureDmDice>
@@ -710,6 +735,7 @@ const Workspace: React.FC<Props> = ({ initialLayout, ...props }) => {
           </CaptureDmDice>
         </DiceProvider>
       </PartyProvider>
+      </RetinueProvider>
       </WikiProvider>
       </NotesProvider>
     </RollLogProvider>

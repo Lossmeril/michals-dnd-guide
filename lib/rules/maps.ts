@@ -51,3 +51,70 @@ export const gridLines = (width: number, height: number, grid: Grid) => {
 
 /** Token colours the DM picks from */
 export const TOKEN_COLOURS = ["#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#2563eb", "#7c3aed", "#db2777", "#52525b"];
+
+/** Whether two segments cross (touching ends count) */
+const crosses = (ax: number, ay: number, bx: number, by: number, [cx, cy, dx, dy]: Wall) => {
+  const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+  if (d === 0) return false;
+  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d;
+  const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+};
+
+/** One square a token can reach, and in how many moves (each square, diagonals too, costs 1 m) */
+export type ReachCell = { i: number; j: number; d: number };
+
+/**
+ * The squares a token at (x, y) reaches in `steps` squares, stepping to any of
+ * the eight neighbours (a diagonal costs 1, as in 5E) and never through a
+ * wall. Counted from the square its centre sits in.
+ */
+export const reach = (x: number, y: number, steps: number, grid: Grid, walls: Wall[], width: number, height: number): ReachCell[] => {
+  const g = grid.size;
+  const max = Math.floor(steps);
+  if (g < 4 || max < 1) return [];
+  const si = Math.floor((x - grid.x) / g);
+  const sj = Math.floor((y - grid.y) / g);
+  const minI = Math.floor(-grid.x / g);
+  const minJ = Math.floor(-grid.y / g);
+  const maxI = Math.ceil((width - grid.x) / g) - 1;
+  const maxJ = Math.ceil((height - grid.y) / g) - 1;
+  const cx = (i: number) => grid.x + (i + 0.5) * g;
+  const cy = (j: number) => grid.y + (j + 0.5) * g;
+  const span = (max + 1) * g;
+  const near = walls.filter(
+    ([x1, y1, x2, y2]) =>
+      Math.max(x1, x2) >= x - span && Math.min(x1, x2) <= x + span && Math.max(y1, y2) >= y - span && Math.min(y1, y2) <= y + span,
+  );
+  const seen = new Map<string, number>([[`${si},${sj}`, 0]]);
+  const out: ReachCell[] = [{ i: si, j: sj, d: 0 }];
+  let frontier = [[si, sj]];
+  for (let d = 1; d <= max && frontier.length; d++) {
+    const next: number[][] = [];
+    for (const [i, j] of frontier) {
+      for (let di = -1; di <= 1; di++)
+        for (let dj = -1; dj <= 1; dj++) {
+          if (!di && !dj) continue;
+          const ni = i + di;
+          const nj = j + dj;
+          if (ni < minI || nj < minJ || ni > maxI || nj > maxJ) continue;
+          const key = `${ni},${nj}`;
+          if (seen.has(key)) continue;
+          const ax = cx(i);
+          const ay = cy(j);
+          const bx = cx(ni);
+          const by = cy(nj);
+          if (near.some((w) => crosses(ax, ay, bx, by, w))) continue;
+          seen.set(key, d);
+          out.push({ i: ni, j: nj, d });
+          next.push([ni, nj]);
+        }
+    }
+    frontier = next;
+  }
+  return out;
+};
+
+/** How many squares apart two points are, as a token walks (diagonals cost 1) */
+export const squaresBetween = (ax: number, ay: number, bx: number, by: number, grid: Grid) =>
+  Math.round(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / grid.size);

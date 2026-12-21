@@ -67,6 +67,10 @@ import type { BookCover } from "@/lib/rules/playerSettings";
 import { KnowledgeContents, KnowledgePage } from "./knowledgePages";
 import { NotePage, NotesContents } from "./notesPages";
 import type { Marks } from "./playStore";
+import { NicknameButton, nicknamed } from "@/components/game/assets";
+import AssetEntry from "./assetEntry";
+import { ASSET_SHELVES, assetKind, readAssetState, shelfOf, type CharacterAsset } from "@/lib/rules/assets";
+import { parseStatBlock } from "@/lib/rules/statBlocks";
 
 // The sticker editor brings its handles library; it loads only when opened
 const StickerEditor = dynamic(() => import("./stickerEditor"), { ssr: false });
@@ -166,6 +170,9 @@ const sectionsOf = (
   build: Build,
   character: Tables<"characters">,
   inventory: Tables<"character_items">[],
+  assets: CharacterAsset[],
+  /** Whether the reader may nickname what the DM allows: the character's player, or a DM */
+  canNickname: (a: CharacterAsset) => boolean,
   dict: Dict,
 ): Section[] => {
   const t = dict.play.journal;
@@ -213,12 +220,37 @@ const sectionsOf = (
     tab: t.character,
     pages: [...ownPages.slice(0, afterDetails), ...racePage, ...ownPages.slice(afterDetails)],
   };
+  // Companions, units, organizations and ritual items: one page each, set like the rest of the book
+  const assetPage = (a: CharacterAsset, running: string): JournalPage => {
+    const kind = assetKind(a);
+    return {
+      id: `asset-${a.id}`,
+      title: nicknamed(parseStatBlock(kind, a.body, dict.lang), a.nickname).name,
+      body: (
+        <>
+          <RunningHead>{running}</RunningHead>
+          {canNickname(a) && (
+            <div className="mb-2">
+              <NicknameButton key={a.nickname} asset={a} tone="paper" />
+            </div>
+          )}
+          <AssetEntry kind={kind} body={a.body} nickname={a.nickname} state={readAssetState(a.state)} />
+        </>
+      ),
+    };
+  };
+  const shelf = (name: ReturnType<typeof shelfOf>) => assets.filter((a) => shelfOf(assetKind(a)) === name);
   const equipment: Section = {
     id: "equipment",
     tab: t.equipment,
     contents: false,
-    pages: equipmentPages(rb, build, inventory, dict),
+    pages: [...equipmentPages(rb, build, inventory, dict), ...shelf("equipment").map((a) => assetPage(a, t.ritualItems))],
   };
+  const assetSections: Section[] = ASSET_SHELVES.map((name) => ({
+    id: name,
+    tab: t[name],
+    pages: shelf(name).map((a) => assetPage(a, t[name])),
+  })).filter((s) => s.pages.length > 0);
 
   const classPages = classes.flatMap((c): JournalPage[] => {
     const level = build.classes[c.id];
@@ -344,7 +376,7 @@ const sectionsOf = (
     ? [{ id: "classes", tab: t.classes, pages: classPages, opening: classGrid }]
     : [];
 
-  return [characterSection, equipment, ...classSection];
+  return [characterSection, equipment, ...classSection, ...assetSections];
 };
 
 /** One leaf of the laid-out book: a page, a contents page, or a blank (before a contents page, or padding) */
@@ -675,12 +707,12 @@ const Journal: React.FC<{
 }> = ({ rb, build, character }) => {
   const dict = useDict();
   const t = dict.play.journal;
-  const { items, notes, knowledge, settings, changeSettings, seat, marks, saveMarks } = usePlay();
+  const { items, assets, notes, knowledge, settings, changeSettings, seat, marks, saveMarks } = usePlay();
   // Changing the cover: the dialog, or the sticker editor in the book's place (both with a draft)
   const [coverEdit, setCoverEdit] = useState<
     null | { mode: "dialog"; draft?: BookCover } | { mode: "stickers"; draft: BookCover }
   >(null);
-  const sections = sectionsOf(rb, build, character, items, dict);
+  const sections = sectionsOf(rb, build, character, items, assets, (a) => a.nicknamable && seat.isMine, dict);
   const { leaves, starts, pageAt, notesAt } = layOut(sections);
   // The open page, by its key rather than its place, so it stays open when
   // pages move (a note renamed while sorted by title, a note added); a page

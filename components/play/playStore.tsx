@@ -38,6 +38,8 @@ import {
   type Seat,
 } from "@/lib/endpoints/play";
 import { fetchKnowledge } from "@/lib/endpoints/wiki";
+import { fetchAssets } from "@/lib/endpoints/character_assets";
+import type { CharacterAsset } from "@/lib/rules/assets";
 import { useDict } from "@/lib/i18n/client";
 import type { KnownEntry } from "@/lib/rules/wiki";
 import { backgroundVariant, type Build, type Rulebook } from "@/lib/rules/character";
@@ -250,6 +252,23 @@ const usePlaySession = ({
     if (knowledgeTimer.current) clearTimeout(knowledgeTimer.current);
     knowledgeTimer.current = setTimeout(() => reloadKnowledge.current(), 500);
   };
+
+  // --- Companions, units, organizations, ritual items: the DMs add them -------
+  // Reloaded whole on any change, so the order stays the database's
+  const [assets, setAssets] = useState<CharacterAsset[]>([]);
+  const reloadAssets = useRef(() => {});
+  useEffect(() => {
+    let live = true;
+    reloadAssets.current = () =>
+      fetchAssets(seat.characterId).then(
+        (list) => live && setAssets(list),
+        () => {},
+      );
+    reloadAssets.current();
+    return () => {
+      live = false;
+    };
+  }, [seat.characterId]);
 
   // --- The journal's notes: this campaign's, the owner's to write -------------
   const [notes, setNotes] = useState<Note[]>([]);
@@ -464,6 +483,11 @@ const usePlaySession = ({
       )
       .on(
         "postgres_changes",
+        { event: "*", schema: "public", table: "character_assets", filter: `character_id=eq.${characterId}` },
+        () => reloadAssets.current(),
+      )
+      .on(
+        "postgres_changes",
         { event: "*", schema: "public", table: "journal_notes", filter: `character_id=eq.${characterId}` },
         (e) => {
           // The owner is the only one who writes them, and has them already
@@ -550,6 +574,7 @@ const usePlaySession = ({
     editStory,
     saveStory: flushStory,
     knowledge,
+    assets,
     notes,
     addNote,
     editNote,
@@ -574,6 +599,9 @@ export const PlaySession: React.FC<Parameters<typeof usePlaySession>[0] & { chil
   const store = usePlaySession(props);
   return <Context.Provider value={store}>{children}</Context.Provider>;
 };
+
+/** The store, or null outside a play session (e.g. on the character sheet) */
+export const usePlayMaybe = () => useContext(Context);
 
 /** The store and what can be done with it */
 export const usePlay = () => {

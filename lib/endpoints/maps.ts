@@ -15,6 +15,9 @@ export type MapRow = Tables<"maps">;
 export type MapFolder = Tables<"map_folders">;
 export type Token = Tables<"map_tokens">;
 export type Fog = Tables<"map_fog">;
+export type TemplateRow = Tables<"map_templates">;
+/** Who moves tokens: everyone, players only their own character, or only the DM */
+export type MapMoves = "all" | "own" | "none";
 
 const BUCKET = "maps";
 const db = () => createClient();
@@ -94,9 +97,15 @@ export const deleteMap = async (map: MapRow) => {
 // The campaign's map ---------------------------------------------------------
 
 export const fetchShownMap = async (campaignId: number) => {
-  const { data, error } = await db().from("campaigns").select("map_id").eq("id", campaignId).single();
+  const { data, error } = await db().from("campaigns").select("map_id, map_moves").eq("id", campaignId).single();
   if (error) throw error;
-  return data.map_id ? fetchMap(data.map_id) : null;
+  return { map: data.map_id ? await fetchMap(data.map_id) : null, moves: data.map_moves as MapMoves };
+};
+
+/** The DM: who may move tokens */
+export const setMapMoves = async (campaignId: number, moves: MapMoves) => {
+  const { error } = await db().from("campaigns").update({ map_moves: moves }).eq("id", campaignId);
+  if (error) throw error;
 };
 
 export const fetchMap = async (id: number) => {
@@ -138,8 +147,8 @@ export const uploadTokenImage = async (file: File) => {
   return mapImage(path);
 };
 
-/** The DM's changes: size, name, colour, picture */
-export const changeToken = async (id: number, patch: Partial<Pick<Token, "size" | "name" | "color" | "kind" | "image_url">>) => {
+/** The DM's changes: size, name, colour, picture, speed */
+export const changeToken = async (id: number, patch: Partial<Pick<Token, "size" | "name" | "color" | "kind" | "image_url" | "speed">>) => {
   const { error } = await db().from("map_tokens").update(patch).eq("id", id);
   if (error) throw error;
 };
@@ -174,4 +183,42 @@ export const saveFog = async (campaignId: number, mapId: number, patch: FogPatch
     .single();
   if (error) throw error;
   return data;
+};
+
+// Templates -----------------------------------------------------------------
+
+export const fetchTemplates = async (campaignId: number, mapId: number) => {
+  const { data, error } = await db()
+    .from("map_templates")
+    .select("*")
+    .eq("campaign_id", campaignId)
+    .eq("map_id", mapId)
+    .order("id");
+  if (error) throw error;
+  return data;
+};
+
+export const addTemplate = async (template: Omit<TemplateRow, "id" | "created_at" | "owner">) => {
+  const { data, error } = await db().from("map_templates").insert(template).select().single();
+  if (error) throw error;
+  return data;
+};
+
+export type TemplatePatch = Partial<Pick<TemplateRow, "x" | "y" | "angle" | "size" | "width" | "color" | "label" | "secret">>;
+
+/** Whoever laid it, or the DM */
+export const changeTemplate = async (id: number, patch: TemplatePatch) => {
+  const { error } = await db().from("map_templates").update(patch).eq("id", id);
+  if (error) throw error;
+};
+
+export const removeTemplate = async (id: number) => {
+  const { error } = await db().from("map_templates").delete().eq("id", id);
+  if (error) throw error;
+};
+
+/** Every template on this map: the DM's clear-all */
+export const clearTemplates = async (campaignId: number, mapId: number) => {
+  const { error } = await db().from("map_templates").delete().eq("campaign_id", campaignId).eq("map_id", mapId);
+  if (error) throw error;
 };

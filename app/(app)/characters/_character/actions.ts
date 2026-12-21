@@ -208,3 +208,27 @@ export async function restoreCharacter(characterId: number): Promise<Result<null
     return null;
   });
 }
+
+/** The players an admin can hand a character to; the database lets only admins list them */
+export async function listPlayers(): Promise<Result<{ id: string; name: string; email: string }[]>> {
+  await requireUser();
+  return toResult(async () => {
+    const supabase = createClient(await cookies());
+    const { data, error } = await supabase.rpc("list_users");
+    if (error) throw error;
+    return data
+      .map((u) => ({ id: u.id, name: u.display_name || u.email, email: u.email }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+}
+
+/** An admin hands a character (deleted or not) to another player */
+export async function transferCharacter(characterId: number, newOwner: string): Promise<Result<null>> {
+  await requireUser();
+  return toResult(async () => {
+    const supabase = createClient(await cookies());
+    // The database lets only admins do this
+    check(await supabase.rpc("transfer_character", { p_character_id: characterId, p_new_owner: newOwner }));
+    return null;
+  });
+}

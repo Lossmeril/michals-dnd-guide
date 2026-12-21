@@ -116,7 +116,7 @@ export const fetchAdventure = async (id: number) => {
     .select(
       `*, entries:wiki_entries(*, knowledge:wiki_knowledge(character_id), secrets:wiki_secrets!wiki_secrets_entry_id_fkey(id, body),
         reveals:wiki_reveals(secret_id, campaign_id), partyNotes:wiki_party_notes(campaign_id, body),
-        statBlock:wiki_stat_blocks(body))`,
+        statBlock:wiki_stat_blocks(body), creature:creatures(id))`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -124,8 +124,10 @@ export const fetchAdventure = async (id: number) => {
   if (!data) return null;
   return {
     ...data,
-    entries: data.entries.map(({ secrets, statBlock, ...e }) => ({
+    entries: data.entries.map(({ secrets, statBlock, creature, ...e }) => ({
       ...e,
+      // An entry written by the admin bestiary: its text is edited there
+      creatureId: ((Array.isArray(creature) ? creature[0]?.id : (creature as { id: string } | null)?.id) ?? null) as string | null,
       body: fillSecrets(e.body, new Map(secrets.map((x) => [x.id, x.body])), true),
       statBlock: (Array.isArray(statBlock) ? statBlock[0]?.body : (statBlock as { body: string } | null)?.body) ?? "",
     })),

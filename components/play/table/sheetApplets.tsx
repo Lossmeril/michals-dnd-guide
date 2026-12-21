@@ -56,6 +56,8 @@ import Journal from "../journal";
 import { spreadFits } from "../bookSize";
 import { PerksList } from "./perksList";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
+import AssetCard from "../assetCard";
+import { useCampaignRetinue } from "./textApplets";
 
 type Sheet = { rb: Rulebook; character: Tables<"characters">; build: Build };
 const SheetContext = createContext<Sheet | null>(null);
@@ -516,7 +518,7 @@ export const GearApplet = () => <SheetGate>{(s) => <Gear {...s} />}</SheetGate>;
 // The journal tab: the book, with the character's panel beside it
 // -----------------------------------------------------------------------------
 
-type PanelTab = "vitals" | "skills" | "gear" | "perks";
+type PanelTab = "vitals" | "skills" | "gear" | "perks" | "asset";
 
 /** The panel beside the book: who, then vitals, skills, gear or perks, one at a time */
 const SidePanel: React.FC<Sheet> = (sheet) => {
@@ -527,7 +529,9 @@ const SidePanel: React.FC<Sheet> = (sheet) => {
   const [tab, setTab] = useState<PanelTab>("vitals");
   const race = rb.races.find((r) => r.id === build.raceId);
   const classes = rb.classes.filter((c) => build.classes[c.id]);
-  const tabs: PanelTab[] = ["vitals", "skills", "gear", "perks"];
+  const retinue = useCampaignRetinue().filter((a) => a.character_id === character.id);
+  const tabs: PanelTab[] = ["vitals", "skills", "gear", "perks", ...(retinue.length ? (["asset"] as const) : [])];
+  const shown = tab === "asset" && !retinue.length ? "vitals" : tab;
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface font-sans text-xs text-zinc-200">
       <header className="flex shrink-0 items-center gap-2.5 border-b border-line p-3">
@@ -553,11 +557,11 @@ const SidePanel: React.FC<Sheet> = (sheet) => {
             key={id}
             type="button"
             role="tab"
-            aria-selected={tab === id}
+            aria-selected={shown === id}
             onClick={() => setTab(id)}
             className={twMerge(
               "h-6 flex-1 rounded bg-transparent px-1.5 text-[11px] font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100",
-              tab === id && "bg-zinc-800 text-zinc-100",
+              shown === id && "bg-zinc-800 text-zinc-100",
             )}
           >
             {t.table.applets[id]}
@@ -565,10 +569,17 @@ const SidePanel: React.FC<Sheet> = (sheet) => {
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-        {tab === "vitals" && <Vitals {...sheet} />}
-        {tab === "skills" && <Skills {...sheet} />}
-        {tab === "gear" && <Gear {...sheet} />}
-        {tab === "perks" && <PerksList rb={rb} build={build} />}
+        {shown === "vitals" && <Vitals {...sheet} />}
+        {shown === "skills" && <Skills {...sheet} />}
+        {shown === "gear" && <Gear {...sheet} />}
+        {shown === "perks" && <PerksList rb={rb} build={build} />}
+        {shown === "asset" && (
+          <div className="flex flex-col gap-2">
+            {retinue.map((a) => (
+              <AssetCard key={a.id} asset={a} editable={a.canPlay} characterName={character.name} collapsible />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

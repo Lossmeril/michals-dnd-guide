@@ -148,3 +148,15 @@ export const RITUAL_OCCASIONS = [
   { key: "wellspring", points: "2–5" },
   { key: "cursed", points: "0" },
 ] as const;
+
+/**
+ * A parsed block written back as lines, in one language: the bestiary's
+ * bilingual block becomes the wiki's Czech one
+ */
+export const statBlockSource = (data: StatBlockData) =>
+  [
+    `name: ${data.name}`,
+    ...(data.subtitle ? [`subtitle: ${data.subtitle}`] : []),
+    ...data.fields.map(([k, v]) => `${k}: ${v}`),
+    ...data.sections.map((s) => `\n## ${s.title}\n${s.text}`),
+  ].join("\n");

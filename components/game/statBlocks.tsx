@@ -1,5 +1,6 @@
-// 5E-style stat blocks for NPCs, companions, units, networks, organizations
-// and Incantors' ritual items. Any of them can carry an emblem (a coat of
+// Stat blocks for NPCs, companions, units, networks, organizations and
+// Incantors' ritual items, set like the printed character sheet: a white
+// page, gold-ruled boxes, small-capital labels and boxes to strike in pencil. Any of them can carry an emblem (a coat of
 // arms, a guild mark) to show whose side it's on. Each prints on its own (the print button) with boxes to tick
 // in play. No rules reminders: the rulebook explains how to run them.
 
@@ -35,17 +36,8 @@ type T = Dict["statBlock"] & { resources: Dict["resources"] };
 // Pieces
 // -----------------------------------------------------------------------------
 
-/** The red tapered rule between parts, as in the 5E books */
-const Taper = () => (
-  <svg
-    viewBox="0 0 100 4"
-    preserveAspectRatio="none"
-    aria-hidden
-    className="block w-full h-[5px] my-2 text-dnd-red"
-  >
-    <polygon points="0,0 100,2 0,4" fill="currentColor" />
-  </svg>
-);
+/** A thin gold rule between parts, as on the printed sheet */
+const Taper = () => <hr aria-hidden className="my-2 border-0 border-t border-dnd-gold" />;
 
 /** Boxes (or circles) to tick in play */
 const Ticks: React.FC<{
@@ -61,7 +53,7 @@ const Ticks: React.FC<{
         <span
           key={i}
           className={twMerge(
-            "inline-block w-3 h-3 border border-dnd-ink/60 bg-white/60",
+            "inline-block w-3.5 h-3.5 border-2 border-dnd-ink/60 bg-white",
             round && "rounded-full",
             className,
           )}
@@ -91,11 +83,13 @@ const Track: React.FC<{
 }> = ({ t, pool, value, note, boxes = pool !== "body" }) => {
   const { text, border, icon } = RESOURCE_STYLES[pool];
   return (
-    <div className={twMerge("flex flex-col items-center gap-1 px-2 py-1.5 border-t-4 bg-white/40", border)}>
-      <span className={twMerge("flex items-center gap-1 text-xs font-bold uppercase tracking-wider", text)}>
-        {icon} {t.resources[pool]}
-      </span>
-      <span className="libre text-2xl font-bold leading-none">{value ?? "—"}</span>
+    <div className={twMerge("flex flex-col gap-1 rounded-sm border border-t-[5px] border-dnd-gold p-2", border)}>
+      <div className="flex items-center justify-between gap-1">
+        <span className={twMerge("libre flex items-center gap-1 text-xs font-bold uppercase tracking-wider", text)}>
+          {icon} {t.resources[pool]}
+        </span>
+        <span className="libre text-2xl font-bold leading-none">{value ?? "—"}</span>
+      </div>
       {note && <span className="text-[11px] italic text-dnd-ink/70 text-center leading-tight">{note}</span>}
       {value !== undefined && value > 0 && (boxes ? (
         <Ticks count={value} className={border} />
@@ -109,7 +103,7 @@ const Track: React.FC<{
 };
 
 const Tracks: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="grid grid-cols-3 gap-2 my-1">{children}</div>
+  <div className="grid grid-cols-1 gap-2 my-1 sm:grid-cols-3">{children}</div>
 );
 
 /** A `## Traits`-style section of abilities */
@@ -118,7 +112,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({
   children,
 }) => (
   <section className="break-inside-avoid mt-3">
-    <h4 className="libre text-lg text-dnd-red-dark border-b border-dnd-red-dark mb-2 leading-tight">
+    <h4 className="libre caps mb-1.5 border-b border-dnd-gold text-sm font-bold uppercase tracking-wider text-dnd-red-dark">
       {title}
     </h4>
     <div className="stat-block-text flex flex-col gap-2">{children}</div>
@@ -126,9 +120,8 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({
 );
 
 /**
- * The block's frame: name, the `top` lines, then the rest. The picture is a
- * column down the right side (a strip on top on phones), cropped to the
- * block's height.
+ * The block's frame: name, the `top` lines, then the rest. The picture sits
+ * whole at the top right, beside the `top` lines, at its own shape.
  */
 const Frame: React.FC<{
   t: T;
@@ -147,8 +140,8 @@ const Frame: React.FC<{
     <article
       data-printable
       className={twMerge(
-        "paper stat-block clear-both relative my-8 flex flex-col sm:flex-row bg-dnd-bg text-dnd-ink",
-        "border-y-[6px] border-dnd-gold shadow-[0_0_10px_rgba(0,0,0,0.25)]",
+        "paper stat-block clear-both relative my-8 flex flex-col bg-white text-dnd-ink text-sm",
+        "rounded-sm border border-dnd-gold shadow-[0_0_12px_rgba(0,0,0,0.25)]",
         compact ? "max-w-md" : wide ? "w-full" : image ? "max-w-3xl" : "max-w-2xl",
       )}
     >
@@ -164,10 +157,10 @@ const Frame: React.FC<{
             />
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-dnd-ink/60">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-dnd-ink/60">
               {t.kinds[data.kind]}
             </p>
-            <h3 className="libre text-2xl font-bold text-dnd-red-dark leading-tight [font-variant:small-caps]">
+            <h3 className="libre caps mb-1 border-b-2 border-dnd-gold pb-1 text-2xl font-bold leading-tight text-dnd-red-dark">
               {data.name}
             </h3>
             {data.subtitle && (
@@ -183,25 +176,22 @@ const Frame: React.FC<{
           <PrintButton label={t.print(data.name)} className="shrink-0 print:hidden" />
         </div>
         <Taper />
-        {top}
-        {children}
-      </div>
-      {image && (
-        <div
-          className={twMerge(
-            "relative order-first sm:order-last shrink-0 aspect-[4/3] sm:aspect-auto",
-            "border-b-2 sm:border-b-0 sm:border-l-2 border-dnd-gold bg-white/40",
-            wide ? "sm:w-56" : "sm:w-44",
-          )}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+        {image && (
+          // The whole picture beside the top lines, never cropped
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={image}
             alt={data.name}
-            className="absolute inset-0 w-full h-full object-cover object-top"
+            className={twMerge(
+              "float-right mb-2 ml-4 h-auto border-2 border-dnd-gold bg-white/40",
+              wide ? "w-40 sm:w-56" : "w-32 sm:w-44",
+            )}
           />
-        </div>
-      )}
+        )}
+        {top}
+        {image && <div className="clear-both" />}
+        {children}
+      </div>
     </article>
   );
 };
@@ -519,14 +509,20 @@ const OrganizationBlock: React.FC<KindProps> = ({ t, data, md, wide }) => {
   );
 };
 
-/** A small printable card: the Incantor fills in the charging by hand */
-const RitualItemBlock: React.FC<KindProps> = ({ t, data, md }) => {
-  return (
-    <Frame t={t} data={data} md={md} compact top={null}>
-      <RitualCharging t={t.ritual} />
-    </Frame>
-  );
-};
+/** A small printable card: the body link, and the stored points to strike */
+const RitualItemBlock: React.FC<KindProps> = ({ t, data, md }) => (
+  <Frame
+    t={t}
+    data={data}
+    md={md}
+    compact
+    top={<Props data={data} md={md} keys={keysOf(t, "link")} used={["link"]} rest />}
+  >
+    <Taper />
+    <RitualCharging t={t.ritual} />
+    <Sections data={data} md={md} />
+  </Frame>
+);
 
 /** One stat block of any kind */
 const StatBlockCard: React.FC<{

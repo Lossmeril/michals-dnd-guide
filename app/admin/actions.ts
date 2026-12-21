@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/auth";
 import { fileFrom } from "@/lib/result";
 import type { Enums, TablesInsert } from "@/lib/types/database.types";
 import { type ImageTarget, uploadImage } from "@/lib/uploadImage";
+import { localize } from "@/lib/i18n/localize";
+import { parseStatBlock, statBlockSource } from "@/lib/rules/statBlocks";
 import { check, db, run, saveBySlug, type SlugTable } from "./_run";
 
 // ----- Images -----
@@ -79,8 +81,57 @@ export async function saveBestiaryCategory(
 }
 
 export async function saveCreature(isNew: boolean, row: TablesInsert<"creatures">) {
-  return run(() => saveBySlug("creatures", isNew, row));
+  return run(async () => {
+    // The link to its wiki entry is kept here, never by the form
+    const fields = { ...row };
+    delete fields.wiki_entry_id;
+    await saveBySlug("creatures", isNew, fields);
+    await writeCreatureToWiki(fields.id);
+    return fields.id;
+  });
 }
+
+/**
+ * Writes a creature into its entry in the adventure that holds the bestiary
+ * (Svět): the Czech name, text, picture and stat block, the entry made on the
+ * first save. The wiki is Czech, so only that side goes; an empty Czech side
+ * falls back to the English. Nothing happens when no adventure holds it.
+ */
+const writeCreatureToWiki = async (id: string) => {
+  const supabase = await db();
+  const { data: adventure } = check(
+    await supabase.from("adventures").select("id").eq("holds_bestiary", true).maybeSingle(),
+  );
+  if (!adventure) return;
+  const c = check(
+    await supabase.from("creatures").select("*, category:bestiary_categories(name)").eq("id", id).single(),
+  ).data!;
+  const cs = (text: string | null) => localize(text, "cs")?.trim() ?? "";
+
+  const entry = {
+    adventure_id: adventure.id,
+    category: "bestiary" as const,
+    title: cs(c.name),
+    body: cs(c.description),
+    image_url: c.image_url,
+  };
+  let entryId = c.wiki_entry_id;
+  if (entryId) {
+    check(await supabase.from("wiki_entries").update(entry).eq("id", entryId));
+  } else {
+    entryId = check(await supabase.from("wiki_entries").insert(entry).select("id").single()).data!.id;
+    check(await supabase.from("creatures").update({ wiki_entry_id: entryId }).eq("id", id));
+  }
+
+  if (c.stat_block?.trim()) {
+    // As the rulebook shows it: the category stands in for a missing subtitle
+    const subtitle = /^subtitle\s*:/im.test(c.stat_block) ? "" : `subtitle: ${c.category?.name ?? ""}\n`;
+    const block = parseStatBlock("npc", `name: ${c.name}\n${subtitle}${c.stat_block}`, "cs");
+    check(await supabase.from("wiki_stat_blocks").upsert({ entry_id: entryId, body: statBlockSource(block) }));
+  } else {
+    check(await supabase.from("wiki_stat_blocks").delete().eq("entry_id", entryId));
+  }
+};
 
 // ----- Classes and skills -----
 

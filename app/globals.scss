@@ -1038,3 +1038,10 @@ body:has(.full-bleed) footer {
 .journal-picture {
   margin-top: 0;
 }
+/* Wiki pictures in the journal (Knowledge) go without the frame */
+.journal-picture.frameless,
+.journal-pictures.frameless img {
+  padding: 0;
+  border: 0;
+  border-image: none;
+}

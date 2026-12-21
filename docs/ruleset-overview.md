@@ -1067,12 +1067,13 @@ Copying means reading the source's **role**, then keeping its numbers wherever t
 
 #### Writing the description
 
-The stat block holds the numbers; the creature's description (its lore, Markdown) holds the rest, in DrD2's order, a few lines each:
-- **What it is:** what people know and believe about it.
-- **How it acts:** what it wants, when it avoids or seeks people, how to talk to it.
-- **How it fights:** its tactics, when it flees or won't back down, which manoeuvre it likes. Say its soft spot here.
-- **Its place in the story:** two or three hooks, each as prey, attacker, tool, ally or legend.
-- **Variants,** each with its own short stat block.
+The stat block holds the numbers; the creature's description (its lore, Markdown) holds the rest. It reads like an encyclopedia entry, not rules *(2026-12-18)*: the rules stay in the stat block. Every entry has these sections, each under a small `###` subheading, a short paragraph or a few bullets each:
+- **What it is** (opening line, then *Appearance*, *Origin*, *Nature* as it needs): what scholars know and what the folk believe.
+- **How it acts** (*Jak jedná*; for a fighter *How it fights*, *Jak bojuje*): what it wants, when it avoids or seeks people, its tactics, when it flees or won't back down, which manoeuvre it likes.
+- **How to deal with it** (*Jak si s ním poradit*): how to spot it, keep it out, kill, catch, talk to or turn it. Its soft spot goes here.
+- **In folk belief**, **Kin**, hooks for the story and **variants** (each with its own short stat block) where they fit.
+
+*Example:* the familiar (`familiar`, *Rarášek*).
 
 #### Example: one boar, three ways
 
@@ -1121,6 +1122,7 @@ senses: Keen smell and hearing; short-sighted
 > **Status: being designed (Q20).** The root of an academic-style bestiary.
 
 **In the app:** admins edit it at `/admin/bestiary`. Categories (`bestiary_categories`) are two levels deep: the five roots and their subgroups. Each creature (`creatures`) sits in a root or a subgroup and has a name, a picture, a description (lore, Markdown) and a stat block written as the rulebook's ```` ```npc ```` lines; its name and picture fill the block, and its category stands in for a missing subtitle. All text takes `English |cs| Czech`. A rulebook page shows a creature's stat block with `::creature{id="…"}`; there's no bestiary page of its own yet.
+- **Written into the wiki** *(2026-12-18)*: the adventure marked `holds_bestiary` (Svět) gets one *bestiary* entry per creature (`creatures.wiki_entry_id`). Every save in the admin bestiary writes the Czech side of the name, description, picture and stat block into it, the entry made on the first save; deleting the creature deletes the entry. In the adventure editor such an entry is read-only, with *Edit in the bestiary*; the DM still decides there who knows it, and writes the party's notes.
 
 ### The five categories *(confirmed)*
 
@@ -1141,7 +1143,7 @@ Every creature belongs to one of five categories. They're the roots of the besti
   - A noonwraith guards its fields; a leshy guards a vast forest.
   - Demons collect souls.
 - **Vampires straddle the line.** A lesser vampire is a monster. Becoming a **higher vampire** takes a curse with a **fiend aspect**, which makes it a fiend.
-- **Familiars are fiends** too: the Incantor's familiar spell (see [Companions](#companions)) brings one into the world in an animal's shape.
+- **Familiars are fiends** too: the Incantor's familiar spell (see [Companions](#companions)) calls one from the **outer planes** in the shape of **any small animal**, chosen when it's called (the bestiary lists cat, bat, raven, owl, rat, lizard, toad, rooster, each with its own speed, senses and Body) *(2026-12-21)*.
 
 ### Where the categories meet the rules
 
@@ -1175,7 +1177,7 @@ Many rules already name kinds of creatures. Read them against the categories:
 | **Humans and humanoids** | The civilised races (humans, elves, dwarves, halflings, krolls); wild humanoids (goblins, ogres, trolls); giants |
 | **Undead and reanimated** | Corporeal undead (zombies, ghouls, skeletons); spectres (ghosts, wraiths, banshees); constructs (golems, homunculi, animated objects) |
 | **Monsters** | Draconids (dragons, wyverns, basilisks); hybrids (griffins, chimeras, manticores); cursed beasts (werewolves, lesser vampires); insectoids and crawlers (giant spiders, centipedes); beasts of the deep (krakens, drowners) |
-| **Fiends** | Place guardians (leshies, noonwraiths, water spirits); night spirits (nightmares, duskwraiths); household spirits; vampires (higher vampires and their lords); demons; gods |
+| **Fiends** | Place guardians (leshies, noonwraiths, water spirits); night spirits (nightmares, duskwraiths); household fiends (familiars, house spirits); vampires (higher vampires and their lords); demons; gods; **dream-world fragments** (shadows) *(2026-12-21)* |
 
 ## Companions
 
@@ -1206,6 +1208,8 @@ Many rules already name kinds of creatures. Read them against the categories:
 
 - **Controlled creatures** keep the control rule: the caster gives up their own actions and rolls initiative only for the creature (see [Control](#magic)).
 - **Familiars come from a spell,** like 5E's *Find Familiar*: an **Incantor perk spell** *(confirmed)*, priced like any other perk. Every awakened caster who goes through Incantor can reach it. *(Written 2026-11-12: *Familiar*, Incantor 2, 3 Material ritual, Bond 3.)*
+
+**In the app** *(2026-12-18)*: the DM of a campaign the character plays in (or an admin) gives the character companions, units, networks, organizations, ritual items, or anything else as a stat block (`character_assets`: a kind and the rulebook's stat block lines). Only that DM adds, changes or removes them; everyone reads them. The DM can tick one as **nicknamable**: then the character's player can give it a nickname (`set_asset_nickname`), shown as its name with what it is before the subtitle (*Kvído*, *Rarášek · Drobný běs*). They belong to the character, like the inventory, so they follow it to every campaign. The DM enters them in a form laid out like the character editor (`/characters/[id]/retinue/new` or `/<asset id>`: kind, who it is, numbers, details, abilities), which writes the stat block lines; lines the form has no field for are kept. The sheet lists them under *Retinue* as stat blocks; in the journal each gets a page of its own, set like the rest of the book (its picture as a tarot card, what it is, its tracks as boxes, its abilities): ritual items after the inventory, companions (and anything else), units, and organizations (with networks) in sections of their own. Anyone at the table can lay one on it as an applet (`asset:<id>`). On the sheet, in the journal's side panel (*Retinue*) and as an applet each shows as a card in the app's look, with buttons to spend and get back points of its tracks, Bond and Fate, scar and heal the Bond, tick abilities used this round, and for a ritual item store and use points (`character_assets.state`, changed only through `set_asset_state` by the character's player or the DM). **Storing** asks what the moment allows (0 at any other time, 1 at sunrise or sunset, 5 at a solstice or equinox, 2–5 at a wellspring, 0 at a cursed place), fills the item up to that, and can take the Material from the character's supply. A ritual item must name its **body link** (`link:`, something that was part of the owner's body); the form won't save without it.
 
 **Organizations and units: who gets what** *(confirmed)*
 - **One rule for organizations.** Networks fold into DrD2's organizations and Standing (see [Organizations, Standing and Power](#organizations-standing-and-power-drd2)); there's no separate network rule.
@@ -2572,7 +2576,8 @@ Most Incantors carry a staff, an amulet or talisman, a holy symbol or their orde
   - **The one exception:** the Zhrets's *Soultrap* at Zhrets 4 traps a living being whole, body and soul.
 - **Who uses it:**
   - **Shamans** are the only ones who **enter** it, and the only ones who **summon human spirits** from it.
-  - **Other classes tap it slightly,** without a direct connection: the Incantor's familiar comes into the world through it. Others case by case.
+  - **Other classes tap it slightly,** without a direct connection, case by case. *(Changed 2026-12-21: the Incantor's familiar comes from the **outer planes**, not through the spirit world.)*
+  - **Dream-world fragments** *(2026-12-21)*: things born of our reality (a deed, a moment's feeling) that come back out of the spiral, keeping the laws of what they reflect. A fiend subgroup of their own; the first is the **shadow** (`shadow`): a shadow with no caster, strengthened by light, burned by light from every side, waning in darkness, immune to unsilvered weapons, weak to fire and radiance; summoned mostly as a spy. Vůně perníku's *Stínový zvěd* (Lidovid's shadow scouts, sent through the wooden figurines) builds on it.
   - **The Mage's Conjuration** pulls spirit-world creatures into our world (*Through the veil*), one way only; *Both ways* (Mage 5) sends them back. Calling the souls of the dead stays with Shamans, and later the Necromancer.
 
 **Layers** *(confirmed)*: how deep down the spiral, by what's asked. The deeper, the longer the trip takes in our world.
@@ -3924,6 +3929,8 @@ The database's user roles are **player**, **dm** and **admin**.
 
 **Deleting a character** *(2026-12-02)* only unassigns it: it disappears from the player and from every campaign (they keep their place and merit points), but the build, inventory and portrait stay in the database. Admins see it under *Deleted characters* and can restore it to its former owner; its place in campaigns isn't restored.
 
+**Transferring a character** *(2026-12-18)*: an admin can hand any character, deleted or not, to another player with *Transfer to another player* on its sheet (`transfer_character`). Everything goes with it (build, inventory, levels, journal); campaigns where the old player had it put forward let it go, keeping their place and merit points.
+
 **Play, saved** *(2026-12-09)*:
 - **Pools, Scars, Danger Level and dying** are kept per campaign and character (`character_play_state`). The row stays when the character leaves the campaign, so it's still there if it comes back. The owner (while the character is put forward there) and the DM can change it; everyone in the campaign can see it.
 - **Coins and Material** are on the character (`characters.coins_copper`, `material`), shared across campaigns like the inventory. Empty means the background's starting purse; the owner or a DM of a campaign the character is in changes them (`set_character_purse`).
@@ -3934,7 +3941,7 @@ The database's user roles are **player**, **dm** and **admin**.
 - **Live:** changes show on every open screen at once. The player and the DM saving the same thing at the same moment: the later save wins.
 - **Each person's table** (`table_layouts`, 2026-12-13): the arrangement of the table (applets, zoom, the roll log's place) is per person and campaign, on the account; only its owner reads or writes it. What the applets show (pools, notes, a stat block's damage) is the shared game data.
 - **The wiki** (2026-12-13): a DM's **adventures** (`adventures`: a name and an icon, a picture in the public `wiki` bucket under the DM's id), their **entries** (`wiki_entries`: the adventure, a category (`wiki_category`: location, country, person, bestiary, item, custom, event, book), a title, a picture and a Markdown text) and who **knows** each (`wiki_knowledge`, one row per entry and character). Knowledge belongs to the **character**, like the inventory, so it travels to every campaign it plays in. The adventure's DM (and admins) write everything (`runs_adventure`); an entry is read by its DM, the character's player and everyone in a campaign where a knowing character is put forward (`can_read_wiki_entry`), so it shows in the journal and can lie on the table. Adventures aren't tied to a campaign: a campaign can play several, and the journal filters them. **Hidden portions** (2026-12-13): an entry's general text (lore, looks, rumours anyone could know) can wrap what the party hasn't learned in a hidden portion; the entry keeps an empty placeholder and the portion's text lives apart (`wiki_secrets`), revealed **per campaign** (`wiki_reveals`), so a table is only ever sent what it has learned. **What the party knows** (`wiki_party_notes`): each campaign's own story with the entry, written by the DM, shown under the entry at that table. **Stat blocks** (`wiki_stat_blocks`, people and bestiary): the rulebook's npc lines, readable only by the DM, never shown in the journal; the DM puts one on the table to play it, its damage, spent points and used abilities kept per campaign (`wiki_stat_states`, the DM's only). First adventure: *Vůně perníku* (the Šerodol adventure in `adventures/`), its icon and Půlknír's picture kept in `public/img/adventures/vune-perniku/` until replaced from the editor.
-- **Maps** (`maps`, `map_folders`, `map_tokens`, 2026-12-11): each DM keeps a library of maps in folders (the picture in the public `maps` bucket, its size, the grid's square size and offset, whether the overlay shows, and walls as segments for sight and fog of war later). A campaign shows one map (`campaigns.map_id`), read by everyone in it. Tokens belong to the campaign and the map: the DM lays, changes and removes them; anyone in the campaign moves them (`move_map_token`, which changes only the position). **Fog of war** (`map_fog`, per campaign and map): on or off, the DM's reveal and hide brush strokes in order, and the party's sight (on or off, how many squares; cut by the walls). Everyone reads it, only the DM changes it. Live for everyone. The fog only hides the map on screen: the picture itself is public, so it isn't proof against a player who goes looking.
+- **Maps** (`maps`, `map_folders`, `map_tokens`, 2026-12-11): each DM keeps a library of maps in folders (the picture in the public `maps` bucket, its size, the grid's square size and offset, whether the overlay shows, and walls as segments for sight and fog of war later). A campaign shows one map (`campaigns.map_id`), read by everyone in it. Tokens belong to the campaign and the map: the DM lays, changes and removes them; anyone in the campaign moves them (`move_map_token`, which changes only the position). **Fog of war** (`map_fog`, per campaign and map): on or off, the DM's reveal and hide brush strokes in order, and the party's sight (on or off, how many squares; cut by the walls). Everyone reads it, only the DM changes it. Live for everyone. The fog only hides the map on screen: the picture itself is public, so it isn't proof against a player who goes looking. **Who moves tokens** (`campaigns.map_moves`, 2026-12-18): everyone (`all`), players only their own character (`own`) or only the DM (`none`); `move_map_token` checks it. Each token has a **speed** in squares (`map_tokens.speed`, from the race for characters, 6 for creatures by default) for its reach. **Templates** (`map_templates`): spell areas (circle, cone, line, square; sizes in squares) per campaign and map, live; anyone at the table lays them, whoever laid one or the DM changes or removes it, and the DM's secret ones only the DM sees.
 - **Rolls** (`campaign_rolls`, 2026-12-10): every roll at the table is logged for the campaign, live. Everyone in the campaign reads it; a player rolls for their own character, the DM for anyone or for themselves. The DM's rolls *behind the screen* only the DM sees (a hidden roll in the rules sense: no exhausting against it). Only the DM clears the log.
 - **The Situation** (an applet at the table, `/campaigns/[id]/play`; was the DM table) lists the characters in the scene with their pools, Scars, dying and Danger Level. The DM changes their points left, Scars, Danger Level (one or everyone), coins and Material from there.
 

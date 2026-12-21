@@ -58,6 +58,7 @@ const CreatureEditor: React.FC<{
       stat_block: null,
       image_url: null,
       sort: b.creatures.length,
+      wiki_entry_id: null,
     },
     isNew,
     table: "creatures",
@@ -94,7 +95,7 @@ const CreatureEditor: React.FC<{
             value={row.description}
             onChange={(description) => set({ description: description || null })}
             multiline
-            hint="What it is, where it lives, what the folk tales say. Markdown."
+            hint="An encyclopedia entry, not rules: what it is, ### How it acts (or How it fights), ### How to deal with it, then folk belief and kin as fits. Markdown. Saving writes the Czech side into its Svět wiki entry."
             className="md:col-span-2"
           />
           <Field

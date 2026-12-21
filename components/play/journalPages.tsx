@@ -25,6 +25,9 @@ import { LuCheck, LuPencil } from "react-icons/lu";
 import RichTextEditor from "@/components/ui/richTextEditor";
 import { useDict } from "@/lib/i18n/client";
 import { usePlay } from "./playStore";
+import { RESOURCE_STYLES } from "@/components/game/resources";
+import { resourceName } from "@/lib/rules/format";
+import { POOLS, poolView, type Pool } from "@/lib/rules/play";
 
 type Item = Tables<"items">;
 type Row = Tables<"character_items">;
@@ -250,13 +253,21 @@ export const TarotCard: React.FC<{
   small?: boolean;
   /** Grey and faint (a locked class); the picture still multiplies */
   faded?: boolean;
+  /** The whole picture, not cropped to the card (a companion's cut-out) */
+  contain?: boolean;
   className?: string;
-}> = ({ image, name, small, faded, className }) => (
+}> = ({ image, name, small, faded, contain, className }) => (
   <figure className={twMerge("tarot-card", small && "tarot-card-small", faded && "tarot-faded", className)}>
     <div className="min-h-0 flex-1 overflow-hidden">
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
+        <img
+          src={image}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className={twMerge("h-full w-full object-cover object-top", contain && "object-contain object-center p-[4%]")}
+        />
       ) : (
         <div className="libre flex h-full w-full items-center justify-center text-[30cqw] font-bold text-dnd-ink/40">
           {name
@@ -279,6 +290,70 @@ const Portrait: React.FC<{ character: Tables<"characters"> }> = ({ character }) 
     <TarotCard image={character.image_url} name={character.name} className="tarot-portrait" />
   </div>
 );
+
+/** The pools as they stand in play, set as on the printed sheet: fresh boxes
+ *  empty, exhausted ones struck (/), scarred ones crossed (X); then the Scars
+ *  and the Danger Level. Live with the panel and the DM's changes. */
+const JournalPools: React.FC<{ build: Build }> = ({ build }) => {
+  const dict = useDict();
+  const t = dict.play;
+  const { state } = usePlay();
+  const sizes: Record<Pool, number> = { body: build.body, soul: build.soul, charisma: build.charisma };
+  return (
+    <div className="mt-4">
+      <SubHead className="mt-0">{t.tabs.pools}</SubHead>
+      <ul className="flex flex-col gap-1.5">
+        {POOLS.map((pool) => {
+          const v = poolView(state, pool, sizes[pool]);
+          return (
+            <li key={pool} className="flex items-center gap-2">
+              <span className={twMerge("flex w-20 shrink-0 items-center gap-1 font-bold", RESOURCE_STYLES[pool].text)}>
+                <span aria-hidden>{RESOURCE_STYLES[pool].icon}</span>
+                {resourceName(pool, dict.lang)}
+              </span>
+              <strong className="w-10 shrink-0 text-right tabular-nums" title={t.pointsLeft(v.fresh, v.size)}>
+                {v.fresh} / {v.size}
+              </strong>
+              <span className="inline-flex flex-wrap gap-[3px]" aria-hidden>
+                {Array.from({ length: v.size }, (_, i) => {
+                  const mark = i >= v.size - v.scarred ? "scar" : i >= v.fresh ? "spent" : null;
+                  return (
+                    <span
+                      key={i}
+                      className={twMerge(
+                        "relative inline-block h-3.5 w-3.5 overflow-hidden border border-dnd-ink/60 bg-white/50",
+                        RESOURCE_STYLES[pool].border,
+                        mark && "bg-dnd-ink/10",
+                      )}
+                    >
+                      {mark && <span className="absolute left-1/2 top-[-3px] h-5 w-px rotate-45 bg-dnd-ink" />}
+                      {mark === "scar" && <span className="absolute left-1/2 top-[-3px] h-5 w-px -rotate-45 bg-dnd-ink" />}
+                    </span>
+                  );
+                })}
+              </span>
+              {v.dying && <span className="text-xs font-bold italic text-dnd-red">{t.dyingNames[pool]}</span>}
+            </li>
+          );
+        })}
+      </ul>
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dt className="font-bold text-dnd-red-dark">{t.dangerLevel}</dt>
+        <dd className="tabular-nums">{state.dangerLevel}</dd>
+        {state.scars.length > 0 && (
+          <>
+            <dt className="font-bold text-dnd-red-dark">{t.scars}</dt>
+            <dd>
+              {state.scars
+                .map((s) => `${resourceName(s.pool, dict.lang)} ${s.level}${s.note ? ` (${s.note})` : ""}`)
+                .join(", ")}
+            </dd>
+          </>
+        )}
+      </dl>
+    </div>
+  );
+};
 
 export const characterPages = (
   rb: Rulebook,
@@ -315,6 +390,7 @@ export const characterPages = (
           [t.speed, race && `${race.speed} m`],
         ]}
       />
+      <JournalPools build={build} />
       <div className="mt-4">
         <Facts
           rows={[

@@ -89,8 +89,9 @@ const RuleText: React.FC<{
       {source}
     </Markdown>
   );
+  // A span, so inline text can sit inside a paragraph
   return inline ? (
-    <p className={className}>{content}</p>
+    <span className={className}>{content}</span>
   ) : (
     <div
       className={twMerge(

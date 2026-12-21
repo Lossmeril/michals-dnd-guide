@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AvatarGroup, SkeletonAvatarGroup } from "@/components/ui/avatar";
 import Breadcrumbs from "@/components/ui/breadcrumbs";
+import { buttonClass } from "@/components/ui/button";
 import Card, { CardGrid } from "@/components/ui/card";
 import { Heading, SkeletonInlineText } from "@/components/ui/typography";
 import { canRunCampaigns, requireUser } from "@/lib/auth";
@@ -40,8 +41,18 @@ const CampaignCard: React.FC<{
           {t.dmedBy} {data?.dm?.display_name || <SkeletonInlineText />}
         </>
       }
+      footer={
+        // Two ways in: the campaign's page, or straight to the table
+        <>
+          <Link href={`/campaigns/${campaign.id}`} className={buttonClass("dark", "sm", "flex-1")}>
+            {t.openCampaign}
+          </Link>
+          <Link href={`/campaigns/${campaign.id}/play`} className={buttonClass("primary", "sm", "flex-1")}>
+            {t.play}
+          </Link>
+        </>
+      }
     >
-
       {loading ? (
         <SkeletonAvatarGroup count={3} />
       ) : (
