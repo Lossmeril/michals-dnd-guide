@@ -1447,6 +1447,7 @@ export type Database = {
           cost_unit: string | null
           damage: string | null
           damage_types: Database["public"]["Enums"]["damage_type"][] | null
+          dual_with: string | null
           description: string | null
           duration: Database["public"]["Enums"]["spell_duration"] | null
           flavour: string | null
@@ -1473,6 +1474,7 @@ export type Database = {
           cost_unit?: string | null
           damage?: string | null
           damage_types?: Database["public"]["Enums"]["damage_type"][] | null
+          dual_with?: string | null
           description?: string | null
           duration?: Database["public"]["Enums"]["spell_duration"] | null
           flavour?: string | null
@@ -1499,6 +1501,7 @@ export type Database = {
           cost_unit?: string | null
           damage?: string | null
           damage_types?: Database["public"]["Enums"]["damage_type"][] | null
+          dual_with?: string | null
           description?: string | null
           duration?: Database["public"]["Enums"]["spell_duration"] | null
           flavour?: string | null

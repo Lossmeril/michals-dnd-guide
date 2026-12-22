@@ -1152,7 +1152,7 @@ Many rules already name kinds of creatures. Read them against the categories:
 | Rule | Names | Categories |
 |---|---|---|
 | Fighter, Hunter and Juggler combat skills; Warrior and Scout mounted combat | "humans and beasts" | Humans and humanoids, Animals *(confirmed)* |
-| Ranger: *Monster taming*, *Trophies* | "monsters" | Monsters |
+| Ranger: *Monster taming* (up to Medium), *Ranger knowledge* (trophies included) | "monsters" | Monsters |
 | Ranger: *Ranged foot combat vs monsters, fiends and undead*; Witcher: *Close combat vs monsters, fiends and undead* *(changed 2026-11-12)* | "monsters, fiends and undead" | Monsters, Fiends, Undead and reanimated |
 | Witcher: *Trophy taking*, *Witcher knowledge* | "monsters, fiends and undead" | Monsters, Fiends, Undead and reanimated |
 | Hunter *Animal handling* and *Animal training*; Shaman *Animal healing* and *Animal magic* | "animals" | Animals |
@@ -1216,8 +1216,34 @@ Many rules already name kinds of creatures. Read them against the categories:
 - **Anyone can join an organization of any Reach** at a low rank: a king's soldier is Standing 0 in a Reach-5 army.
 - **Anyone can build and lead a small network** of Reach 1–2, at Standing equal to its Reach: a smuggling ring, a circle of informants, a first witcher school.
 - **A character's Standing 3–5 comes only from mighty class perks.** Rising to officer in the king's army or abbot of a great monastery needs a mighty class.
-- **Units are for the mighty classes,** or for **special story beats** where the DM lends one. *Michal once let a player command a city watch squadron against a giant monster.*
-- **Creating new units, and the perks for commanding them, belong to the mighty classes,** military units especially to the **Warlord**.
+- **Small units for the advanced classes, large ones for the mighty** *(changed 2026-12-21; was "units are for the mighty classes")*: a Warrior, Scout or Ranger can raise and lead a **handful** (at most 12), and leads it at **Standing 1** at most. Bands, hordes and Standing 3–5 stay with the mighty classes. The DM can still lend any unit for a story beat. *Michal once let a player command a city watch squadron against a giant monster.*
+- **Military units at scale belong to the Warlord**, magical ones to the Inquisitor (see [Leading units](#leading-units-confirmed-2026-12-21)).
+
+#### Leading units *(confirmed, 2026-12-21)*
+
+**Who leads what.** Anyone can lead a unit or rally a group (peasants storming a bandit camp) with their own roll. The class with the matching skill adds its level:
+
+| Class | Skill | Units |
+|---|---|---|
+| **Warrior** | *Combat leadership* | Fighting units: levies, heavy infantry, spears and pikes, missile troops, light and heavy cavalry. Leading, rallying and training them in battle |
+| **Scout** | *Leading people outside combat* | Support units: scouts, the supply train, sappers; any group at work (a caravan, a building crew) |
+| **Ranger** | *Seafaring* (moved from the Scout, with *Sea legs*) | Ship crews, at sea and in a sea fight (boarding, ramming, repelling boarders); sailing and navigation |
+| **Inquisitor** | — (a mighty class: perks only) | Magical units: circles of casters, bands of witchers, warded monks |
+
+**Raising a unit is a core perk** of each of these classes, and only it makes a **proper** unit: *Make a man out of you* (*Muže z vás udělám*; Warrior, fighting units), *Quartermaster* (*Proviantník*; Scout, support units), *Crew* (*Posádka*; Ranger, ship crews), *Cohort* (*Kohorta*; Inquisitor, magical units). Each takes **a week** (of drill, work together, aboard, or shared ritual), the gear the unit needs (arms, mounts, tools, a ship), and a skill check at the end; the unit starts at **+1**.
+
+**Improvised units.** A unit is improvised when nobody with the matching core perk raised or trained it, or when fewer than **2/3** of its members are of one unit type (city watch, peasants and a few riders). It gets no benefits of its type, every enemy type treats it as a **levy**, it panics at Danger Level 3, and it can't be trained past +1.
+
+**Training** *(replaces the Warrior's* Training *and the Scout's* Tradecraft*, whose rules now sit in the leading skills' descriptions)*. Anyone can train a unit, a companion or a network they lead in any skill they know. Each +1 also costs **5 payments**, as raising Bond (units ×5 per size step). The roll: *Combat leadership* for fighting companions, units and high-society networks; *Leading people outside combat* for non-combat companions, support units, spy and underworld networks; *Seafaring* for crews.
+- **Each +1 takes a day** of drill and a skill check with the fitting leading skill.
+- **The bonus goes no higher** than the tutor's level in that skill's class, nor the tutor's Charisma pool.
+- **Unique skills** (magic) can only be taught to members who already have them.
+- Trained by someone with the matching core perk, an improvised unit becomes a proper one.
+
+**Upkeep costs money**: every in-game week, **(bonus + 1) silver per member**, food included. Set so that **100 silver hires 8 soldiers (+2) for a month**: about a quarter of the pricelist's wages, since it's an abstract cost. *Ten levies at +1 cost 20 sp a week; eight soldiers at +2, 24 sp; eight veterans at +3, 32 sp.*
+- **Skipped:** a level-1 Bond Scar and **1d6** Charisma damage to the unit. Skipped twice in a row, it deserts.
+
+**Healing as a leader**: each leader class gets a perk to exhaust its own **Charisma, 1 for 1**, restoring Soul or Charisma: track damage on a unit or an NPC, exhausted points (not Scars) on a person, player characters included, but only in the perk's situation. Warrior *Steady, lads!* (*Klid, chlapi!*; a fight), Scout *Pep talk* (*Povzbuzení*; work, the road, the camp), Ranger *All hands* (*Všichni na palubu*; aboard), Inquisitor *Absolution* (*Rozhřešení*; magic, curses, the supernatural), Warlord *Banner of the realm* (*Korouhev země*; any of these, units only).
 
 **Reach and Standing** *(confirmed)*
 - DrD2's Standing mixes two things: **how important the organization is** in the world, and **where the character stands in it**. Even Standing 1 is a leader (of a small band, a musicians' guild).
@@ -1923,6 +1949,7 @@ Race has little mechanical impact beyond one racial perk, but it matters a lot f
 Classes are **bundles of skills**, not a whole identity. Characters are expected to mix them.
 
 - Each class has **skills**, each tied to a resource. Rolls for a skill add that class's level.
+- **Skills are listed by pool** *(2026-12-22)*: Body skills first, then Soul, then Charisma, everywhere a class's skills are shown.
 - A **unique** skill can only be attempted by characters with that class.
 - Anyone can attempt a **non-unique** skill from a class they don't have, just without the class bonus. For example, a pure Medic attempting Acrobatics rolls a plain 2d6.
 - **Magic:** *dormant* (no magic); *awakened* (core spells from the start, more unlocked as perks); *latent* (also core spells, but the caster deals themselves a Scar to enter magic mode until the end of the conflict). *(Renamed 2026-11-14 from full and pseudo; explained on the rulebook's Casting magic page.)*
@@ -1984,13 +2011,13 @@ The 10 advanced classes are exactly every pair of the 5 basic classes:
 | Class | Parents | Magic | Skills (resource) |
 |---|---|---|---|
 | **Warrior** | Fighter + Juggler | None | Mounted combat (B), Ironworks (B), Warrior knowledge (S), High society influence (C), Combat leadership (C) |
-| **Ranger** | Fighter + Hunter | None | Ranged foot combat vs monsters, fiends and undead (B), Trophies (S), Woodworking (S), Ranger knowledge (S), Monster taming (C, unique), Leading in the wild (C), Dealing with supernatural beings (C) |
+| **Ranger** | Fighter + Hunter | None | Ranged foot combat vs monsters, fiends and undead (B), Woodworking (S), Ranger knowledge (S; takes in trophies, 2026-12-22), Seafaring (S; from the Scout, 2026-12-21), Monster taming (C, unique; monsters up to Medium, no mounts, 2026-12-22), Leading in the wild (C), Dealing with supernatural beings (C) |
 | **Witcher** | Fighter + Medic | Latent | Close combat vs monsters, fiends and undead (B), Trophy taking (S), Witcher signs (S, unique), Witcher knowledge (S, unique), Dealing with supernatural beings (C). Core spell: Isa Sign |
-| **Scout** | Hunter + Juggler | None | Ranged mounted combat (B), Hiding information (S), Underground influence (C, unique), Leading people outside combat (C), Healing human charisma (C), Seafaring (S) |
+| **Scout** | Hunter + Juggler | None | Ranged mounted combat (B), Hiding information (S), Underground influence (C, unique), Leading people outside combat (C), Healing human charisma (C) |
 | **Shaman** | Hunter + Medic | Latent | Narcotic substances (S, unique), Foresight (S, unique), Animal healing (S), Animal magic (C, unique). Core spells: Spirit walk, Beast mind |
 | **Druid** | Hunter + Incantor | Full | Stone magic, Water magic, Plant magic (all S, unique). Core spells: Earth Bending, Water Bending, Manipulate Plants |
 | **Rogue** | Juggler + Medic | None | Aerial acrobatics (B), Mechanisms (S), Forgery (S), Contact poisons (S, unique) |
-| **Alchemist** | Medic + Incantor | Full | Alchemy knowledge (S), Explosives, corrosives and gases (S, unique), Elixirs (S, unique), Artificial life (C, unique), Firearms (B, optional) |
+| **Alchemist** | Medic + Incantor | Full | Firearms (B, optional), Alchemy knowledge (S), Explosives, corrosives and gases (S, unique), Elixirs (S, unique), Artificial life (C, unique) |
 | **Warlock** | Fighter + Incantor | Full | Fire, Wind, Evocation and Abjuration magic (all S, unique). Core spells: Fire Bending, Air Bending, Evoke, Ward |
 | **Mage** | Juggler + Incantor | Full | Illusion, Enchantment and Conjuration magic (all S, unique). Core spells: Illusion, Mind touch, Conjure |
 
@@ -1998,12 +2025,22 @@ The 10 advanced classes are exactly every pair of the 5 basic classes:
 
 Each combines 3–4 advanced classes. A mighty class unlocks once **its advanced classes total 6 levels**, spread in any way. All of them can contribute, or only some. For Warlord, Warrior 5 / Rogue 1, Warrior 3 / Rogue 3 and Warrior 2 / Rogue 2 / Scout 2 all qualify. A single class can't do it alone, because classes cap at 5. As with advanced classes, that is the only gate.
 
-**Mighty classes have no skills, only perks** *(confirmed, 2026-11-08)*. Their rolls use the level of the lower class whose skill the perk builds on, as DrD2's master skills do. None of the perks are written yet, and Necromancer has no description (**Q8**).
+**Mighty classes are mostly perks** *(confirmed, 2026-11-08; skills added 2026-12-22)*. Most perks roll with the level of the lower class whose skill they build on, as DrD2's master skills do. DrD2's master classes had no skills of their own, but five of ours get one, rolled with the mighty class's level:
+- **Warlord:** *Siege engines* (S): building, operating, aiming and repairing them, leading their crews, defending against them.
+- **Ravager:** *Taming great monsters* (C, unique): taming, training, riding and dealing with monsters bigger than Medium.
+- **Shadow:** *Shadow magic* (S, unique): summoning and commanding shadows, shadow spells, acting through the shadow realm.
+- **Necromancer:** *Necromancy* (S, unique): necromancy spells.
+- **Inquisitor:** *Blood magic* (S, unique): blood magic spells.
+- The Zhrets has none.
+
+**First Shadow perks** *(2026-12-22)*:
+- ***Blink*** (*Mžik*; 1 Soul; needs the Mage's *Illusion*): a straight-line dash up to twice your speed to a place you see, too fast to follow; not teleportation, so it can't pass through solid objects or people; you're a faint shadow during it, but still hittable.
+- ***Shadow on a task*** (*Stín na pochůzce*; a level-2 Soul Scar): your shadow leaves to carry out a task in the shadow realm, bound by shadow physics (no darkness, can't cross other shadows); at the nearest sunrise or sunset what it changed there comes true here (it stabs your rival's shadow with his shadow's dagger, and at sunset he falls dead, stabbed with his own). If it isn't back by then, you take a level-5 Soul Scar. None of the perks are written yet, and Necromancer has no description (**Q8**).
 
 | Class | Built from | Magic | Fantasy |
 |---|---|---|---|
 | **Warlord** | Warrior, Rogue, Scout | None | Leadership, strategy, armies and political power |
-| **Ravager** | Warrior, Ranger, Witcher | Latent *(2026-11-14: built on the Witcher)* | Raw martial destruction: dragon riders, legendary skinchangers |
+| **Ravager** | Warrior, Ranger, Witcher | Latent *(2026-11-14: built on the Witcher)* | Raw martial destruction: dragon riders, legendary skinchangers. Riding and taming monsters bigger than Medium is the Ravager's *(2026-12-22)*: the Ranger's *Monster taming* stops at Medium |
 | **Shadow** | Rogue, Scout, Mage, Alchemist | Full | Supernatural stealth: vanishing, bypassing barriers |
 | **Inquisitor** | Warrior, Warlock, Witcher, Mage | Full | Blood magic that uncovers truth; counters and reflects spells |
 | **Zhrets** | Ranger, Druid, Shaman | Full | Pagan priest commanding whole regions of nature |
@@ -2650,6 +2687,7 @@ Most Incantors carry a staff, an amulet or talisman, a holy symbol or their orde
   - **Paid from the pool:** 1 point to invite a being or to act against an intruder (rolled with the Shaman level, averted from the pool). Refilled during any Spirit walk, 1 Material per point.
   - **Renewal:** the bond is renewed at every solstice or equinox with a Spirit walk. Skipped, the room fades: everything kept there is loose in the spirit world, unguarded, and trapped souls go free.
 - ***Soultrap*** (Zhrets, 2 Soul; needs *Soul base*): traps a soul in the Soul base. A dead person's soul can't be summoned; a living person's (defense roll) leaves the body catatonic. At **Zhrets 4**, a living being whole, body and soul. **Holding** costs 1 point of the base's pool per soul at every renewal *(confirmed, 2026-11-12)*; unpaid, or if the room fades, the soul goes free.
+- ***Living sigil*** (Zhrets, spell, 2 Soul per size step; needs *Water bending*, *Manipulate plants* and *Eye sigil*) *(2026-12-22)*: a night's ritual binds a whole forest or body of water as a sigil, cast through like an Eye sigil, Plant magic and Hydromancy included free. Size steps: 1 a grove or pond (2 Soul), 2 a village's wood or a lake (4), 3 a forest a day across or a great lake (6), 4 a great forest or an inland sea (8); an ocean or a continent-spanning forest is impossible. The pool is fed with Material at sunrise or sunset there, up to the Soul pool; the Zhrets names what wakes the alarm; one at a time, besides the Eye sigil; lasts until the solstice or equinox (renewed at half the Soul), and ends early if over half the forest or water is lost.
 
 **Defense against magic**
 
@@ -3014,8 +3052,8 @@ The same for hazards, potions, elixirs and plain gear.
     - **Water perks, split by body, small boat and ship:**
       - *Just keep swimming* (Hunter): swimming, diving, holding breath, fishing.
       - *Soon may the Wellerman come* (**Ranger only** now): small boats on rivers, lakes and coasts (rowing, canoes, rafts), and building rafts, dugouts and rowing boats.
-      - **Seafaring** (Scout skill, S, **new**): sailing a ship, rigging and crew, navigating the open sea, reading the sea and weather at sea. Rolled with the Scout level; Body where it's hauling rigging in a storm.
-      - *Sea legs* (Scout, **new**): advantage on Seafaring.
+      - **Seafaring** (S): sailing a ship, rigging and crew, navigating the open sea, reading the sea and weather at sea; since 2026-12-21 also leading a ship's crew and commanding it in a sea fight. Body where it's hauling rigging in a storm. **Moved from the Scout to the Ranger** (2026-12-21).
+      - *Sea legs* (**Ranger** since 2026-12-21): advantage on Seafaring.
     - **Sensing the supernatural, in layers:** *Witcher senses* (passive) feels monsters, fiends and undead within about 100 m, with no direction or number, except the greatest; *Othala sign* (now **1 Soul**) pinpoints them and magic within 20 m, invisible ones too; Ranger's *Hunter instinct* feels **monsters only**, like Witcher senses.
     - *Animal whisperer* (Hunter): renamed from *Beast master*, which clashed with the Ranger aspect *Beastmaster*. The id stays `beast-master`.
     - *Fly*: **Warlock only**; the Alchemist flies with the wonder elixir.
@@ -3082,7 +3120,7 @@ The same for hazards, potions, elixirs and plain gear.
       - **Scrapped:** *Unarmoured defence* (armour rating without encumbrance was too strong).
       - **Left out from 5E:** the magic subclasses (Shadow, Four Elements, Sun Soul, Astral Self), *Quivering Palm* (cruel: a mighty class), *Kensei* (*Weapon of choice*), *Mercy* (Medic), *Extra Attack* (*Flurry of blows*), focus points (the pools), *Diamond Soul*, *Evasion* (the Rogue's; a perk can't sit behind two aspects).
     - *Reinforcements* (**Warlord**, **Michal's**, in the database, 2026-11-14; the first mighty class perk): arriving at a battle already under way, the Warlord spends their action for two rounds on a rallying speech; the units can move but not attack. Each unit then gets a free **Mighty** on its **first round of actual combat** (the first round it attacks or is attacked), since marching to the enemy can take several rounds.
-    - **Training and Tradecraft** *(in the database, 2026-11-14; both ungated; Training is Michal's)*: a companion, unit or network you lead learns one of **your** class skills, +1 per step, priced like raising Bond (a successful roll and 5 payments per +1; units ×5 per size step). Cap: your Charisma pool, and no higher than your own level in that class.
+    - ~~**Training and Tradecraft**~~ *(removed 2026-12-21: anyone can train a unit, see [Leading units](#leading-units-confirmed-2026-12-21); was in the database, 2026-11-14; both ungated; Training is Michal's)*: a companion, unit or network you lead learns one of **your** class skills, +1 per step, priced like raising Bond (a successful roll and 5 payments per +1; units ×5 per size step). Cap: your Charisma pool, and no higher than your own level in that class.
       - **Training** (Warrior; roll *Combat leadership*): combat companions, units of infantry, heavy cavalry and sappers, and noble societies (networks specialised in high society).
       - **Tradecraft** (Scout; roll *Leading people outside combat*): non-combat companions, light cavalry, scouts and supply units, spy and underworld networks.
     - **Scout perks** *(2026-11-14; first drafted 2026-11-12, then checked against 5E's Mastermind, Inquisitive and Scout subclasses)*.
@@ -3139,7 +3177,8 @@ The same for hazards, potions, elixirs and plain gear.
   - **Skill fixes** *(2026-11-12, against DrD2's lists)*: Witcher close combat is Body (it was Soul, with a knowledge description); Warrior's *High society influence* is Charisma; Ranger and Witcher knowledge lose the intimidation line (that's Fighter's).
   - **Shared skills:** *Dealing with supernatural beings* gets **one perk for all three** classes that have it (*Old pacts*: Incantor, Ranger, Witcher). Fighter's and Warrior's knowledge are different skills, neither with a perk since 2026-12-02: Fighter's ***Weapon knowledge*** (renamed from *Warrior knowledge*, 2026-11-12) is weapons and fighting; Warrior's ***Warrior knowledge*** is tactics, how arms and armour are made, and leading soldiers.
   - **In the app:** perks carry an `archetype` (advantage, sigil, mastery) for tracking gaps. The cards no longer show it (removed 2026-11-14).
-- **Core perks** *(confirmed, 2026-12-02)*: like core spells, free with the class and outside its perk slots. They put what a class can *make* among the cards, where players look for things to do; the skills and rules don't change. Alchemist: *Artificial life*, *Explosives, corrosives and gases*, *Elixirs*. Medic: *Potions*, *Swallowed poisons* (anyone can still try both). Rogue: *Contact poisons*, *Mechanical traps*. Shaman: *Narcotics*. Hunter: *Wild traps*. The ribbon reads "Core perk".
+- **Core perks** *(confirmed, 2026-12-02)*: like core spells, free with the class and outside its perk slots. They put what a class can *make* among the cards, where players look for things to do; the skills and rules don't change. Alchemist: *Artificial life*, *Explosives, corrosives and gases*, *Elixirs*. Medic: *Potions*, *Swallowed poisons* (anyone can still try both). Rogue: *Contact poisons*, *Mechanical traps*. Shaman: *Narcotics*. Hunter: *Wild traps*. Raising a proper unit *(2026-12-21)*: Warrior *Make a man out of you*, Scout *Quartermaster*, Ranger *Crew*, Inquisitor *Cohort*. The ribbon reads "Core perk".
+- **Dual perks** *(2026-12-22)*: a perk split in two, usually contradictory halves; taking it, the player picks one side, and it takes one perk slot. Each half is a perk of its own (name, picture, text, prices, requirements), linked to the other by `perks.dual_with` (a trigger keeps the link two-way; set it in the perk editor's *Dual with*). The character holds only the side picked; picking the other side in the editor swaps them, and a build holding both is invalid. First pair, Warlock (Battlemage): ***Sun warrior*** (*Sluneční válečník*: free Mighty with Fire magic in sunlight or on a bright day, Fire magic Feeble in complete darkness) or ***Nightbreaker*** (*Lamač noci*: free Mighty with Fire magic at night or in darkness, Fire magic Feeble in direct sunlight).
 - **Spells are perks** *(confirmed)*: every non-core spell takes one of the class's perk slots, on purpose, so casters get no more abilities than anyone else.
 - **Spells** add components, damage, damage type, range, area of effect and duration.
   - **Components:** Verbal, Somatic, Material and/or Ritual (see *Components* under Magic).
@@ -3610,7 +3649,7 @@ Takes in the old **Guide**.
 
 #### Sailor *(draft, 2026-11-16; Czech Loďař)*
 
-Rivers and coasts as much as the sea: rafts, ferries and trading cogs. **Known setting:** ports, ships and crews **anywhere** (who's hiring, who's smuggling, which harbourmaster can be bought); their home waters' rivers and coasts, the shoals, weirs and tolls. Overlaps the Scout's *Seafaring* and the Ranger's small boats on purpose. **Languages:** one extra (the Language of the Isles, or a port's tongue). A poor background, like the Outlander.
+Rivers and coasts as much as the sea: rafts, ferries and trading cogs. **Known setting:** ports, ships and crews **anywhere** (who's hiring, who's smuggling, which harbourmaster can be bought); their home waters' rivers and coasts, the shoals, weirs and tolls. Overlaps the Ranger's *Seafaring* and the Ranger's small boats on purpose. **Languages:** one extra (the Language of the Isles, or a port's tongue). A poor background, like the Outlander.
 
 | Fortune | Gear | Coins | Material |
 |---|---|---|---|
@@ -4029,7 +4068,7 @@ The magic, NPC, manoeuvre and poison Q&A resumed on **2026-10-28** (Q14o, Q14p, 
 **Still open after that:**
 - ~~**Units for magic**~~: answered (2026-11-08). A size ladder (palm, witch's hut, farmstead, village; one Widespread per step, tied to the grid); strength described in words only.
 - **Q18g, Power:** kept for now, not confirmed; revisit once organizations have been played.
-- **Rules still to write:** mighty class perks (no skills; including the Standing 3–5 perks, and Warlord's perks for creating and commanding military units).
+- **Rules still to write:** mighty class perks (no skills; including the Standing 3–5 perks, and Warlord's perks for raising and commanding bands and hordes).
 
 **App and data follow-ups:** written into the app on **2026-10-28**: the rulebook pages (rules only; Michal writes the examples), mighty class prerequisites, all 30 aspects, the shared *Dealing with supernatural beings* skill, race speed, each weapon's free manoeuvre (item editor and the `::weapons` block), per-campaign merit points (campaign page) and the pool-under-2 warning. Still to do:
 - Perks still to write: Necromancer perks for crafting lasting magic items, strong manoeuvre perks, cruel manoeuvre perks for mighty classes, the Ravager's armour-ignoring perk, (Done: the Monk aspect's unarmed-fighting perks, 2026-11-14; *Omni potion*, *Unusual poison*, *Trophy hunter*'s bonus dice, *Your lips are venomous poison*'s price, *Iron liver*.)
@@ -4128,7 +4167,7 @@ The magic, NPC, manoeuvre and poison Q&A resumed on **2026-10-28** (Q14o, Q14p, 
     - ~~**Q18b, turn order**~~: answered. As 5E's subtypes: familiars and summons act right after their master; animal companions and hirelings roll their own initiative.
     - ~~**Q18e, companions' Danger Level**~~: answered. The master's by default; the DM sets another when the companion's situation clearly differs.
     - **Q18c, networks:** direction agreed. Anyone can build one by recruiting its commanders in play; Scout (underworld), Warrior (high society) and Mage (arcane society) have advantage finding, navigating and starting theirs; networks need correspondence and send tips and reports. Upkeep is any **material attention**, not just letters. A character can hold any position in a network: a grunt's place is cheaper but easier to lose. Still open: how this works in the rules (see Q18f).
-    - ~~**Q18f, Standing and the mighty**~~: answered. One rule: networks are small organizations, and anyone can build and lead one at Standing 1–2. Standing 3–5 comes only from mighty class perks. Units are commanded by mighty classes or lent in special story beats; creating units and the command skills belong to mighty classes (military ones to the Warlord). Was: adopt DrD2's organizations, Standing and Power? Are networks just small organizations with the character's position as Standing? Is Standing open to everyone, with a bigger option for the mighty classes?
+    - ~~**Q18f, Standing and the mighty**~~: answered. One rule: networks are small organizations, and anyone can build and lead one at Standing 1–2. Standing 3–5 comes only from mighty class perks. Units are commanded by mighty classes or lent in special story beats; creating units and the command skills belong to mighty classes (military ones to the Warlord). *(Changed 2026-12-21: Warrior, Scout and Ranger raise and lead a handful at Standing 1; see [Leading units](#leading-units-confirmed-2026-12-21).)* Was: adopt DrD2's organizations, Standing and Power? Are networks just small organizations with the character's position as Standing? Is Standing open to everyone, with a bigger option for the mighty classes?
     - ~~**Q18i, rank vs importance**~~: answered. Split into the organization's **Reach** (1–5) and the character's **Standing** (rank, 0 up to the Reach; the leader's equals the Reach).
     - **Q18g, Power:** kept **for now**, not confirmed. Michal's doubts: whether players can track a fourth number next to Body, Soul and Charisma, and how hard or easy climbing a rank and spreading an organization's influence would be. Gained from adventure rewards and self-made complications, spent on Standing, companions and favours.
     - ~~**Q18j, organizations acting**~~: answered. The part the character commands acts as a network companion: bonus bought with money up to Standing + 2 (a payment = the bonus in silver), one specialisation, 12 track points, Bond from 0 (5 payments per +1) averting at the task's Danger Level.

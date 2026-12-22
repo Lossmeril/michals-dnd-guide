@@ -509,6 +509,14 @@ const en = {
     nonePicked: "No perks picked yet.",
     pick: "Pick",
     drop: "Drop",
+    switchTo: "Swaps with the other side",
+    tookOther: (p: string) => `You took ${p} instead`,
+    dualPerk: "Dual perk",
+    chooseSide: "Choose one side",
+    or: "or",
+    takeSide: "Take this side",
+    switchSide: "Switch to this side",
+    sideTaken: "Taken",
     errors: {
       race: "Pick a race.",
       background: "Pick a background.",
@@ -532,6 +540,8 @@ const en = {
       wrongClass: (perk: string, c: string) =>
         `${perk} can't be picked as a ${c} perk.`,
       perkNeeds: (perk: string, r: string) => `${perk} needs ${r}.`,
+      bothHalves: (a: string, b: string) =>
+        `${a} and ${b} are two sides of one dual perk: keep only one.`,
       negative: "Resources can't go below 0.",
       spread: (n: number) => `Spread all ${n} starting resource points.`,
       lowPool: (pool: string, n: number) =>
@@ -2402,6 +2412,14 @@ const cs: Dict = {
     nonePicked: "Zatím žádné vybrané perky.",
     pick: "Vybrat",
     drop: "Zrušit",
+    switchTo: "Vymění se s druhou stranou",
+    tookOther: (p: string) => `Místo toho máš ${p}`,
+    dualPerk: "Dvojí perk",
+    chooseSide: "Vyber si jednu stranu",
+    or: "nebo",
+    takeSide: "Vzít tuhle stranu",
+    switchSide: "Přejít na tuhle stranu",
+    sideTaken: "Vybráno",
     errors: {
       race: "Vyber rasu.",
       background: "Vyber původ.",
@@ -2426,6 +2444,8 @@ const cs: Dict = {
       wrongClass: (perk: string, c: string) =>
         `${perk} se nedá vybrat jako perk povolání ${c}.`,
       perkNeeds: (perk: string, r: string) => `${perk} potřebuje ${r}.`,
+      bothHalves: (a: string, b: string) =>
+        `${a} a ${b} jsou dvě strany jednoho dvojího perku: nech si jen jednu.`,
       negative: "Zdroje nemůžou klesnout pod 0.",
       spread: (n: number) => `Rozděl všech ${n} počátečních bodů zdrojů.`,
       lowPool: (pool: string, n: number) =>

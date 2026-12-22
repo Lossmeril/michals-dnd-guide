@@ -70,6 +70,7 @@ const blank: Tables<"perks"> = {
   duration: null,
   archetype: null,
   school: null,
+  dual_with: null,
 };
 
 interface PerkEditorProps {
@@ -201,6 +202,20 @@ const PerkEditor: React.FC<PerkEditorProps> = ({ rb, perk, preset }) => {
               ]}
               hint="Dev only: counts the advantage, sigil and mastery perks each class has."
             />
+            {row.kind !== "aspect" && (
+              <SelectField
+                label="Dual with"
+                id="dual-with"
+                value={row.dual_with}
+                onChange={(dual_with) => set({ dual_with })}
+                none="Not a dual perk"
+                options={rb.perks
+                  .filter((p) => p.id !== row.id && p.kind !== "aspect" && p.kind !== "racial")
+                  .map((p) => ({ value: p.id, label: l(p.name) }))
+                  .sort((a, b) => a.label.localeCompare(b.label))}
+                hint="The other half of a dual perk: a character takes one side or the other. The other perk is linked back on save."
+              />
+            )}
             {racial && (
               <SelectField
                 label="Race"

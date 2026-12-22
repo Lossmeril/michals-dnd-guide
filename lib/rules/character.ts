@@ -284,6 +284,15 @@ const unmetRequirements = (rb: Rulebook, build: Build, perkId: string, lang: Lan
 export const chosenIn = (build: Build, classId: string) =>
   build.perks.filter((p) => p.classId === classId);
 
+/**
+ * The other half of a dual perk: a perk split in two, usually contradictory
+ * halves, of which a character takes one. Each half is a perk of its own.
+ */
+export const dualOf = (rb: Rulebook, perkId: string) => {
+  const id = findPerk(rb, perkId)?.dual_with;
+  return id ? (findPerk(rb, id) ?? null) : null;
+};
+
 // ----- Perk states and trees -----
 
 /**
@@ -335,6 +344,16 @@ export const perkStateIn = (
   if (!level) return { state: "locked", note: t.needs(`${className} 1`) };
   const unmet = unmetRequirements(rb, build, perkId, lang);
   if (unmet) return { state: "locked", note: t.needs(unmet) };
+
+  // The other half of a dual perk is held: in this class it can be swapped,
+  // which takes no new slot; through another class it can't be taken at all
+  const half = dualOf(rb, perkId);
+  const halfHeld = half && build.perks.find((p) => p.perkId === half.id);
+  if (half && halfHeld) {
+    return halfHeld.classId === classId
+      ? { state: "available", note: t.switchTo }
+      : { state: "locked", note: t.tookOther(half.name) };
+  }
 
   const slotsFull = chosenIn(build, classId).length >= level;
   if (!slotsFull) return { state: "available", note: null };
@@ -404,17 +423,28 @@ export const perkTree = (rb: Rulebook, classId: string) => {
   };
 };
 
-/** Picks or drops a class perk */
+/**
+ * Picks or drops a class perk. Picking one half of a dual perk drops the
+ * other half, so the two swap.
+ */
 export const withPerkToggled = (
   build: Build,
   classId: string,
   perkId: string,
-): Build => ({
-  ...build,
-  perks: build.perks.some((p) => p.perkId === perkId && p.classId === classId)
-    ? build.perks.filter((p) => !(p.perkId === perkId && p.classId === classId))
-    : [...build.perks, { perkId, classId }],
-});
+  rb?: Rulebook,
+): Build => {
+  if (build.perks.some((p) => p.perkId === perkId && p.classId === classId)) {
+    return {
+      ...build,
+      perks: build.perks.filter((p) => !(p.perkId === perkId && p.classId === classId)),
+    };
+  }
+  const half = rb ? dualOf(rb, perkId)?.id : undefined;
+  return {
+    ...build,
+    perks: [...build.perks.filter((p) => !(half && p.perkId === half)), { perkId, classId }],
+  };
+};
 
 /** A new race clears the old racial perk */
 export const withRace = (build: Build, raceId: string): Build => ({
@@ -576,7 +606,12 @@ export const validateBuild = (
     }
 
     const chosen = chosenIn(build, classId).length;
-    const options = choosablePerks(rb, classId).length;
+    // A dual perk is one choice, whichever half
+    const choosable = choosablePerks(rb, classId);
+    const choosableIds = new Set(choosable.map((p) => p.id));
+    const options = choosable.filter(
+      (p) => !(p.dual_with && choosableIds.has(p.dual_with) && p.id > p.dual_with),
+    ).length;
     if (chosen > classLevel && classLevel < MAX_CLASS_LEVEL) {
       err("perks", 
         e.tooManyPerks(cls.name, classLevel),
@@ -605,6 +640,11 @@ export const validateBuild = (
       err("perks", 
         e.perkNeeds(perk.name, describeRequirements(rb, p.perkId, lang)),
       );
+    }
+    // Both halves of a dual perk: reported once, by the first half
+    const half = perk && dualOf(rb, perk.id);
+    if (half && perk.id < half.id && build.perks.some((q) => q.perkId === half.id)) {
+      err("perks", e.bothHalves(perk.name, half.name));
     }
   }
 

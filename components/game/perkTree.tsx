@@ -8,7 +8,9 @@ import { useDict } from "@/lib/i18n/client";
 import PerkCard from "./perkCard";
 import {
   type Build,
+  choosablePerks,
   describeRequirements,
+  dualOf,
   findClass,
   ownLevelNeeded,
   type PerkNode,
@@ -115,7 +117,7 @@ const PerkTree: React.FC<PerkTreeProps> = ({
   const actionFor = (perk: Tables<"perks">, state: PerkState | undefined) => {
     if (!edit || perk.kind === "aspect") return undefined;
     const toggle = () =>
-      edit.setBuild(withPerkToggled(build, classId, perk.id));
+      edit.setBuild(withPerkToggled(build, classId, perk.id, rb));
     if (state === "held")
       return (
         <button type="button" onClick={toggle} className={dropButton}>
@@ -130,8 +132,32 @@ const PerkTree: React.FC<PerkTreeProps> = ({
       );
   };
 
+  // A dual perk shows once, both sides together, where its first half falls
+  const choosableIds = new Set(choosablePerks(rb, classId).map((p) => p.id));
+  const shownDuals = new Set<string>();
+
   // Plain functions, not components, so tiles keep their modal state across renders
-  const tile = (perk: Tables<"perks">) => {
+  const tile = (perk: Tables<"perks">): React.ReactNode => {
+    const half = showAll ? dualOf(rb, perk.id) : null;
+    if (half && choosableIds.has(half.id) && !shownDuals.has(perk.id)) {
+      shownDuals.add(perk.id).add(half.id);
+      return (
+        <div key={perk.id} className="col-span-full xl:col-span-2 flex flex-col gap-1.5">
+          <p className="text-xs italic text-dnd-ink/70">
+            {t.build.dualPerk} · {t.build.chooseSide}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-stretch">
+            {single(perk)}
+            <span className="self-center text-center text-xs italic text-dnd-ink/70">{t.build.or}</span>
+            {single(half)}
+          </div>
+        </div>
+      );
+    }
+    if (half && shownDuals.has(perk.id)) return null;
+    return single(perk);
+  };
+  const single = (perk: Tables<"perks">) => {
     const { state, note } = stateOf(perk.id);
     return (
       <PerkTile
