@@ -25,6 +25,7 @@ import { LuCheck, LuPencil } from "react-icons/lu";
 import RichTextEditor from "@/components/ui/richTextEditor";
 import { useDict } from "@/lib/i18n/client";
 import { usePlay } from "./playStore";
+import { AddItemButton } from "./addItemDialog";
 import { RESOURCE_STYLES } from "@/components/game/resources";
 import { resourceName } from "@/lib/rules/format";
 import { POOLS, poolView, type Pool } from "@/lib/rules/play";
@@ -595,6 +596,7 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
           </section>
         ))}
       </div>
+      <AddItemButton rb={rb} tone="paper" className="mt-1" />
       <p className="mt-4 italic text-dnd-ink/60">
         {t.footnote}
       </p>

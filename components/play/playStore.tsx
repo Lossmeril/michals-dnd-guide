@@ -25,6 +25,7 @@ import {
   renameNoteCategory,
   fetchMarks,
   saveMarks,
+  addInventoryRows,
   deleteInventoryRow,
   deleteNote,
   fetchNotes,
@@ -188,6 +189,20 @@ const usePlaySession = ({
       setItems(before);
       failed(e);
     });
+  };
+
+  /** New items (the DM's); a bundle comes as its pieces. Resolves once saved */
+  const addItems = async (rows: { item_id: string | null; name: string | null; quantity: number; note: string | null; bundle_id: string | null }[]) => {
+    try {
+      const saved = await track("items", addInventoryRows(rows.map((r) => ({ ...r, character_id: seat.characterId }))));
+      const list = [...itemsRef.current.filter((r) => !saved.some((n) => n.id === r.id)), ...saved];
+      itemsRef.current = list;
+      setItems(list);
+      return true;
+    } catch (e) {
+      failed(e);
+      return false;
+    }
   };
 
   // --- Ink and stickers on the pages: the owner's, saved from drawing mode ----
@@ -569,6 +584,7 @@ const usePlaySession = ({
     toggleBroken: (id: number) => changeItem(id, (r) => ({ ...r, broken: !r.broken })),
     toggleCarried: (id: number) => changeItem(id, (r) => ({ ...r, carried: !r.carried })),
     remove: (id: number) => changeItem(id, () => null),
+    addItems,
     personality: story.personality,
     backstory: story.backstory,
     editStory,

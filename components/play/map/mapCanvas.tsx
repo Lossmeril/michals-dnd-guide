@@ -24,6 +24,7 @@ import { useBoxSize } from "@/lib/hooks/useBoxSize";
 import { distanceToWall, gridLines, reach, snapCorner, snapToken, squaresBetween, type Grid, type Wall } from "@/lib/rules/maps";
 import { inTemplate, shapeFromDrag, templatePath, templateTip, type Template, type TemplateShape } from "@/lib/rules/templates";
 import { addFogOp, extendStroke, isRevealed, sightPolygon, type FogOp } from "@/lib/rules/fog";
+import type { LiveEvent } from "./liveMap";
 
 export type CanvasToken = {
   id: number;
@@ -39,6 +40,10 @@ export type CanvasToken = {
   speed?: number;
   /** Overrides the canvas's canMove for this token */
   movable?: boolean;
+  /** Lifts the fog round it, like a player's character (an NPC the DM marked) */
+  sight?: boolean;
+  /** Someone else is dragging it right now: their name */
+  movedBy?: string;
 };
 
 export type CanvasTemplate = Template & {
@@ -48,6 +53,8 @@ export type CanvasTemplate = Template & {
   secret?: boolean;
   /** Whoever laid it, or the DM, can move and turn it */
   editable: boolean;
+  /** Someone else's, being drawn or moved right now: shown, never clicked */
+  ghost?: boolean;
 };
 
 /** What a new template will be, while the template tool is on */
@@ -188,7 +195,11 @@ const MapCanvas: React.FC<{
   onSelectTemplate?: (id: number | null) => void;
   onTemplateChange?: (id: number, patch: Partial<Template>) => void;
   draft?: TemplateDraft | null;
+  /** The DM's new template will be secret: not shown to the others while drawn */
+  draftSecret?: boolean;
   onTemplate?: (t: Template) => void;
+  /** Reports things in motion, for the others at the table */
+  onLive?: (e: LiveEvent) => void;
   api?: Ref<CanvasApi>;
   className?: string;
 }> = ({
@@ -216,7 +227,9 @@ const MapCanvas: React.FC<{
   onSelectTemplate,
   onTemplateChange,
   draft,
+  draftSecret,
   onTemplate,
+  onLive,
   api,
   className,
 }) => {
@@ -313,7 +326,7 @@ const MapCanvas: React.FC<{
     () =>
       sightRadius
         ? tokens
-            .filter((t) => t.character)
+            .filter((t) => t.character || t.sight)
             .map((t) => (t.id === dragId && dragX !== undefined && dragY !== undefined ? { ...t, x: dragX, y: dragY } : t))
             .map((t) => sightPolygon(t.x, t.y, sightRadius, walls))
         : [],
@@ -321,6 +334,10 @@ const MapCanvas: React.FC<{
   );
   const baseOps = fog?.ops;
   const fogOps = useMemo(() => (baseOps ? (stroke ? addFogOp(baseOps, stroke) : baseOps) : []), [baseOps, stroke]);
+
+  /** Whether a point is out of the fog for the players (always, with no fog) */
+  const inSight = (x: number, y: number) => !fog || isRevealed(x, y, fogOps, sight);
+  const draftColour = draft?.color ?? "#ffffff";
 
   const local = (e: React.PointerEvent) => {
     const r = area.current!.getBoundingClientRect();
@@ -387,21 +404,37 @@ const MapCanvas: React.FC<{
     if (drawn) {
       const p = toMap(e.clientX, e.clientY);
       setDrawn({ ...drawn, px: p.x, py: p.y });
+      if (draft && onLive)
+        onLive({
+          kind: "template",
+          id: null,
+          t: { shape: draft.shape, x: drawn.ox, y: drawn.oy, width: draft.width, ...shapeFromDrag(draft.shape, drawn.ox, drawn.oy, p.x, p.y, g) },
+          color: draftColour,
+          secret: !!draftSecret,
+        });
       return;
     }
     if (tdrag) {
       const p = toMap(e.clientX, e.clientY);
+      let next: Template;
       if (tdrag.mode === "move") {
         const at = snapHalf(p.x - tdrag.dx, p.y - tdrag.dy, grid, e.altKey);
-        setTdrag({ ...tdrag, t: { ...tdrag.t, x: at.x, y: at.y }, changed: true });
+        next = { ...tdrag.t, x: at.x, y: at.y };
       } else {
-        setTdrag({ ...tdrag, t: { ...tdrag.t, ...shapeFromDrag(tdrag.t.shape, tdrag.t.x, tdrag.t.y, p.x, p.y, g) }, changed: true });
+        next = { ...tdrag.t, ...shapeFromDrag(tdrag.t.shape, tdrag.t.x, tdrag.t.y, p.x, p.y, g) };
       }
+      setTdrag({ ...tdrag, t: next, changed: true });
+      const src = templates.find((x) => x.id === tdrag.id);
+      onLive?.({ kind: "template", id: tdrag.id, t: next, color: src?.color ?? "#ffffff", secret: !!src?.secret });
       return;
     }
     if (dragging) {
       const p = toMap(e.clientX, e.clientY);
-      setDragging({ ...dragging, x: p.x - dragging.dx, y: p.y - dragging.dy });
+      const x = p.x - dragging.dx;
+      const y = p.y - dragging.dy;
+      setDragging({ ...dragging, x, y });
+      const t = tokens.find((tk) => tk.id === dragging.id);
+      onLive?.({ kind: "token", id: dragging.id, x, y, hidden: !!t && !t.character && !t.sight && !inSight(x, y) });
       return;
     }
     if (pinch.current && pointers.current.size === 2) {
@@ -423,7 +456,11 @@ const MapCanvas: React.FC<{
     if (painting) {
       const p = toMap(e.clientX, e.clientY);
       setHover(p);
-      if (stroke) setStroke({ ...stroke, p: extendStroke(stroke.p, p.x, p.y, stroke.r) });
+      if (stroke) {
+        const next = { ...stroke, p: extendStroke(stroke.p, p.x, p.y, stroke.r) };
+        setStroke(next);
+        onLive?.({ kind: "stroke", op: next });
+      }
       return;
     }
     if (tool === "wall" && chain) {
@@ -438,6 +475,7 @@ const MapCanvas: React.FC<{
     if (pointers.current.size === 0) pan.current = null;
     if (stroke) {
       onPaint?.(stroke);
+      onLive?.({ kind: "stroke-end", op: stroke });
       setStroke(null);
     }
     if (drawn && draft) {
@@ -445,12 +483,15 @@ const MapCanvas: React.FC<{
       // A click without a drag lays nothing
       if (Math.hypot(drawn.px - drawn.ox, drawn.py - drawn.oy) >= g / 3)
         onTemplate?.({ shape: draft.shape, x: drawn.ox, y: drawn.oy, width: draft.width, ...made });
+      // The draft's preview goes; the saved template takes its place
+      onLive?.({ kind: "template-end", id: null, t: null, secret: !!draftSecret });
       setDrawn(null);
     }
     if (tdrag) {
       if (tdrag.changed) {
         const { x, y, angle, size } = tdrag.t;
         onTemplateChange?.(tdrag.id, tdrag.mode === "move" ? { x, y } : { angle, size });
+        onLive?.({ kind: "template-end", id: tdrag.id, t: tdrag.t, secret: !!templates.find((x) => x.id === tdrag.id)?.secret });
       }
       setTdrag(null);
     }
@@ -459,6 +500,7 @@ const MapCanvas: React.FC<{
       if (t) {
         const at = snapToken(dragging.x, dragging.y, t.size, grid);
         if (at.x !== t.x || at.y !== t.y) onMove(t.id, at.x, at.y);
+        onLive?.({ kind: "token-end", id: t.id, x: at.x, y: at.y, hidden: !t.character && !t.sight && !inSight(at.x, at.y) });
       }
       setDragging(null);
     }
@@ -490,7 +532,7 @@ const MapCanvas: React.FC<{
   // Creatures in the fog are hidden from players; the party's own tokens never are
   const visibleTokens =
     fog?.hideTokens && fog.opacity >= 1
-      ? tokens.filter((t) => t.character || isRevealed(t.x, t.y, fog.ops, sight))
+      ? tokens.filter((t) => t.character || t.sight || isRevealed(t.x, t.y, fogOps, sight))
       : tokens;
   const lineWidth = 1;
 
@@ -576,11 +618,14 @@ const MapCanvas: React.FC<{
         {shownTemplates.length > 0 && (
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 overflow-visible">
             {shownTemplates.map((tp) => {
-              const chosen = tp.id === selectedTemplate || tp.draft || tdrag?.id === tp.id;
+              const chosen = !tp.ghost && (tp.id === selectedTemplate || tp.draft || tdrag?.id === tp.id);
+              const still = tp.draft || tp.ghost;
               const tip = templateTip(tp, g);
+              const tipLen = Math.hypot(tip.x - tp.x, tip.y - tp.y) || 1;
+              const tipDir = { x: (tip.x - tp.x) / tipLen, y: (tip.y - tp.y) / tipLen };
               const metres = tp.shape === "line" && tp.width !== 1 ? `${tp.size} × ${tp.width} m` : `${tp.size} m`;
               return (
-                <g key={tp.id}>
+                <g key={tp.ghost ? `ghost-${tp.id}` : tp.id}>
                   <path
                     d={templatePath(tp, g)}
                     fill={tp.color}
@@ -589,8 +634,8 @@ const MapCanvas: React.FC<{
                     strokeWidth={chosen ? 3 : 2}
                     strokeDasharray={tp.secret ? "8 5" : undefined}
                     vectorEffect="non-scaling-stroke"
-                    pointerEvents={tool === "pan" && !tp.draft ? "visiblePainted" : "none"}
-                    className={tool === "pan" && !tp.draft ? (tp.editable ? "cursor-move" : "cursor-pointer") : undefined}
+                    pointerEvents={tool === "pan" && !still ? "visiblePainted" : "none"}
+                    className={tool === "pan" && !still ? (tp.editable ? "cursor-move" : "cursor-pointer") : undefined}
                     onPointerDown={(e) => onTemplateDown(e, tp, "move")}
                   />
                   {(tp.shape === "cone" || tp.shape === "line") && (
@@ -611,11 +656,13 @@ const MapCanvas: React.FC<{
                       onPointerDown={(e) => onTemplateDown(e, tp, "tip")}
                     />
                   )}
-                  {(chosen || tp.label) && (
+                  {(chosen || tp.ghost || tp.label) && (
                     <text
-                      x={tp.x}
-                      y={tp.y - 10 / view.z}
+                      // Past the far end, clear of the handle: the origin is usually under a token
+                      x={tip.x + (tipDir.x * 22) / view.z}
+                      y={tip.y + (tipDir.y * 22) / view.z}
                       textAnchor="middle"
+                      dominantBaseline="middle"
                       fontSize={13 / view.z}
                       fontWeight={700}
                       fill="white"
@@ -624,7 +671,7 @@ const MapCanvas: React.FC<{
                       paintOrder="stroke"
                       className="font-sans"
                     >
-                      {[tp.label, chosen && metres].filter(Boolean).join(" · ")}
+                      {[tp.label, (chosen || tp.ghost) && metres].filter(Boolean).join(" · ")}
                     </text>
                   )}
                 </g>
@@ -648,6 +695,7 @@ const MapCanvas: React.FC<{
                 tool === "pan" && (canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"),
                 tool !== "pan" && "pointer-events-none",
                 dragging?.id === t.id && "z-10 opacity-90",
+                t.movedBy && "z-10 opacity-75 transition-[left,top] duration-75 ease-linear",
               )}
               style={{ left: at.x - d / 2, top: at.y - d / 2, width: d, height: d }}
             >
@@ -681,6 +729,14 @@ const MapCanvas: React.FC<{
               >
                 {t.name}
               </span>
+              {t.movedBy && walked === null && (
+                <span
+                  className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 rounded-md bg-zinc-900/85 px-1.5 font-sans font-semibold whitespace-nowrap text-zinc-100"
+                  style={{ fontSize: Math.max(10, grid.size * 0.22), marginBottom: ring * 2 }}
+                >
+                  {t.movedBy}
+                </span>
+              )}
               {walked !== null && (
                 <span
                   className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 rounded-md bg-sky-500 px-1.5 font-sans font-bold whitespace-nowrap text-white"

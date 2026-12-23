@@ -7,7 +7,7 @@
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { requireUser } from "@/lib/auth";
-import type { Json, TablesUpdate } from "@/lib/types/database.types";
+import type { Json, TablesInsert, TablesUpdate } from "@/lib/types/database.types";
 import { isEmpty, readMarks } from "@/lib/rules/journalMarks";
 
 const db = async () => createClient(await cookies());
@@ -104,6 +104,15 @@ export const updateInventoryRow = async (
 ) => {
   const { error } = await (await db()).from("character_items").update(patch).eq("id", id);
   if (error) throw error;
+};
+
+/** New inventory rows (the DM handing items out in play); returns them as saved */
+export const addInventoryRows = async (
+  rows: Pick<TablesInsert<"character_items">, "character_id" | "item_id" | "name" | "quantity" | "note" | "bundle_id">[],
+) => {
+  const { data, error } = await (await db()).from("character_items").insert(rows).select();
+  if (error) throw error;
+  return data;
 };
 
 export const deleteInventoryRow = async (id: number) => {

@@ -50,6 +50,7 @@ import { PlayDiceProvider, RollButton, useDice, type RollOption } from "../dice/
 import { ItemActions, MiniStepper } from "../itemControls";
 import OptionsDialog from "../optionsDialog";
 import { PlaySession, usePlay } from "../playStore";
+import { AddItemButton } from "../addItemDialog";
 import PoolCard from "../poolCard";
 import Pouch from "../pouch";
 import Journal from "../journal";
@@ -403,7 +404,7 @@ const Skills: React.FC<Sheet> = ({ rb, build }) => {
 // Gear
 // -----------------------------------------------------------------------------
 
-const Gear: React.FC<Sheet> = ({ rb, build }) => {
+const Gear: React.FC<Sheet> = ({ rb, build, character }) => {
   const play = usePlay();
   const inventory = play.items;
   const dict = useDict();
@@ -460,7 +461,10 @@ const Gear: React.FC<Sheet> = ({ rb, build }) => {
       )}
 
       <div>
-        <Label>{t.weapons}</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label>{t.weapons}</Label>
+          <AddItemButton rb={rb} characterName={character.name} />
+        </div>
         {armour.arms.length === 0 && <p className="text-zinc-500">{t.noWeapons}</p>}
         <ul className="divide-y divide-line">
           {armour.arms.map((w) => (

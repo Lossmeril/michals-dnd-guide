@@ -7,7 +7,7 @@
 // table moves them.
 
 import { createClient } from "@/utils/supabase/client";
-import type { Tables } from "@/lib/types/database.types";
+import type { Tables, TablesInsert } from "@/lib/types/database.types";
 import type { Wall } from "@/lib/rules/maps";
 import type { FogOp } from "@/lib/rules/fog";
 
@@ -133,7 +133,7 @@ export const fetchTokens = async (campaignId: number, mapId: number) => {
   return data;
 };
 
-export const addToken = async (token: Omit<Tables<"map_tokens">, "id" | "created_at">) => {
+export const addToken = async (token: Omit<TablesInsert<"map_tokens">, "id" | "created_at">) => {
   const { data, error } = await db().from("map_tokens").insert(token).select().single();
   if (error) throw error;
   return data;
@@ -148,7 +148,7 @@ export const uploadTokenImage = async (file: File) => {
 };
 
 /** The DM's changes: size, name, colour, picture, speed */
-export const changeToken = async (id: number, patch: Partial<Pick<Token, "size" | "name" | "color" | "kind" | "image_url" | "speed">>) => {
+export const changeToken = async (id: number, patch: Partial<Pick<Token, "size" | "name" | "color" | "kind" | "image_url" | "speed" | "sight">>) => {
   const { error } = await db().from("map_tokens").update(patch).eq("id", id);
   if (error) throw error;
 };

@@ -1227,6 +1227,7 @@ export type Database = {
           kind: string
           map_id: number
           name: string
+          sight: boolean
           size: number
           speed: number
           x: number
@@ -1242,6 +1243,7 @@ export type Database = {
           kind?: string
           map_id: number
           name: string
+          sight?: boolean
           size?: number
           speed?: number
           x: number
@@ -1257,6 +1259,7 @@ export type Database = {
           kind?: string
           map_id?: number
           name?: string
+          sight?: boolean
           size?: number
           speed?: number
           x?: number

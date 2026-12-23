@@ -65,6 +65,7 @@ import { prepareImage } from "@/lib/hooks/useImageUpload";
 import MapCanvas, { type CanvasApi, type CanvasFog, type CanvasTemplate, type TemplateDraft } from "./mapCanvas";
 import MapEditor from "./mapEditor";
 import MapLibrary from "./mapLibrary";
+import { useLiveMap } from "./liveMap";
 
 const SIZES = [0.5, 1, 2, 3, 4];
 
@@ -86,6 +87,7 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
   // Who moves tokens, who I am and which characters are mine (for "own")
   const [moves, setMoves] = useState<MapMoves>("all");
   const [me, setMe] = useState<string | null>(null);
+  const [myName, setMyName] = useState("");
   const [mine, setMine] = useState<Set<number>>(new Set());
   // Templates, the one chosen, and the template tool (its shape, width and colour)
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
@@ -113,6 +115,9 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
   const canvas = useRef<CanvasApi>(null);
   const mapRef = useRef<MapRow | null>(null);
   const moving = useRef(new Set<number>());
+  // Others' tokens, templates and fog strokes in motion; mine sent as I drag
+  const live = useLiveMap(campaignId, map?.id ?? null, myName || (isDm ? t.live.dm : t.live.someone));
+  const settled = live.settled;
 
   const failed = (e: unknown) => toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
 
@@ -155,6 +160,12 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
       const uid = data.user?.id ?? null;
       if (!live || !uid) return;
       setMe(uid);
+      supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("id", uid)
+        .maybeSingle()
+        .then(({ data: p }) => live && setMyName(p?.display_name ?? ""));
       const { data: own } = await supabase.from("characters").select("id").eq("owner", uid);
       if (live) setMine(new Set((own ?? []).map((c) => c.id)));
     });
@@ -189,7 +200,9 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
           return;
         }
         const row = e.new as Token;
-        if (row.map_id !== mapRef.current?.id || moving.current.has(row.id)) return;
+        if (row.map_id !== mapRef.current?.id) return;
+        settled("token", row.id);
+        if (moving.current.has(row.id)) return;
         setTokens((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "map_templates", filter: `campaign_id=eq.${campaignId}` }, (e) => {
@@ -200,7 +213,9 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
           return;
         }
         const row = e.new as TemplateRow;
-        if (row.map_id !== mapRef.current?.id || templateSaving.current.has(row.id)) return;
+        if (row.map_id !== mapRef.current?.id) return;
+        settled("template", row.id);
+        if (templateSaving.current.has(row.id)) return;
         setTemplates((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "map_fog", filter: `campaign_id=eq.${campaignId}` }, (e) => {
@@ -350,8 +365,8 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
     }
   };
   const canvasTemplates: CanvasTemplate[] = useMemo(
-    () =>
-      templates.map((tp) => ({
+    () => [
+      ...templates.map((tp) => ({
         id: tp.id,
         shape: readShape(tp.shape),
         x: tp.x,
@@ -363,8 +378,15 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
         label: tp.label,
         secret: tp.secret,
         editable: isDm || tp.owner === me,
+        // Someone else turning it right now: shown where they have it
+        ...live.templates.find((l) => l.id === tp.id)?.t,
       })),
-    [templates, isDm, me],
+      // Templates others are drawing
+      ...live.templates
+        .filter((l) => l.id === null)
+        .map((l, i) => ({ ...l.t, id: -1000 - i, color: l.color, label: l.by, editable: false, ghost: true })),
+    ],
+    [templates, isDm, me, live.templates],
   );
   const pickedTemplate = templates.find((x) => x.id === chosenTemplate) ?? null;
 
@@ -383,15 +405,21 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
         size: tk.size,
         speed: tk.speed,
         character: tk.kind === "character",
+        sight: tk.sight,
         movable: isDm || moves === "all" || (moves === "own" && tk.character_id !== null && mine.has(tk.character_id)),
+        // Someone else dragging it right now
+        ...(live.tokens.has(tk.id) && { x: live.tokens.get(tk.id)!.x, y: live.tokens.get(tk.id)!.y, movedBy: live.tokens.get(tk.id)!.by }),
       })),
-    [tokens, isDm, moves, mine],
+    [tokens, isDm, moves, mine, live.tokens],
   );
 
   const fogOn = !!fog?.enabled;
+  // The DM's stroke being painted, on the players' screens too
+  const fogBase = fog?.ops;
+  const fogOps = useMemo(() => (fogBase ? (live.strokes.length ? [...fogBase, ...live.strokes] : fogBase) : []), [fogBase, live.strokes]);
   const canvasFog: CanvasFog | null = fogOn
     ? {
-        ops: fog.ops,
+        ops: fogOps,
         sight: fog.vision ? fog.vision_radius * grid.size : null,
         opacity: isDm && seeThrough ? 0.5 : 1,
         hideTokens: !isDm,
@@ -426,7 +454,9 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
           onSelectTemplate={setChosenTemplate}
           onTemplateChange={editTemplate}
           draft={templating ? draft : null}
+          draftSecret={isDm && secretDraft}
           onTemplate={layTemplate}
+          onLive={live.send}
         />
       ) : (
         loaded && (
@@ -678,6 +708,15 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
               className="h-8 w-16 rounded-lg border border-line bg-zinc-950 px-2 text-sm text-zinc-100"
             />
           </label>
+          {chosen.kind !== "character" && (
+            <label className="flex items-center gap-2 text-sm text-zinc-300">
+              <input type="checkbox" checked={chosen.sight} onChange={(e) => change(chosen.id, { sight: e.target.checked })} className="h-4 w-4 accent-dnd-red" />
+              <span className="flex-1">
+                {t.fog.tokenSight}
+                <span className="block text-xs text-zinc-500">{t.fog.tokenSightHint}</span>
+              </span>
+            </label>
+          )}
           <TokenPicture
             value={chosen.image_url}
             color={chosen.color}
