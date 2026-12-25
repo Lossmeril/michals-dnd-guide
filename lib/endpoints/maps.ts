@@ -8,7 +8,7 @@
 
 import { createClient } from "@/utils/supabase/client";
 import type { Tables, TablesInsert } from "@/lib/types/database.types";
-import type { Wall } from "@/lib/rules/maps";
+import type { StoredWall } from "@/lib/rules/maps";
 import type { FogOp } from "@/lib/rules/fog";
 
 export type MapRow = Tables<"maps">;
@@ -79,7 +79,7 @@ export const uploadMap = async (file: File, size: { width: number; height: numbe
 };
 
 export type MapPatch = Partial<Pick<MapRow, "name" | "folder_id" | "grid_size" | "grid_x" | "grid_y" | "grid_shown">> & {
-  walls?: Wall[];
+  walls?: StoredWall[];
 };
 
 export const updateMap = async (id: number, patch: MapPatch) => {

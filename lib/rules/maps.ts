@@ -12,6 +12,86 @@ export const readWalls = (value: unknown): Wall[] =>
     ? value.filter((w): w is Wall => Array.isArray(w) && w.length === 4 && w.every((n) => typeof n === "number" && Number.isFinite(n)))
     : [];
 
+/** A door or a window in a wall, which the DM opens and closes */
+export type Opening = { kind: "door" | "window"; line: Wall; open: boolean };
+/** Kept in the same list as the walls: a wall's four numbers, then the kind and 1 when open */
+type StoredOpening = [number, number, number, number, Opening["kind"], 0 | 1];
+export type StoredWall = Wall | StoredOpening;
+
+/** The doors and windows among a map's walls */
+export const readOpenings = (value: unknown): Opening[] =>
+  Array.isArray(value)
+    ? value
+        .filter(
+          (w): w is StoredOpening =>
+            Array.isArray(w) &&
+            w.length === 6 &&
+            w.slice(0, 4).every((n) => typeof n === "number" && Number.isFinite(n)) &&
+            (w[4] === "door" || w[4] === "window"),
+        )
+        .map(([x1, y1, x2, y2, kind, open]) => ({ kind, line: [x1, y1, x2, y2], open: open === 1 }))
+    : [];
+
+export const storeWalls = (walls: Wall[], openings: Opening[]): StoredWall[] => [
+  ...walls,
+  ...openings.map((o): StoredOpening => [...o.line, o.kind, o.open ? 1 : 0]),
+];
+
+/** What stops sight and shots (walls, anything closed), and what stops a walk (open windows too) */
+export const blockers = (walls: Wall[], openings: Opening[]) => {
+  const closed = openings.filter((o) => !o.open).map((o) => o.line);
+  const windows = openings.filter((o) => o.open && o.kind === "window").map((o) => o.line);
+  const sight = closed.length ? [...walls, ...closed] : walls;
+  return { sight, walk: windows.length ? [...sight, ...windows] : sight };
+};
+
+/** Where `cut` lies along `wall`, from its start in pixels; null when it isn't on it (`near` pixels to the side at most) */
+const overlap = ([x1, y1, x2, y2]: Wall, cut: Wall, near: number) => {
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (len < 1) return null;
+  const dx = (x2 - x1) / len;
+  const dy = (y2 - y1) / len;
+  const aside = (x: number, y: number) => Math.abs((x - x1) * dy - (y - y1) * dx);
+  if (aside(cut[0], cut[1]) > near || aside(cut[2], cut[3]) > near) return null;
+  const along = (x: number, y: number) => Math.max(0, Math.min(len, (x - x1) * dx + (y - y1) * dy));
+  const [from, to] = [along(cut[0], cut[1]), along(cut[2], cut[3])].sort((a, b) => a - b);
+  return to - from > 1 ? { from, to, len, at: (t: number): [number, number] => [x1 + dx * t, y1 + dy * t] } : null;
+};
+
+/** Puts a door or a window in: the wall under it is cut out, and any other opening there gives way */
+export const addOpening = (walls: Wall[], openings: Opening[], opening: Opening, near: number) => ({
+  walls: walls.flatMap((w): Wall[] => {
+    const o = overlap(w, opening.line, near);
+    if (!o) return [w];
+    const rest: Wall[] = [];
+    if (o.from > 1) rest.push([w[0], w[1], ...o.at(o.from)]);
+    if (o.len - o.to > 1) rest.push([...o.at(o.to), w[2], w[3]]);
+    return rest;
+  }),
+  openings: [...openings.filter((o) => !overlap(o.line, opening.line, near)), opening],
+});
+
+/**
+ * Where a door's or a window's end lands: on the nearest wall, at the grid
+ * corner if that lies on it; with no wall near, as a wall's end would
+ */
+export const snapToWall = (x: number, y: number, walls: Wall[], grid: Grid) => {
+  let best = grid.size / 3;
+  let on: { wall: Wall; x: number; y: number } | null = null;
+  for (const wall of walls) {
+    const d = distanceToWall(x, y, wall);
+    if (d > best) continue;
+    const [x1, y1, x2, y2] = wall;
+    const len = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    const t = len ? Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / len)) : 0;
+    best = d;
+    on = { wall, x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1) };
+  }
+  if (!on) return snapCorner(x, y, grid);
+  const corner = snapCorner(on.x, on.y, grid);
+  return distanceToWall(corner.x, corner.y, on.wall) <= 2 ? corner : { x: on.x, y: on.y };
+};
+
 /**
  * Where a token of `size` squares lands when dropped at (x, y): the middle of
  * the nearest square, or for an even size, the nearest grid corner

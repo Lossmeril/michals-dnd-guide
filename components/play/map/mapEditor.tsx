@@ -7,15 +7,16 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { FaArrowsUpDownLeftRight, FaEraser, FaMinus, FaPenRuler, FaPlus } from "react-icons/fa6";
+import { FaArrowsUpDownLeftRight, FaDoorClosed, FaEraser, FaMinus, FaPenRuler, FaPlus } from "react-icons/fa6";
+import { MdCurtainsClosed } from "react-icons/md";
 import { twMerge } from "tailwind-merge";
 import Button from "@/components/ui/button";
 import { useDict } from "@/lib/i18n/client";
 import { fetchLibrary, mapImage, updateMap, type MapFolder, type MapRow } from "@/lib/endpoints/maps";
-import { readWalls, snapToken, type Wall } from "@/lib/rules/maps";
+import { addOpening, readOpenings, readWalls, snapToken, storeWalls, type Opening, type Wall } from "@/lib/rules/maps";
 import MapCanvas, { type Tool } from "./mapCanvas";
 
-type Draft = Pick<MapRow, "name" | "folder_id" | "grid_size" | "grid_x" | "grid_y" | "grid_shown"> & { walls: Wall[] };
+type Draft = Pick<MapRow, "name" | "folder_id" | "grid_size" | "grid_x" | "grid_y" | "grid_shown"> & { walls: Wall[]; openings: Opening[] };
 
 const draftOf = (m: MapRow): Draft => ({
   name: m.name,
@@ -25,6 +26,7 @@ const draftOf = (m: MapRow): Draft => ({
   grid_y: m.grid_y,
   grid_shown: m.grid_shown,
   walls: readWalls(m.walls),
+  openings: readOpenings(m.walls),
 });
 
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -102,7 +104,8 @@ const MapEditor: React.FC<{
   const save = async () => {
     setSaving(true);
     try {
-      const row = await updateMap(map.id, { ...draft, name: draft.name.trim().slice(0, 120) || map.name });
+      const { walls, openings, ...rest } = draft;
+      const row = await updateMap(map.id, { ...rest, walls: storeWalls(walls, openings), name: draft.name.trim().slice(0, 120) || map.name });
       setSaved(draftOf(row));
       setDraft(draftOf(row));
       onSaved(row);
@@ -119,9 +122,11 @@ const MapEditor: React.FC<{
     onClose();
   };
 
-  const tools: { id: "pan" | "wall" | "erase"; icon: React.ReactNode }[] = [
+  const tools: { id: "pan" | "wall" | "door" | "window" | "erase"; icon: React.ReactNode }[] = [
     { id: "pan", icon: <FaArrowsUpDownLeftRight /> },
     { id: "wall", icon: <FaPenRuler /> },
+    { id: "door", icon: <FaDoorClosed /> },
+    { id: "window", icon: <MdCurtainsClosed /> },
     { id: "erase", icon: <FaEraser /> },
   ];
 
@@ -141,7 +146,17 @@ const MapEditor: React.FC<{
           canMove
           onMove={(_, x, y) => setTest({ x, y })}
           tool={tool}
-          onAddWall={(w) => change({ walls: [...draft.walls, w] })}
+          openings={draft.openings}
+          onToggleOpening={(i) => change({ openings: draft.openings.map((o, j) => (j === i ? { ...o, open: !o.open } : o)) })}
+          onAddWall={(w) =>
+            change(
+              tool === "door" || tool === "window"
+                ? addOpening(draft.walls, draft.openings, { kind: tool, line: w, open: false }, grid.size / 6)
+                : { walls: [...draft.walls, w] },
+            )
+          }
+          // The wall closes again where a door or a window was
+          onEraseOpening={(i) => change({ walls: [...draft.walls, draft.openings[i].line], openings: draft.openings.filter((_, j) => j !== i) })}
           onEraseWall={(i) => change({ walls: draft.walls.filter((_, j) => j !== i) })}
         />
         <div className="absolute top-3 left-3 flex gap-1 rounded-xl border border-line bg-zinc-900/90 p-1 shadow-lg">
@@ -225,14 +240,15 @@ const MapEditor: React.FC<{
           <section className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2">
               <Label>{t.walls}</Label>
-              <span className="ml-auto text-xs text-zinc-500">{t.wallCount(draft.walls.length)}</span>
+              <span className="ml-auto text-xs text-zinc-500">{[t.wallCount(draft.walls.length), draft.openings.length && t.openings.count(draft.openings.length)].filter(Boolean).join(" · ")}</span>
             </div>
             <p className="text-xs text-zinc-500">{t.wallsHint}</p>
+            <p className="text-xs text-zinc-500">{t.openings.hint}</p>
             <Button
               variant="dark-ghost"
               size="sm"
-              disabled={draft.walls.length === 0}
-              onClick={() => window.confirm(t.clearConfirm) && change({ walls: [] })}
+              disabled={draft.walls.length + draft.openings.length === 0}
+              onClick={() => window.confirm(t.clearConfirm) && change({ walls: [], openings: [] })}
               className="self-start"
             >
               {t.clearWalls}

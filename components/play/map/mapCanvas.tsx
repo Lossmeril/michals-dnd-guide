@@ -19,9 +19,12 @@
 // through it.
 
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { FaDoorClosed, FaDoorOpen } from "react-icons/fa6";
+import { MdCurtains, MdCurtainsClosed } from "react-icons/md";
 import { twMerge } from "tailwind-merge";
+import { useDict } from "@/lib/i18n/client";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
-import { distanceToWall, gridLines, reach, snapCorner, snapToken, squaresBetween, type Grid, type ReachView, type Wall } from "@/lib/rules/maps";
+import { blockers, distanceToWall, gridLines, reach, snapCorner, snapToken, snapToWall, squaresBetween, type Grid, type Opening, type ReachView, type Wall } from "@/lib/rules/maps";
 import { inTemplate, shapeFromDrag, templatePath, templateTip, type Template, type TemplateShape } from "@/lib/rules/templates";
 import { addFogOp, extendStroke, isRevealed, sightPolygon, type FogOp } from "@/lib/rules/fog";
 import type { LiveEvent } from "./liveMap";
@@ -62,7 +65,7 @@ export type CanvasTemplate = Template & {
 export type TemplateDraft = { shape: TemplateShape; width: number; color: string };
 
 /** "view" only pans and zooms: nothing on the map can be clicked (the table screen) */
-export type Tool = "pan" | "view" | "wall" | "erase" | "reveal" | "hide" | "template";
+export type Tool = "pan" | "view" | "teleport" | "wall" | "door" | "window" | "erase" | "reveal" | "hide" | "template";
 
 /** A template's origin: the nearest grid corner or square's middle, unless Alt is held */
 const snapHalf = (x: number, y: number, grid: Grid, free: boolean) => {
@@ -81,6 +84,14 @@ export type CanvasFog = {
   hideTokens: boolean;
   /** The brush's radius, in the picture's pixels */
   brush: number;
+};
+
+const NO_OPENINGS: Opening[] = [];
+const OPENING_COLOUR = { door: "#34d399", window: "#38bdf8" };
+
+const OpeningIcon: React.FC<{ opening: Opening }> = ({ opening: { kind, open } }) => {
+  const Icon = kind === "door" ? (open ? FaDoorOpen : FaDoorClosed) : open ? MdCurtains : MdCurtainsClosed;
+  return <Icon className="h-[62%] w-[62%]" />;
 };
 
 const FOG_COLOUR = "#0b0b0f";
@@ -179,6 +190,10 @@ const MapCanvas: React.FC<{
   grid: Grid;
   gridShown: boolean;
   walls: Wall[];
+  /** Doors and windows; the DM gets a button on each to open or close it */
+  openings?: Opening[];
+  onToggleOpening?: (index: number) => void;
+  onEraseOpening?: (index: number) => void;
   showWalls: boolean;
   tokens: CanvasToken[];
   canMove: boolean;
@@ -197,6 +212,9 @@ const MapCanvas: React.FC<{
   onSelectTemplate?: (id: number | null) => void;
   onTemplateChange?: (id: number, patch: Partial<Template>) => void;
   draft?: TemplateDraft | null;
+  /** With the teleport tool: the size of the token that will jump, and where a click sends it */
+  teleportSize?: number;
+  onTeleport?: (x: number, y: number) => void;
   /** The DM's new template will be secret: not shown to the others while drawn */
   draftSecret?: boolean;
   onTemplate?: (t: Template) => void;
@@ -212,6 +230,9 @@ const MapCanvas: React.FC<{
   grid,
   gridShown,
   walls,
+  openings = NO_OPENINGS,
+  onToggleOpening,
+  onEraseOpening,
   showWalls,
   tokens,
   canMove,
@@ -230,6 +251,8 @@ const MapCanvas: React.FC<{
   onTemplateChange,
   draft,
   draftSecret,
+  teleportSize = 1,
+  onTeleport,
   onTemplate,
   onLive,
   api,
@@ -275,6 +298,8 @@ const MapCanvas: React.FC<{
   // Pointers down on the background: one pans, two pinch
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pan = useRef<{ sx: number; sy: number; view: View } | null>(null);
+  // A press with the teleport tool: a click sends the token there, a drag only pans
+  const tap = useRef<{ sx: number; sy: number } | null>(null);
   const pinch = useRef<{ dist: number; view: View; mx: number; my: number } | null>(null);
 
   // A token being dragged, and the wall line being drawn
@@ -288,6 +313,15 @@ const MapCanvas: React.FC<{
   const [drawn, setDrawn] = useState<{ ox: number; oy: number; px: number; py: number } | null>(null);
   const [tdrag, setTdrag] = useState<{ id: number; mode: "move" | "tip"; t: Template; dx: number; dy: number; changed: boolean } | null>(null);
   const g = grid.size;
+  const t = useDict().play.map.openings;
+  const block = useMemo(() => blockers(walls, openings), [walls, openings]);
+  // Laying walls, doors or windows from point to point
+  const laying = tool === "wall" || tool === "door" || tool === "window";
+  const layAt = (e: React.PointerEvent) => {
+    const p = toMap(e.clientX, e.clientY);
+    if (e.altKey) return p;
+    return tool === "wall" ? snapCorner(p.x, p.y, grid) : snapToWall(p.x, p.y, walls, grid);
+  };
 
   // Templates as they stand on screen: with the one being drawn or dragged
   const shownTemplates: (CanvasTemplate & { draft?: boolean })[] = templates.map((tp) =>
@@ -319,9 +353,9 @@ const MapCanvas: React.FC<{
         ? tokens
             .filter((t) => t.character || t.sight)
             .map((t) => (t.id === dragId && dragX !== undefined && dragY !== undefined ? { ...t, x: dragX, y: dragY } : t))
-            .map((t) => sightPolygon(t.x, t.y, sightRadius, walls))
+            .map((t) => sightPolygon(t.x, t.y, sightRadius, block.sight))
         : [],
-    [sightRadius, tokens, walls, dragId, dragX, dragY],
+    [sightRadius, tokens, block.sight, dragId, dragX, dragY],
   );
   const baseOps = fog?.ops;
   const fogOps = useMemo(() => (baseOps ? (stroke ? addFogOp(baseOps, stroke) : baseOps) : []), [baseOps, stroke]);
@@ -341,9 +375,9 @@ const MapCanvas: React.FC<{
   // Running alone still marks the squares it walks: they're part of the way
   const reachSteps = show?.run ? reachSpeed * 2 : show?.walk ? reachSpeed : 0;
   const reachCells = useMemo(
-    () => (reachX === undefined || reachY === undefined || reachSteps <= 0 ? [] : reach(reachX, reachY, reachSteps, grid, walls, width, height)),
+    () => (reachX === undefined || reachY === undefined || reachSteps <= 0 ? [] : reach(reachX, reachY, reachSteps, grid, block.walk, width, height)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the grid's numbers, not the object
-    [reachX, reachY, reachSteps, grid.size, grid.x, grid.y, walls, width, height],
+    [reachX, reachY, reachSteps, grid.size, grid.x, grid.y, block.walk, width, height],
   );
 
   // How far it throws or shoots, from where it is right now, stopped by the walls.
@@ -358,8 +392,8 @@ const MapCanvas: React.FC<{
     () =>
       aimX === undefined || aimY === undefined
         ? []
-        : [long > normal ? long : 0, normal].map((m) => (m > 0 ? sightPolygon(aimX, aimY, (m + 0.5) * g, walls) : [])),
-    [aimX, aimY, normal, long, g, walls],
+        : [long > normal ? long : 0, normal].map((m) => (m > 0 ? sightPolygon(aimX, aimY, (m + 0.5) * g, block.sight) : [])),
+    [aimX, aimY, normal, long, g, block.sight],
   );
 
   const local = (e: React.PointerEvent) => {
@@ -375,6 +409,7 @@ const MapCanvas: React.FC<{
       const [a, b] = [...pointers.current.values()];
       pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), view: view, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
       pan.current = null;
+      tap.current = null;
       setChain(null);
       return;
     }
@@ -384,11 +419,12 @@ const MapCanvas: React.FC<{
       return;
     }
     const drawing = e.button === 0 ? tool : "pan";
-    if (drawing === "wall") {
-      const p = toMap(e.clientX, e.clientY);
-      const at = e.altKey ? p : snapCorner(p.x, p.y, grid);
-      if (chain && (chain.x !== at.x || chain.y !== at.y)) onAddWall?.([chain.x, chain.y, at.x, at.y]);
-      setChain(at);
+    if (laying && drawing !== "pan") {
+      const at = layAt(e);
+      const drew = !!chain && (chain.x !== at.x || chain.y !== at.y);
+      if (chain && drew) onAddWall?.([chain.x, chain.y, at.x, at.y]);
+      // A wall goes on from there; a door or a window is done
+      setChain(drew && tool !== "wall" ? null : at);
       return;
     }
     if (drawing === "template" && draft) {
@@ -405,6 +441,7 @@ const MapCanvas: React.FC<{
     if (drawing === "erase") {
       const p = toMap(e.clientX, e.clientY);
       let best = -1;
+      let bestOpening = -1;
       let bestD = 12 / view.z;
       walls.forEach((w, i) => {
         const d = distanceToWall(p.x, p.y, w);
@@ -413,12 +450,24 @@ const MapCanvas: React.FC<{
           best = i;
         }
       });
-      if (best >= 0) onEraseWall?.(best);
+      openings.forEach((o, i) => {
+        const d = distanceToWall(p.x, p.y, o.line);
+        if (d < bestD) {
+          bestD = d;
+          bestOpening = i;
+        }
+      });
+      if (bestOpening >= 0) onEraseOpening?.(bestOpening);
+      else if (best >= 0) onEraseWall?.(best);
       return;
     }
-    onSelect?.(null);
-    onSelectTemplate?.(null);
     const l = local(e);
+    if (tool === "teleport") {
+      tap.current = e.button === 0 ? { sx: l.x, sy: l.y } : null;
+    } else {
+      onSelect?.(null);
+      onSelectTemplate?.(null);
+    }
     pan.current = { sx: l.x, sy: l.y, view: view };
   };
 
@@ -473,6 +522,12 @@ const MapCanvas: React.FC<{
     if (pan.current) {
       const l = local(e);
       const { sx, sy, view: v0 } = pan.current;
+      // Still a click until it has moved a little
+      if (tap.current) {
+        if (Math.hypot(l.x - sx, l.y - sy) < 6) return;
+        tap.current = null;
+        setHover(null);
+      }
       setView({ ...v0, x: v0.x + l.x - sx, y: v0.y + l.y - sy });
       return;
     }
@@ -486,16 +541,28 @@ const MapCanvas: React.FC<{
       }
       return;
     }
-    if (tool === "wall" && chain) {
+    if (tool === "teleport") {
       const p = toMap(e.clientX, e.clientY);
-      setHover(e.altKey ? p : snapCorner(p.x, p.y, grid));
+      setHover(snapToken(p.x, p.y, teleportSize, grid));
+      return;
     }
+    if (laying && chain) setHover(layAt(e));
   };
 
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
     if (pointers.current.size === 0) pan.current = null;
+    if (tap.current) {
+      tap.current = null;
+      if (tool === "teleport" && e.type === "pointerup") {
+        const p = toMap(e.clientX, e.clientY);
+        const at = snapToken(p.x, p.y, teleportSize, grid);
+        setHover(null);
+        onTeleport?.(at.x, at.y);
+        return;
+      }
+    }
     if (stroke) {
       onPaint?.(stroke);
       onLive?.({ kind: "stroke-end", op: stroke });
@@ -564,7 +631,7 @@ const MapCanvas: React.FC<{
       ref={area}
       className={twMerge(
         "relative h-full w-full touch-none overflow-hidden select-none",
-        tool === "wall" || tool === "template" ? "cursor-crosshair" : tool === "erase" ? "cursor-cell" : painting ? "cursor-none" : "cursor-grab active:cursor-grabbing",
+        laying || tool === "template" || tool === "teleport" ? "cursor-crosshair" : tool === "erase" ? "cursor-cell" : painting ? "cursor-none" : "cursor-grab active:cursor-grabbing",
         className,
       )}
       onPointerDown={onBackgroundDown}
@@ -629,7 +696,23 @@ const MapCanvas: React.FC<{
                 <line x1={w[0]} y1={w[1]} x2={w[2]} y2={w[3]} stroke="#f59e0b" strokeWidth={3} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               </g>
             ))}
-          {tool === "wall" && chain && (
+          {showWalls &&
+            openings.map((o, i) => (
+              <g key={`o${i}`}>
+                <line x1={o.line[0]} y1={o.line[1]} x2={o.line[2]} y2={o.line[3]} stroke="black" strokeOpacity={0.6} strokeWidth={8} vectorEffect="non-scaling-stroke" />
+                <line
+                  x1={o.line[0]}
+                  y1={o.line[1]}
+                  x2={o.line[2]}
+                  y2={o.line[3]}
+                  stroke={OPENING_COLOUR[o.kind]}
+                  strokeWidth={5}
+                  strokeDasharray={o.open ? "4 5" : undefined}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </g>
+            ))}
+          {laying && chain && (
             <>
               {hover && (
                 <line x1={chain.x} y1={chain.y} x2={hover.x} y2={hover.y} stroke="#f59e0b" strokeDasharray="6 4" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -639,6 +722,20 @@ const MapCanvas: React.FC<{
           )}
         </svg>
         {fog && <FogLayer width={width} height={height} ops={fogOps} sight={sight} opacity={fog.opacity} />}
+        {tool === "teleport" && hover && (
+          <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 overflow-visible">
+            <circle
+              cx={hover.x}
+              cy={hover.y}
+              r={(teleportSize * g) / 2}
+              fill="rgba(255,255,255,0.2)"
+              stroke="white"
+              strokeWidth={2}
+              strokeDasharray="6 4"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        )}
         {painting && hover && fog && (
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 overflow-visible">
             <circle
@@ -717,6 +814,37 @@ const MapCanvas: React.FC<{
             })}
           </svg>
         )}
+        {/* Doors and windows, for the DM to open and close */}
+        {onToggleOpening &&
+          openings.map((o, i) => {
+            const size = Math.max(g * 0.4, 20 / view.z);
+            const label = t[o.kind][o.open ? "close" : "open"];
+            return (
+              <button
+                key={i}
+                type="button"
+                title={label}
+                aria-label={label}
+                onPointerDown={(e) => tool === "pan" && e.button === 0 && e.stopPropagation()}
+                onClick={() => onToggleOpening(i)}
+                className={twMerge(
+                  "absolute flex items-center justify-center rounded-full bg-zinc-900 p-0 shadow-lg hover:bg-zinc-700",
+                  o.open && "bg-zinc-900/60",
+                  tool !== "pan" && "pointer-events-none",
+                )}
+                style={{
+                  left: (o.line[0] + o.line[2] - size) / 2,
+                  top: (o.line[1] + o.line[3] - size) / 2,
+                  width: size,
+                  height: size,
+                  color: OPENING_COLOUR[o.kind],
+                  border: `${size * 0.07}px ${o.open ? "dashed" : "solid"} ${OPENING_COLOUR[o.kind]}`,
+                }}
+              >
+                <OpeningIcon opening={o} />
+              </button>
+            );
+          })}
         {visibleTokens.map((t) => {
           const at = dragging?.id === t.id ? dragging : t;
           const hit = shownTemplates.find((tp) => inTemplate(tp, at.x, at.y, g));

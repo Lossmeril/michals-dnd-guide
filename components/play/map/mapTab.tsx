@@ -14,6 +14,7 @@ import {
   FaBookOpen,
   FaCompress,
   FaDisplay,
+  FaLocationCrosshairs,
   FaLock,
   FaLockOpen,
   FaShapes,
@@ -50,6 +51,7 @@ import {
   fetchShownMap,
   fetchTokens,
   mapImage,
+  updateMap,
   moveToken,
   removeToken,
   saveFog,
@@ -59,7 +61,7 @@ import {
   type MapRow,
   type Token,
 } from "@/lib/endpoints/maps";
-import { readWalls, snapToken, TOKEN_COLOURS, WEAPON_RANGES, type ReachView, type WeaponRange } from "@/lib/rules/maps";
+import { readOpenings, readWalls, snapToken, storeWalls, TOKEN_COLOURS, WEAPON_RANGES, type ReachView, type WeaponRange } from "@/lib/rules/maps";
 import { addFogOp, readFogOps, type FogOp } from "@/lib/rules/fog";
 import { readShape, TEMPLATE_COLOURS, TEMPLATE_SHAPES, type Template } from "@/lib/rules/templates";
 import { useParty } from "../table/situation";
@@ -107,9 +109,13 @@ const MapTab: React.FC<{
   const [reachSet, setReachSet] = useState<ReachSettings>({ walk: true, run: true, aim: false, weapon: "thrown", normal: 4, long: 12 });
   const [reachPanel, setReachPanel] = useState(false);
   const reachView: ReachView = { walk: reachSet.walk, run: reachSet.run, range: reachSet.aim ? { normal: reachSet.normal, long: reachSet.long } : null };
+  const openingsSaving = useRef(0);
+  const openingsQueue = useRef<Promise<void>>(Promise.resolve());
   const templateSaving = useRef(new Set<number>());
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
+  // The token waiting for a click to jump to
+  const [teleporting, setTeleporting] = useState<number | null>(null);
   const [library, setLibrary] = useState(false);
   const [libVersion, setLibVersion] = useState(0);
   const [editing, setEditing] = useState<MapRow | null>(null);
@@ -225,7 +231,7 @@ const MapTab: React.FC<{
           })
           .on("postgres_changes", { event: "UPDATE", schema: "public", table: "maps" }, (e) => {
             const row = e.new as MapRow;
-            if (row.id !== mapRef.current?.id) return;
+            if (row.id !== mapRef.current?.id || openingsSaving.current > 0) return;
             mapRef.current = row;
             setMap(row);
           })
@@ -341,6 +347,14 @@ const MapTab: React.FC<{
   };
 
   const chosen = tokens.find((tk) => tk.id === selected) ?? null;
+  const canMoveChosen = !!chosen && (isDm || moves === "all" || (moves === "own" && chosen.character_id !== null && mine.has(chosen.character_id)));
+  const teleportOn = canMoveChosen && teleporting === chosen.id;
+  useEffect(() => {
+    if (!teleportOn) return;
+    const stop = (e: KeyboardEvent) => e.key === "Escape" && setTeleporting(null);
+    window.addEventListener("keydown", stop);
+    return () => window.removeEventListener("keydown", stop);
+  }, [teleportOn]);
 
   // Templates ---------------------------------------------------------------
   const layTemplate = async (tp: Template) => {
@@ -395,6 +409,33 @@ const MapTab: React.FC<{
       failed(e);
     }
   };
+  // Doors and windows: shown at once, saved one after another so the last click wins
+  const toggleOpening = (index: number) => {
+    const m = mapRef.current;
+    if (!m) return;
+    const put = (row: MapRow) => {
+      mapRef.current = row;
+      setMap(row);
+    };
+    const next = storeWalls(
+      readWalls(m.walls),
+      readOpenings(m.walls).map((o, i) => (i === index ? { ...o, open: !o.open } : o)),
+    );
+    put({ ...m, walls: next });
+    openingsSaving.current++;
+    openingsQueue.current = openingsQueue.current
+      .then(() => updateMap(m.id, { walls: next }))
+      .then(
+        () => {},
+        async (e) => {
+          failed(e);
+          // Back to what's saved
+          const saved = await fetchMap(m.id).catch(() => null);
+          if (saved && mapRef.current?.id === m.id) put(saved);
+        },
+      )
+      .finally(() => openingsSaving.current--);
+  };
   const changeMoves = async (next: MapMoves) => {
     const before = moves;
     setMoves(next);
@@ -436,6 +477,7 @@ const MapTab: React.FC<{
   // Kept the same between renders, so panning doesn't redraw the fog or work out sight again
   const mapWalls = map?.walls;
   const walls = useMemo(() => readWalls(mapWalls), [mapWalls]);
+  const openings = useMemo(() => readOpenings(mapWalls), [mapWalls]);
   const canvasTokens = useMemo(
     () =>
       tokens.map((tk) => ({
@@ -482,14 +524,28 @@ const MapTab: React.FC<{
           grid={grid}
           gridShown={map.grid_shown}
           walls={walls}
+          openings={openings}
+          onToggleOpening={isDm ? toggleOpening : undefined}
           showWalls={isDm && showWalls}
           tokens={canvasTokens}
           canMove={false}
           onMove={move}
           selected={screen ? (live.focus?.token ?? null) : selected}
-          onSelect={screen ? undefined : setSelected}
+          onSelect={
+            screen
+              ? undefined
+              : (id) => {
+                  setSelected(id);
+                  setTeleporting(null);
+                }
+          }
           fog={canvasFog}
-          tool={screen ? "view" : templating ? "template" : isDm && fogOn && paint ? paint : "pan"}
+          tool={screen ? "view" : templating ? "template" : isDm && fogOn && paint ? paint : teleportOn ? "teleport" : "pan"}
+          teleportSize={chosen?.size}
+          onTeleport={(x, y) => {
+            setTeleporting(null);
+            if (chosen) move(chosen.id, x, y);
+          }}
           onPaint={(op) => changeFog({ ops: addFogOp(fogRef.current?.ops ?? [], op) })}
           show={screen ? (live.focus?.reach ?? null) : reachView}
           templates={canvasTemplates}
@@ -709,6 +765,16 @@ const MapTab: React.FC<{
             </button>
           </div>
           <span className="text-xs text-zinc-400">{t.reach.line(chosen.speed)}</span>
+          {canMoveChosen && (
+            <TeleportButton
+              active={teleportOn}
+              onToggle={() => {
+                setTeleporting(teleportOn ? null : chosen.id);
+                setTemplating(false);
+                setPaint(null);
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -781,6 +847,14 @@ const MapTab: React.FC<{
             portrait={chosen.character_id ? (party?.members.find((m) => m.seat.characterId === chosen.character_id)?.character.image_url ?? null) : undefined}
           />
           <Swatches value={chosen.color} onChange={(color) => change(chosen.id, { color })} label={t.colour} />
+          <TeleportButton
+            active={teleportOn}
+            onToggle={() => {
+              setTeleporting(teleportOn ? null : chosen.id);
+              setTemplating(false);
+              setPaint(null);
+            }}
+          />
           <button type="button" onClick={() => drop(chosen.id)} className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:border-red-500/60 hover:text-red-400">
             <FaTrash /> {t.remove}
           </button>
@@ -1134,6 +1208,28 @@ const SquaresStepper: React.FC<{ label: string; value: number; onChange: (v: num
     </button>
   </div>
 );
+
+/** Sends the chosen token straight to where the next click lands, passing nothing on the way */
+const TeleportButton: React.FC<{ active: boolean; onToggle: () => void }> = ({ active, onToggle }) => {
+  const t = useDict().play.map.teleport;
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={onToggle}
+        title={t.hint}
+        className={twMerge(
+          "inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100",
+          active && "border-sky-400/60 text-sky-300 hover:text-sky-300",
+        )}
+      >
+        <FaLocationCrosshairs /> {active ? t.cancel : t.title}
+      </button>
+      {active && <span className="text-xs text-zinc-400">{t.pick}</span>}
+    </>
+  );
+};
 
 type ReachSettings = { walk: boolean; run: boolean; aim: boolean; weapon: WeaponRange | "custom"; normal: number; long: number };
 
