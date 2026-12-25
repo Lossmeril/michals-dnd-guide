@@ -47,7 +47,7 @@ import { backgroundVariant, type Build, type Rulebook } from "@/lib/rules/charac
 import { emptyPlayState, playStateChanges, playStateFromRow, type PlayState } from "@/lib/rules/play";
 import { readSettings, type PlayerSettings } from "@/lib/rules/playerSettings";
 import type { Tables } from "@/lib/types/database.types";
-import { createClient } from "@/utils/supabase/client";
+import { joinLive } from "@/lib/liveChannel";
 
 type Row = Tables<"character_items">;
 export type Note = Tables<"journal_notes">;
@@ -431,132 +431,132 @@ const usePlaySession = ({
 
   // --- Live: what others change shows here --------------------------------
   useEffect(() => {
-    const supabase = createClient();
     const { campaignId, characterId } = seat;
-    const channel = supabase
-      .channel(`play-${campaignId}-${characterId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "character_play_state", filter: `character_id=eq.${characterId}` },
-        (e) => {
-          const row = e.new as Tables<"character_play_state">;
-          if (e.eventType === "DELETE" || row.campaign_id !== campaignId || pending.current.state) return;
-          const s = playStateFromRow(row);
-          stateRef.current = s;
-          setState(s);
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "characters", filter: `id=eq.${characterId}` },
-        (e) => {
-          const row = e.new as Tables<"characters">;
-          // The story, unless it's being typed here
-          if (!pending.current.story && Object.keys(storyUnsaved.current).length === 0) {
-            const next = { personality: row.personality ?? "", backstory: row.backstory ?? "" };
-            if (next.personality !== storyRef.current.personality || next.backstory !== storyRef.current.backstory) {
-              storyRef.current = next;
-              setStoryState(next);
+    const leave = joinLive((supabase) =>
+      supabase
+        .channel(`play-${campaignId}-${characterId}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "character_play_state", filter: `character_id=eq.${characterId}` },
+          (e) => {
+            const row = e.new as Tables<"character_play_state">;
+            if (e.eventType === "DELETE" || row.campaign_id !== campaignId || pending.current.state) return;
+            const s = playStateFromRow(row);
+            stateRef.current = s;
+            setState(s);
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "characters", filter: `id=eq.${characterId}` },
+          (e) => {
+            const row = e.new as Tables<"characters">;
+            // The story, unless it's being typed here
+            if (!pending.current.story && Object.keys(storyUnsaved.current).length === 0) {
+              const next = { personality: row.personality ?? "", backstory: row.backstory ?? "" };
+              if (next.personality !== storyRef.current.personality || next.backstory !== storyRef.current.backstory) {
+                storyRef.current = next;
+                setStoryState(next);
+              }
             }
-          }
-          if (pending.current.purse) return;
-          const next = {
-            coins: row.coins_copper ?? purseRef.current.coins,
-            material: row.material ?? purseRef.current.material,
-          };
-          purseRef.current = next;
-          setPurseState(next);
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "campaign_players", filter: `campaign_id=eq.${campaignId}` },
-        (e) => {
-          // Only the cover follows the player; the rest are each viewer's own choices
-          const row = e.new as Tables<"campaign_players">;
-          if (row.player !== seat.player) return;
-          const cover = readSettings(row.settings).cover;
-          setSettings((s) => ({ ...s, cover }));
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "character_items", filter: `character_id=eq.${characterId}` },
-        (e) => {
-          if (pending.current.items) return;
-          const list = itemsRef.current;
-          let next: Row[];
-          if (e.eventType === "DELETE") {
-            next = list.filter((r) => r.id !== (e.old as Row).id);
-          } else {
-            const row = e.new as Row;
-            next = list.some((r) => r.id === row.id) ? list.map((r) => (r.id === row.id ? row : r)) : [...list, row];
-          }
-          itemsRef.current = next;
-          setItems(next);
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "character_assets", filter: `character_id=eq.${characterId}` },
-        () => reloadAssets.current(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "journal_notes", filter: `character_id=eq.${characterId}` },
-        (e) => {
-          // The owner is the only one who writes them, and has them already
-          if (seat.isMine) return;
-          const list = notesRef.current;
-          if (e.eventType === "DELETE") {
-            putNotes(list.filter((n) => n.id !== (e.old as Note).id));
-            return;
-          }
-          const row = e.new as Note;
-          if (row.campaign_id !== campaignId) return;
-          putNotes(list.some((n) => n.id === row.id) ? list.map((n) => (n.id === row.id ? row : n)) : [...list, row]);
-        },
-      )
-      // Knowledge shared or taken back, and changes to the entries and adventures (the database sends only what this user reads)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_knowledge", filter: `character_id=eq.${characterId}` }, knowledgeChanged)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_entries" }, knowledgeChanged)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "adventures" }, knowledgeChanged)
-      // A hidden portion learned or forgotten, or rewritten; what the party knows
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_reveals", filter: `campaign_id=eq.${campaignId}` }, knowledgeChanged)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_secrets" }, knowledgeChanged)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_party_notes", filter: `campaign_id=eq.${campaignId}` }, knowledgeChanged)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "journal_note_categories", filter: `character_id=eq.${characterId}` },
-        (e) => {
-          if (seat.isMine) return;
-          const list = categoriesRef.current;
-          if (e.eventType === "DELETE") {
-            putCategories(list.filter((c) => c.id !== (e.old as NoteCategory).id));
-            return;
-          }
-          const row = e.new as NoteCategory;
-          if (row.campaign_id !== campaignId) return;
-          putCategories(list.some((c) => c.id === row.id) ? list.map((c) => (c.id === row.id ? row : c)) : [...list, row]);
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "journal_marks", filter: `character_id=eq.${characterId}` },
-        (e) => {
-          // The owner draws them, and has them already
-          if (seat.isMine) return;
-          const row = (e.eventType === "DELETE" ? e.old : e.new) as { campaign_id: number; page_key: string; marks?: unknown };
-          if (row.campaign_id !== campaignId) return;
-          const next = { ...marksRef.current };
-          if (e.eventType === "DELETE") delete next[row.page_key];
-          else next[row.page_key] = readMarks(row.marks);
-          putMarks(next);
-        },
-      )
-      .subscribe();
+            if (pending.current.purse) return;
+            const next = {
+              coins: row.coins_copper ?? purseRef.current.coins,
+              material: row.material ?? purseRef.current.material,
+            };
+            purseRef.current = next;
+            setPurseState(next);
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "campaign_players", filter: `campaign_id=eq.${campaignId}` },
+          (e) => {
+            // Only the cover follows the player; the rest are each viewer's own choices
+            const row = e.new as Tables<"campaign_players">;
+            if (row.player !== seat.player) return;
+            const cover = readSettings(row.settings).cover;
+            setSettings((s) => ({ ...s, cover }));
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "character_items", filter: `character_id=eq.${characterId}` },
+          (e) => {
+            if (pending.current.items) return;
+            const list = itemsRef.current;
+            let next: Row[];
+            if (e.eventType === "DELETE") {
+              next = list.filter((r) => r.id !== (e.old as Row).id);
+            } else {
+              const row = e.new as Row;
+              next = list.some((r) => r.id === row.id) ? list.map((r) => (r.id === row.id ? row : r)) : [...list, row];
+            }
+            itemsRef.current = next;
+            setItems(next);
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "character_assets", filter: `character_id=eq.${characterId}` },
+          () => reloadAssets.current(),
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "journal_notes", filter: `character_id=eq.${characterId}` },
+          (e) => {
+            // The owner is the only one who writes them, and has them already
+            if (seat.isMine) return;
+            const list = notesRef.current;
+            if (e.eventType === "DELETE") {
+              putNotes(list.filter((n) => n.id !== (e.old as Note).id));
+              return;
+            }
+            const row = e.new as Note;
+            if (row.campaign_id !== campaignId) return;
+            putNotes(list.some((n) => n.id === row.id) ? list.map((n) => (n.id === row.id ? row : n)) : [...list, row]);
+          },
+        )
+        // Knowledge shared or taken back, and changes to the entries and adventures (the database sends only what this user reads)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_knowledge", filter: `character_id=eq.${characterId}` }, knowledgeChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_entries" }, knowledgeChanged)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "adventures" }, knowledgeChanged)
+        // A hidden portion learned or forgotten, or rewritten; what the party knows
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_reveals", filter: `campaign_id=eq.${campaignId}` }, knowledgeChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_secrets" }, knowledgeChanged)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_party_notes", filter: `campaign_id=eq.${campaignId}` }, knowledgeChanged)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "journal_note_categories", filter: `character_id=eq.${characterId}` },
+          (e) => {
+            if (seat.isMine) return;
+            const list = categoriesRef.current;
+            if (e.eventType === "DELETE") {
+              putCategories(list.filter((c) => c.id !== (e.old as NoteCategory).id));
+              return;
+            }
+            const row = e.new as NoteCategory;
+            if (row.campaign_id !== campaignId) return;
+            putCategories(list.some((c) => c.id === row.id) ? list.map((c) => (c.id === row.id ? row : c)) : [...list, row]);
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "journal_marks", filter: `character_id=eq.${characterId}` },
+          (e) => {
+            // The owner draws them, and has them already
+            if (seat.isMine) return;
+            const row = (e.eventType === "DELETE" ? e.old : e.new) as { campaign_id: number; page_key: string; marks?: unknown };
+            if (row.campaign_id !== campaignId) return;
+            const next = { ...marksRef.current };
+            if (e.eventType === "DELETE") delete next[row.page_key];
+            else next[row.page_key] = readMarks(row.marks);
+            putMarks(next);
+          },
+        ),
+    );
     return () => {
-      supabase.removeChannel(channel);
+      leave();
     };
   }, [seat]);
 

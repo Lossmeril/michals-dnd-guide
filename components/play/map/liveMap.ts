@@ -15,10 +15,12 @@
 // reach, a template), for the table screen to show. It's sent on every change
 // and whenever a screen asks (when it connects), so it needs no repeating.
 
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createClient } from "@/utils/supabase/client";
+import { joinLive } from "@/lib/liveChannel";
 import type { Template } from "@/lib/rules/templates";
 import type { FogOp } from "@/lib/rules/fog";
+import type { ReachView } from "@/lib/rules/maps";
 
 const SEND_MS = 70;
 const KEEPALIVE_MS = 1000;
@@ -38,8 +40,9 @@ export type LiveEvent =
   | { kind: "stroke"; op: FogOp }
   | { kind: "stroke-end"; op: FogOp };
 
-/** What the DM has chosen on their map; the table screen highlights the same */
-export type Focus = { token: number | null; reach: boolean; template: number | null };
+/** What the DM has chosen on their map, and what's drawn round the token; the table screen highlights the same */
+export type Focus = { token: number | null; reach: ReachView; template: number | null };
+const NO_FOCUS: Focus = { token: null, reach: { walk: false, run: false, range: null }, template: null };
 
 type Entry<T> = { value: T; until: number; map: number | null };
 type Msg = { event: "token" | "template" | "stroke"; key: string; payload: Record<string, unknown> };
@@ -63,7 +66,7 @@ export const useLiveMap = (
   { focus = null, follow = false }: { focus?: Focus | null; follow?: boolean } = {},
 ) => {
   const [sender] = useState(() => crypto.randomUUID());
-  const channel = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
+  const channel = useRef<RealtimeChannel | null>(null);
   const mapRef = useRef(mapId);
   useEffect(() => {
     mapRef.current = mapId;
@@ -101,12 +104,12 @@ export const useLiveMap = (
     saidSome.current = some;
     channel.current.send({ type: "broadcast", event: "focus", payload: { ...f, map: mapRef.current } });
   };
-  const sends = focus !== null;
-  const { token: focusToken = null, reach: focusReach = false, template: focusTemplate = null } = focus ?? {};
+  // As text, so it's sent only when something in it changed
+  const focusText = focus && JSON.stringify(focus);
   useEffect(() => {
-    focusRef.current = sends ? { token: focusToken, reach: focusReach, template: focusTemplate } : null;
+    focusRef.current = focusText ? (JSON.parse(focusText) as Focus) : null;
     if (focusRef.current) sendFocus(focusRef.current);
-  }, [sends, focusToken, focusReach, focusTemplate, mapId]);
+  }, [focusText, mapId]);
 
   // What I'm sending: the newest message per key, and the ones still going on
   const pending = useRef(new Map<string, Msg>());
@@ -141,51 +144,50 @@ export const useLiveMap = (
   };
 
   useEffect(() => {
-    const supabase = createClient();
-    let ch: ReturnType<typeof supabase.channel> | null = null;
-    let live = true;
     const now = () => Date.now();
     const fresh = (end: unknown) => now() + (end ? LANDING_MS : STALE_MS);
     const mine = (p: { map?: number | null }) => p.map === mapRef.current;
     const at = (p: { map?: number | null }) => p.map ?? null;
 
-    supabase.realtime.setAuth().then(() => {
-      if (!live) return;
-      ch = supabase
-        .channel(`map-live:${campaignId}`, { config: { private: true, broadcast: { self: false } } })
-        .on("broadcast", { event: "token" }, ({ payload: p }) => {
-          if (!mine(p)) return;
-          if (p.gone) tokens.current.delete(String(p.id));
-          else tokens.current.set(String(p.id), { value: { x: p.x, y: p.y, by: p.by }, until: fresh(p.end), map: at(p) });
-          bump();
-        })
-        .on("broadcast", { event: "template" }, ({ payload: p }) => {
-          if (!mine(p)) return;
-          if (!p.t) templates.current.delete(p.key);
-          else templates.current.set(p.key, { value: { id: p.id ?? null, t: p.t, color: p.color, by: p.by }, until: fresh(p.end), map: at(p) });
-          bump();
-        })
-        .on("broadcast", { event: "stroke" }, ({ payload: p }) => {
-          if (!mine(p)) return;
-          strokes.current.set(p.key, { value: p.op, until: fresh(p.end), map: at(p) });
-          bump();
-        })
-        .on("broadcast", { event: "focus" }, ({ payload: p }) => {
-          if (follow) setFollowed({ token: p.token ?? null, reach: !!p.reach, template: p.template ?? null, map: at(p) });
-        })
-        .on("broadcast", { event: "ask-focus" }, () => {
-          if (focusRef.current) sendFocus(focusRef.current);
-        });
-      channel.current = ch;
-      ch.subscribe((status) => {
+    const leave = joinLive(
+      (supabase) => {
+        const ch = supabase
+          .channel(`map-live:${campaignId}`, { config: { private: true, broadcast: { self: false } } })
+          .on("broadcast", { event: "token" }, ({ payload: p }) => {
+            if (!mine(p)) return;
+            if (p.gone) tokens.current.delete(String(p.id));
+            else tokens.current.set(String(p.id), { value: { x: p.x, y: p.y, by: p.by }, until: fresh(p.end), map: at(p) });
+            bump();
+          })
+          .on("broadcast", { event: "template" }, ({ payload: p }) => {
+            if (!mine(p)) return;
+            if (!p.t) templates.current.delete(p.key);
+            else templates.current.set(p.key, { value: { id: p.id ?? null, t: p.t, color: p.color, by: p.by }, until: fresh(p.end), map: at(p) });
+            bump();
+          })
+          .on("broadcast", { event: "stroke" }, ({ payload: p }) => {
+            if (!mine(p)) return;
+            strokes.current.set(p.key, { value: p.op, until: fresh(p.end), map: at(p) });
+            bump();
+          })
+          .on("broadcast", { event: "focus" }, ({ payload: p }) => {
+            if (follow) setFollowed({ token: p.token ?? null, reach: p.reach ?? NO_FOCUS.reach, template: p.template ?? null, map: at(p) });
+          })
+          .on("broadcast", { event: "ask-focus" }, () => {
+            if (focusRef.current) sendFocus(focusRef.current);
+          });
+        channel.current = ch;
+        return ch;
+      },
+      (status) => {
         if (status !== "SUBSCRIBED") return;
         if (follow) {
           // What it showed before a lost connection may be over; the DM's table answers if not
           setFollowed(null);
           channel.current?.send({ type: "broadcast", event: "ask-focus", payload: {} });
         } else if (focusRef.current) sendFocus(focusRef.current);
-      });
-    });
+      },
+    );
 
     const tick = setInterval(() => {
       const t = now();
@@ -201,19 +203,18 @@ export const useLiveMap = (
 
     // Leaving the table, or closing its tab, takes the highlight off the screen
     const clearFocus = () => {
-      if (focusRef.current) sendFocus({ token: null, reach: false, template: null });
+      if (focusRef.current) sendFocus(NO_FOCUS);
     };
     window.addEventListener("pagehide", clearFocus);
 
     const pendingTimers = timers.current;
     return () => {
-      live = false;
       clearInterval(tick);
       pendingTimers.forEach(clearTimeout);
       pendingTimers.clear();
       window.removeEventListener("pagehide", clearFocus);
       clearFocus();
-      if (ch) supabase.removeChannel(ch);
+      leave();
       channel.current = null;
     };
   }, [campaignId, bump, follow]);

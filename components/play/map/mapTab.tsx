@@ -4,7 +4,7 @@
 // everyone. The DM picks the map from the library, opens it in the editor,
 // lays tokens (the party's characters and creatures), changes or removes them,
 // and decides who may move them (everyone, players only their own character,
-// or only the DM). A chosen token shows its walking and running reach.
+// or only the DM). A chosen token shows where it walks and runs, and how far it shoots.
 // Anyone lays spell templates; whoever laid one, or the DM, moves, changes or
 // removes it, and the DM can lay secret ones.
 
@@ -31,6 +31,7 @@ import {
 import { GiFog, GiStoneWall } from "react-icons/gi";
 import { twMerge } from "tailwind-merge";
 import { createClient } from "@/utils/supabase/client";
+import { joinLive } from "@/lib/liveChannel";
 import { useDict } from "@/lib/i18n/client";
 import {
   addTemplate,
@@ -58,7 +59,7 @@ import {
   type MapRow,
   type Token,
 } from "@/lib/endpoints/maps";
-import { readWalls, snapToken, TOKEN_COLOURS } from "@/lib/rules/maps";
+import { readWalls, snapToken, TOKEN_COLOURS, WEAPON_RANGES, type ReachView, type WeaponRange } from "@/lib/rules/maps";
 import { addFogOp, readFogOps, type FogOp } from "@/lib/rules/fog";
 import { readShape, TEMPLATE_COLOURS, TEMPLATE_SHAPES, type Template } from "@/lib/rules/templates";
 import { useParty } from "../table/situation";
@@ -102,7 +103,10 @@ const MapTab: React.FC<{
   const [templating, setTemplating] = useState(false);
   const [draft, setDraft] = useState<TemplateDraft>({ shape: "circle", width: 1, color: TEMPLATE_COLOURS[0] });
   const [secretDraft, setSecretDraft] = useState(false);
-  const [showReach, setShowReach] = useState(true);
+  // What's drawn round the chosen token, and its panel
+  const [reachSet, setReachSet] = useState<ReachSettings>({ walk: true, run: true, aim: false, weapon: "thrown", normal: 4, long: 12 });
+  const [reachPanel, setReachPanel] = useState(false);
+  const reachView: ReachView = { walk: reachSet.walk, run: reachSet.run, range: reachSet.aim ? { normal: reachSet.normal, long: reachSet.long } : null };
   const templateSaving = useRef(new Set<number>());
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -127,7 +131,7 @@ const MapTab: React.FC<{
     follow: screen,
     // A secret template stays the DM's own
     focus: isDm
-      ? { token: selected, reach: showReach, template: templates.some((tp) => tp.id === chosenTemplate && !tp.secret) ? chosenTemplate : null }
+      ? { token: selected, reach: reachView, template: templates.some((tp) => tp.id === chosenTemplate && !tp.secret) ? chosenTemplate : null }
       : null,
   });
   const settled = live.settled;
@@ -207,70 +211,71 @@ const MapTab: React.FC<{
         .catch(() => {});
     };
     if (screen) document.addEventListener("visibilitychange", refresh);
-    let joined = false;
 
-    const channel = createClient()
-      .channel(`map-${campaignId}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaignId}` }, (e) => {
-        const row = e.new as { map_id: number | null; map_moves?: MapMoves };
-        if (row.map_moves) setMoves(row.map_moves);
-        const id = row.map_id;
-        if (id === (mapRef.current?.id ?? null)) return;
-        (id ? fetchMap(id) : Promise.resolve(null)).then((m) => (live ? load(m) : undefined)).catch(() => {});
-      })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "maps" }, (e) => {
-        const row = e.new as MapRow;
-        if (row.id !== mapRef.current?.id) return;
-        mapRef.current = row;
-        setMap(row);
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "map_tokens", filter: `campaign_id=eq.${campaignId}` }, (e) => {
-        if (e.eventType === "DELETE") {
-          const id = (e.old as { id: number }).id;
-          setTokens((ts) => ts.filter((x) => x.id !== id));
-          return;
-        }
-        const row = e.new as Token;
-        if (row.map_id !== mapRef.current?.id) return;
-        settled("token", row.id);
-        if (moving.current.has(row.id)) return;
-        setTokens((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "map_templates", filter: `campaign_id=eq.${campaignId}` }, (e) => {
-        if (e.eventType === "DELETE") {
-          // With row security, a deletion only carries the id
-          const id = (e.old as { id: number }).id;
-          setTemplates((ts) => ts.filter((x) => x.id !== id));
-          return;
-        }
-        const row = e.new as TemplateRow;
-        if (row.map_id !== mapRef.current?.id) return;
-        settled("template", row.id);
-        if (templateSaving.current.has(row.id)) return;
-        setTemplates((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "map_fog", filter: `campaign_id=eq.${campaignId}` }, (e) => {
-        if (e.eventType === "DELETE") {
-          if ((e.old as Fog).map_id === mapRef.current?.id) {
-            fogRef.current = null;
-            setFog(null);
-          }
-          return;
-        }
-        const row = e.new as Fog;
-        if (row.map_id !== mapRef.current?.id || fogSaving.current > 0) return;
-        fogRef.current = fogOf(row);
-        setFog(fogRef.current);
-      })
-      .subscribe((status) => {
-        if (status !== "SUBSCRIBED") return;
-        if (screen && joined) refresh();
-        joined = true;
-      });
+    const leave = joinLive(
+      (supabase) =>
+        supabase
+          .channel(`map-${campaignId}`)
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaignId}` }, (e) => {
+            const row = e.new as { map_id: number | null; map_moves?: MapMoves };
+            if (row.map_moves) setMoves(row.map_moves);
+            const id = row.map_id;
+            if (id === (mapRef.current?.id ?? null)) return;
+            (id ? fetchMap(id) : Promise.resolve(null)).then((m) => (live ? load(m) : undefined)).catch(() => {});
+          })
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "maps" }, (e) => {
+            const row = e.new as MapRow;
+            if (row.id !== mapRef.current?.id) return;
+            mapRef.current = row;
+            setMap(row);
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "map_tokens", filter: `campaign_id=eq.${campaignId}` }, (e) => {
+            if (e.eventType === "DELETE") {
+              const id = (e.old as { id: number }).id;
+              setTokens((ts) => ts.filter((x) => x.id !== id));
+              return;
+            }
+            const row = e.new as Token;
+            if (row.map_id !== mapRef.current?.id) return;
+            settled("token", row.id);
+            if (moving.current.has(row.id)) return;
+            setTokens((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "map_templates", filter: `campaign_id=eq.${campaignId}` }, (e) => {
+            if (e.eventType === "DELETE") {
+              // With row security, a deletion only carries the id
+              const id = (e.old as { id: number }).id;
+              setTemplates((ts) => ts.filter((x) => x.id !== id));
+              return;
+            }
+            const row = e.new as TemplateRow;
+            if (row.map_id !== mapRef.current?.id) return;
+            settled("template", row.id);
+            if (templateSaving.current.has(row.id)) return;
+            setTemplates((ts) => (ts.some((x) => x.id === row.id) ? ts.map((x) => (x.id === row.id ? row : x)) : [...ts, row]));
+          })
+          .on("postgres_changes", { event: "*", schema: "public", table: "map_fog", filter: `campaign_id=eq.${campaignId}` }, (e) => {
+            if (e.eventType === "DELETE") {
+              if ((e.old as Fog).map_id === mapRef.current?.id) {
+                fogRef.current = null;
+                setFog(null);
+              }
+              return;
+            }
+            const row = e.new as Fog;
+            if (row.map_id !== mapRef.current?.id || fogSaving.current > 0) return;
+            fogRef.current = fogOf(row);
+            setFog(fogRef.current);
+          }),
+      (status) => {
+        // Anything changed between the first reading and joining, or while it was away
+        if (screen && status === "SUBSCRIBED") refresh();
+      },
+    );
     return () => {
       live = false;
       document.removeEventListener("visibilitychange", refresh);
-      createClient().removeChannel(channel);
+      leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per campaign
   }, [campaignId]);
@@ -486,7 +491,7 @@ const MapTab: React.FC<{
           fog={canvasFog}
           tool={screen ? "view" : templating ? "template" : isDm && fogOn && paint ? paint : "pan"}
           onPaint={(op) => changeFog({ ops: addFogOp(fogRef.current?.ops ?? [], op) })}
-          showReach={screen ? !!live.focus?.reach : showReach}
+          show={screen ? (live.focus?.reach ?? null) : reachView}
           templates={canvasTemplates}
           selectedTemplate={screen ? (live.focus?.template ?? null) : chosenTemplate}
           onSelectTemplate={screen ? undefined : setChosenTemplate}
@@ -629,6 +634,7 @@ const MapTab: React.FC<{
                 aria-pressed={templating}
                 onClick={() => {
                   setTemplating(!templating);
+                  setReachPanel(false);
                   setAdding(false);
                   setFogPanel(false);
                   setPaint(null);
@@ -639,9 +645,12 @@ const MapTab: React.FC<{
               </button>
               <button
                 type="button"
-                className={twMerge(toolButton, showReach && "text-sky-300")}
-                aria-pressed={showReach}
-                onClick={() => setShowReach(!showReach)}
+                className={twMerge(toolButton, (reachSet.walk || reachSet.run || reachSet.aim) && "text-sky-300", reachPanel && "bg-zinc-800")}
+                aria-expanded={reachPanel}
+                onClick={() => {
+                  setReachPanel(!reachPanel);
+                  setTemplating(false);
+                }}
                 title={t.reach.hint}
               >
                 <FaPersonWalking /> <span className="hidden sm:inline">{t.reach.title}</span>
@@ -659,6 +668,9 @@ const MapTab: React.FC<{
           </button>
         </div>
       )}
+
+      {/* What's drawn round the chosen token */}
+      {map && !screen && reachPanel && <ReachPanel value={reachSet} onChange={setReachSet} onClose={() => setReachPanel(false)} />}
 
       {/* The template tool */}
       {map && templating && (
@@ -1122,6 +1134,54 @@ const SquaresStepper: React.FC<{ label: string; value: number; onChange: (v: num
     </button>
   </div>
 );
+
+type ReachSettings = { walk: boolean; run: boolean; aim: boolean; weapon: WeaponRange | "custom"; normal: number; long: number };
+
+/** What a chosen token shows: where it walks, where it runs, how far it throws or shoots */
+const ReachPanel: React.FC<{ value: ReachSettings; onChange: (v: ReachSettings) => void; onClose: () => void }> = ({ value, onChange, onClose }) => {
+  const t = useDict().play.map;
+  const r = t.reach;
+  return (
+    <div className="absolute top-16 right-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+      <div className="flex items-center">
+        <h3 className="text-sm font-semibold text-zinc-100">{r.title}</h3>
+        <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+          <FaXmark className="mx-auto" />
+        </button>
+      </div>
+      <p className="text-xs text-zinc-400">{r.hint}</p>
+      <Toggle checked={value.walk} onChange={(walk) => onChange({ ...value, walk, run: walk && value.run })} label={r.walk} />
+      <Toggle checked={value.run} onChange={(run) => onChange({ ...value, run, walk: run || value.walk })} label={r.run} hint={r.runHint} />
+      <Toggle checked={value.aim} onChange={(aim) => onChange({ ...value, aim })} label={r.range} hint={r.rangeHint} />
+      {value.aim && (
+        <>
+          <select
+            value={value.weapon}
+            onChange={(e) => {
+              const weapon = e.target.value as WeaponRange | "custom";
+              onChange({ ...value, weapon, ...(weapon !== "custom" && WEAPON_RANGES[weapon]) });
+            }}
+            aria-label={r.range}
+            className="h-9 rounded-lg border border-line bg-zinc-950 py-0 pr-7 pl-2 text-sm text-zinc-100"
+          >
+            {(Object.keys(WEAPON_RANGES) as WeaponRange[]).map((w) => (
+              <option key={w} value={w}>
+                {r.weapons[w]} ({WEAPON_RANGES[w].normal}/{WEAPON_RANGES[w].long} m)
+              </option>
+            ))}
+            <option value="custom">{r.custom}</option>
+          </select>
+          {value.weapon === "custom" && (
+            <>
+              <SquaresStepper label={r.normal} value={value.normal} onChange={(normal) => onChange({ ...value, normal, long: Math.max(normal, value.long) })} />
+              <SquaresStepper label={r.long} value={value.long} min={value.normal} onChange={(long) => onChange({ ...value, long })} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
 
 /** The template tool: which shape the next drag draws, a line's width, the colour */
 const TemplateTool: React.FC<{

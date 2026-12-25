@@ -12,7 +12,7 @@ import { addRoll, clearRolls, fetchRolls } from "@/lib/endpoints/play";
 import { useDict } from "@/lib/i18n/client";
 import { notationOf, type RollKind, type RollResult, type RollSetup } from "@/lib/rules/dice";
 import type { Json, Tables } from "@/lib/types/database.types";
-import { createClient } from "@/utils/supabase/client";
+import { joinLive } from "@/lib/liveChannel";
 import { verdictOf } from "./dice/verdict";
 
 type Row = Tables<"campaign_rolls">;
@@ -90,24 +90,24 @@ export const RollLogProvider: React.FC<{ campaignId: number; isDm: boolean; chil
         if (live) setBaseline(0);
       },
     );
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`rolls:${campaignId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "campaign_rolls", filter: `campaign_id=eq.${campaignId}` },
-        (e) => {
-          if (e.eventType === "INSERT") take([e.new as Row]);
-          if (e.eventType === "DELETE") {
-            const id = (e.old as Row).id;
-            setRolls((list) => list.filter((r) => r.id !== id));
-          }
-        },
-      )
-      .subscribe();
+    const leave = joinLive((supabase) =>
+      supabase
+        .channel(`rolls:${campaignId}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "campaign_rolls", filter: `campaign_id=eq.${campaignId}` },
+          (e) => {
+            if (e.eventType === "INSERT") take([e.new as Row]);
+            if (e.eventType === "DELETE") {
+              const id = (e.old as Row).id;
+              setRolls((list) => list.filter((r) => r.id !== id));
+            }
+          },
+        ),
+    );
     return () => {
       live = false;
-      supabase.removeChannel(channel);
+      leave();
     };
   }, [campaignId]);
 

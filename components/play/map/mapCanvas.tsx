@@ -21,7 +21,7 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { twMerge } from "tailwind-merge";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
-import { distanceToWall, gridLines, reach, snapCorner, snapToken, squaresBetween, type Grid, type Wall } from "@/lib/rules/maps";
+import { distanceToWall, gridLines, reach, snapCorner, snapToken, squaresBetween, type Grid, type ReachView, type Wall } from "@/lib/rules/maps";
 import { inTemplate, shapeFromDrag, templatePath, templateTip, type Template, type TemplateShape } from "@/lib/rules/templates";
 import { addFogOp, extendStroke, isRevealed, sightPolygon, type FogOp } from "@/lib/rules/fog";
 import type { LiveEvent } from "./liveMap";
@@ -190,8 +190,8 @@ const MapCanvas: React.FC<{
   onEraseWall?: (index: number) => void;
   fog?: CanvasFog | null;
   onPaint?: (op: FogOp) => void;
-  /** Shows the chosen token's walking and running reach */
-  showReach?: boolean;
+  /** What's drawn round the chosen token: walking, running, throwing or shooting */
+  show?: ReachView | null;
   templates?: CanvasTemplate[];
   selectedTemplate?: number | null;
   onSelectTemplate?: (id: number | null) => void;
@@ -223,7 +223,7 @@ const MapCanvas: React.FC<{
   onEraseWall,
   fog,
   onPaint,
-  showReach = false,
+  show = null,
   templates = [],
   selectedTemplate = null,
   onSelectTemplate,
@@ -332,16 +332,34 @@ const MapCanvas: React.FC<{
 
   // The chosen token's reach: walking, and running (twice as far); from where it stood before a drag.
   // None for a creature the fog hides: its squares would show past the fog's edge
-  const chosenToken = showReach ? tokens.find((t) => t.id === selected) : undefined;
+  const chosenToken = show ? tokens.find((t) => t.id === selected) : undefined;
   const reachFrom = chosenToken?.home ?? chosenToken;
   const reachHidden = !!chosenToken && !!reachFrom && !!fog?.hideTokens && !chosenToken.character && !chosenToken.sight && !inSight(reachFrom.x, reachFrom.y);
   const reachX = reachHidden ? undefined : reachFrom?.x;
   const reachY = reachHidden ? undefined : reachFrom?.y;
   const reachSpeed = chosenToken?.speed ?? 0;
+  // Running alone still marks the squares it walks: they're part of the way
+  const reachSteps = show?.run ? reachSpeed * 2 : show?.walk ? reachSpeed : 0;
   const reachCells = useMemo(
-    () => (reachX === undefined || reachY === undefined || reachSpeed <= 0 ? [] : reach(reachX, reachY, reachSpeed * 2, grid, walls, width, height)),
+    () => (reachX === undefined || reachY === undefined || reachSteps <= 0 ? [] : reach(reachX, reachY, reachSteps, grid, walls, width, height)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the grid's numbers, not the object
-    [reachX, reachY, reachSpeed, grid.size, grid.x, grid.y, walls, width, height],
+    [reachX, reachY, reachSteps, grid.size, grid.x, grid.y, walls, width, height],
+  );
+
+  // How far it throws or shoots, from where it is right now, stopped by the walls.
+  // Half a square more, so a square counts when its middle is in range
+  const aimAt = dragging && dragging.id === chosenToken?.id ? dragging : chosenToken;
+  const aimHidden = reachHidden || (!!aimAt && !!chosenToken && !!fog?.hideTokens && !chosenToken.character && !chosenToken.sight && !inSight(aimAt.x, aimAt.y));
+  const aimX = aimHidden ? undefined : aimAt?.x;
+  const aimY = aimHidden ? undefined : aimAt?.y;
+  const normal = show?.range?.normal ?? 0;
+  const long = show?.range?.long ?? 0;
+  const ranges = useMemo(
+    () =>
+      aimX === undefined || aimY === undefined
+        ? []
+        : [long > normal ? long : 0, normal].map((m) => (m > 0 ? sightPolygon(aimX, aimY, (m + 0.5) * g, walls) : [])),
+    [aimX, aimY, normal, long, g, walls],
   );
 
   const local = (e: React.PointerEvent) => {
@@ -589,6 +607,21 @@ const MapCanvas: React.FC<{
               vectorEffect="non-scaling-stroke"
             />
           ))}
+          {ranges.map(
+            (poly, i) =>
+              poly.length >= 6 && (
+                <polygon
+                  key={i ? "normal" : "long"}
+                  points={poly.join(" ")}
+                  fill={i ? "rgba(251,146,60,0.16)" : "rgba(251,146,60,0.07)"}
+                  stroke="rgb(251,146,60)"
+                  strokeOpacity={i ? 0.9 : 0.6}
+                  strokeWidth={2}
+                  strokeDasharray={i ? undefined : "8 6"}
+                  vectorEffect="non-scaling-stroke"
+                />
+              ),
+          )}
           {showWalls &&
             walls.map((w, i) => (
               <g key={i}>

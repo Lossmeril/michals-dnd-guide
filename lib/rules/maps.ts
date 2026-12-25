@@ -118,3 +118,17 @@ export const reach = (x: number, y: number, steps: number, grid: Grid, walls: Wa
 /** How many squares apart two points are, as a token walks (diagonals cost 1) */
 export const squaresBetween = (ax: number, ay: number, bx: number, by: number, grid: Grid) =>
   Math.round(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / grid.size);
+
+/** What's drawn round the chosen token: where it walks and runs, and how far it throws or shoots (normal and long, in metres) */
+export type ReachView = { walk: boolean; run: boolean; range: { normal: number; long: number } | null };
+
+/** The ranges of the weapon table, normal and long in metres */
+export const WEAPON_RANGES = {
+  thrown: { normal: 4, long: 12 },
+  javelin: { normal: 6, long: 24 },
+  pistole: { normal: 10, long: 40 },
+  shortbow: { normal: 16, long: 64 },
+  heavyCrossbow: { normal: 20, long: 80 },
+  longbow: { normal: 30, long: 120 },
+} as const;
+export type WeaponRange = keyof typeof WEAPON_RANGES;

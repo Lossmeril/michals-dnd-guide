@@ -32,7 +32,7 @@ import {
 } from "@/lib/rules/play";
 import { changeCoins, COIN_VALUE, splitCoins } from "@/lib/rules/purse";
 import type { Tables } from "@/lib/types/database.types";
-import { createClient } from "@/utils/supabase/client";
+import { joinLive } from "@/lib/liveChannel";
 import CoinIcon from "../coinIcon";
 import { MiniStepper } from "../itemControls";
 import { Box } from "../poolCard";
@@ -82,8 +82,7 @@ export const PartyProvider: React.FC<{ campaignId: number; enabled: boolean; chi
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    const supabase = createClient();
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let leave: (() => void) | null = null;
     (async () => {
       const [seats, rows, rb] = await Promise.all([
         fetchPlaySeats(campaignId),
@@ -113,40 +112,42 @@ export const PartyProvider: React.FC<{ campaignId: number; enabled: boolean; chi
       );
       setLoading(false);
       const ids = seats.map((s) => s.characterId);
-      channel = supabase
-        .channel(`situation:${campaignId}`)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "character_play_state", filter: `campaign_id=eq.${campaignId}` },
-          (e) => {
-            if (e.eventType === "DELETE") return;
-            const row = e.new as Parameters<typeof playStateFromRow>[0] & { character_id: number };
-            put(ref.current.map((m) => (m.seat.characterId === row.character_id ? { ...m, state: playStateFromRow(row) } : m)));
-          },
-        );
-      if (ids.length)
-        channel = channel.on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "characters", filter: `id=in.(${ids.join(",")})` },
-          (e) => {
-            const row = e.new as Tables<"characters">;
-            put(
-              ref.current.map((m) =>
-                m.seat.characterId === row.id
-                  ? { ...m, coins: row.coins_copper ?? m.coins, material: row.material ?? m.material }
-                  : m,
-              ),
-            );
-          },
-        );
-      channel.subscribe();
+      leave = joinLive((supabase) => {
+        let channel = supabase
+          .channel(`situation:${campaignId}`)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "character_play_state", filter: `campaign_id=eq.${campaignId}` },
+            (e) => {
+              if (e.eventType === "DELETE") return;
+              const row = e.new as Parameters<typeof playStateFromRow>[0] & { character_id: number };
+              put(ref.current.map((m) => (m.seat.characterId === row.character_id ? { ...m, state: playStateFromRow(row) } : m)));
+            },
+          );
+        if (ids.length)
+          channel = channel.on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "characters", filter: `id=in.(${ids.join(",")})` },
+            (e) => {
+              const row = e.new as Tables<"characters">;
+              put(
+                ref.current.map((m) =>
+                  m.seat.characterId === row.id
+                    ? { ...m, coins: row.coins_copper ?? m.coins, material: row.material ?? m.material }
+                    : m,
+                ),
+              );
+            },
+          );
+        return channel;
+      });
     })().catch((e) => {
       console.warn(e);
       if (live) setLoading(false);
     });
     return () => {
       live = false;
-      if (channel) supabase.removeChannel(channel);
+      leave?.();
     };
   }, [campaignId, enabled]);
 

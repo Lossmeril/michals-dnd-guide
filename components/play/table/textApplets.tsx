@@ -18,7 +18,7 @@ import type { KnownEntry } from "@/lib/rules/wiki";
 import { EntryExtras } from "../knowledgePages";
 import { useDict } from "@/lib/i18n/client";
 import { hrefOf, INDEX_SLUG, type NavChapter } from "@/lib/rulebookNav";
-import { createClient } from "@/utils/supabase/client";
+import { joinLive } from "@/lib/liveChannel";
 import { rulesNav, rulesPage } from "./rulesActions";
 
 const toolButton =
@@ -208,18 +208,18 @@ export const NotesProvider: React.FC<{ campaignId: number; children: React.React
         () => {},
       );
     reload();
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`table-notes:${campaignId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "journal_notes", filter: `campaign_id=eq.${campaignId}` }, () => {
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(reload, 600);
-      })
-      .subscribe();
+    const leave = joinLive((supabase) =>
+      supabase
+        .channel(`table-notes:${campaignId}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "journal_notes", filter: `campaign_id=eq.${campaignId}` }, () => {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(reload, 600);
+        }),
+    );
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);
-      supabase.removeChannel(channel);
+      leave();
     };
   }, [campaignId]);
   return <Notes.Provider value={notes}>{children}</Notes.Provider>;
@@ -279,20 +279,20 @@ export const WikiProvider: React.FC<{ campaignId: number; children: React.ReactN
       if (timer) clearTimeout(timer);
       timer = setTimeout(reload, 600);
     };
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`table-wiki:${campaignId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_knowledge" }, later)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_entries" }, later)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_reveals", filter: `campaign_id=eq.${campaignId}` }, later)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_secrets" }, later)
-      .on("postgres_changes", { event: "*", schema: "public", table: "wiki_party_notes", filter: `campaign_id=eq.${campaignId}` }, later)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "adventures" }, later)
-      .subscribe();
+    const leave = joinLive((supabase) =>
+      supabase
+        .channel(`table-wiki:${campaignId}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_knowledge" }, later)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_entries" }, later)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_reveals", filter: `campaign_id=eq.${campaignId}` }, later)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_secrets" }, later)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wiki_party_notes", filter: `campaign_id=eq.${campaignId}` }, later)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "adventures" }, later),
+    );
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);
-      supabase.removeChannel(channel);
+      leave();
     };
   }, [campaignId]);
   return <Wiki.Provider value={entries}>{children}</Wiki.Provider>;
@@ -322,16 +322,16 @@ export const RetinueProvider: React.FC<{ campaignId: number; children: React.Rea
       if (timer) clearTimeout(timer);
       timer = setTimeout(reload, 600);
     };
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`table-retinue:${campaignId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "character_assets" }, later)
-      .on("postgres_changes", { event: "*", schema: "public", table: "campaign_players", filter: `campaign_id=eq.${campaignId}` }, later)
-      .subscribe();
+    const leave = joinLive((supabase) =>
+      supabase
+        .channel(`table-retinue:${campaignId}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "character_assets" }, later)
+        .on("postgres_changes", { event: "*", schema: "public", table: "campaign_players", filter: `campaign_id=eq.${campaignId}` }, later),
+    );
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);
-      supabase.removeChannel(channel);
+      leave();
     };
   }, [campaignId]);
   return <Retinue.Provider value={assets}>{children}</Retinue.Provider>;
