@@ -10,6 +10,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Tables, TablesInsert } from "@/lib/types/database.types";
 import type { StoredWall } from "@/lib/rules/maps";
 import type { FogOp } from "@/lib/rules/fog";
+import type { Lighting } from "@/lib/rules/light";
 
 export type MapRow = Tables<"maps">;
 export type MapFolder = Tables<"map_folders">;
@@ -148,7 +149,7 @@ export const uploadTokenImage = async (file: File) => {
 };
 
 /** The DM's changes: size, name, colour, picture, speed, hidden from the players */
-export const changeToken = async (id: number, patch: Partial<Pick<Token, "size" | "name" | "color" | "kind" | "image_url" | "speed" | "sight" | "hidden">>) => {
+export const changeToken = async (id: number, patch: Partial<Pick<Token, "size" | "name" | "color" | "kind" | "image_url" | "speed" | "sight" | "hidden" | "light">>) => {
   const { error } = await db().from("map_tokens").update(patch).eq("id", id);
   if (error) throw error;
 };
@@ -172,7 +173,7 @@ export const fetchFog = async (campaignId: number, mapId: number) => {
   return data;
 };
 
-export type FogPatch = Partial<Pick<Fog, "enabled" | "vision" | "vision_radius">> & { ops?: FogOp[] };
+export type FogPatch = Partial<Pick<Fog, "enabled" | "vision" | "vision_radius">> & { ops?: FogOp[]; light?: Lighting };
 
 /** The DM's changes; the row is made the first time */
 export const saveFog = async (campaignId: number, mapId: number, patch: FogPatch) => {

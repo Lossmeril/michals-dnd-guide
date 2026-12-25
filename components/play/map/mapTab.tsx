@@ -28,8 +28,9 @@ import {
   FaPlus,
   FaTrash,
   FaXmark,
+  FaSun,
 } from "react-icons/fa6";
-import { GiFog, GiStoneWall } from "react-icons/gi";
+import { GiCampfire, GiCandleLight, GiFog, GiLanternFlame, GiStoneWall, GiTorch } from "react-icons/gi";
 import { twMerge } from "tailwind-merge";
 import { createClient } from "@/utils/supabase/client";
 import { joinLive } from "@/lib/liveChannel";
@@ -63,8 +64,10 @@ import {
 } from "@/lib/endpoints/maps";
 import { readCutoffs, readOpenings, readWalls, storeWalls, TOKEN_COLOURS, WEAPON_RANGES, type ReachView, type WeaponRange } from "@/lib/rules/maps";
 import { addFogOp, readFogOps, type FogOp } from "@/lib/rules/fog";
+import { isLightKind, LIGHT_KINDS, LIGHTS, MAX_LIGHTS, readLighting, SKIES, type LightKind, type Lighting, type MapLight } from "@/lib/rules/light";
 import { readShape, TEMPLATE_COLOURS, TEMPLATE_SHAPES, type Template } from "@/lib/rules/templates";
 import Modal from "@/components/ui/modal";
+import Segmented from "@/components/ui/segmented";
 import { useParty } from "../table/party";
 import { useScene, type SceneMember, type SceneToken } from "../table/scene";
 import { prepareImage } from "@/lib/hooks/useImageUpload";
@@ -76,9 +79,10 @@ import { useLiveMap } from "./liveMap";
 const SIZES = [0.5, 1, 2, 3, 4];
 
 /** The fog as the table uses it; none until the DM turns it on for this map */
-type FogState = { enabled: boolean; vision: boolean; vision_radius: number; ops: FogOp[] };
+type FogState = { enabled: boolean; vision: boolean; vision_radius: number; ops: FogOp[]; light: Lighting };
+const NO_LIGHTING = readLighting(null);
 const fogOf = (row: Fog | null): FogState | null =>
-  row && { enabled: row.enabled, vision: row.vision, vision_radius: row.vision_radius, ops: readFogOps(row.ops) };
+  row && { enabled: row.enabled, vision: row.vision, vision_radius: row.vision_radius, ops: readFogOps(row.ops), light: readLighting(row.light) };
 
 const toolButton =
   "inline-flex h-8 items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100";
@@ -132,6 +136,10 @@ const MapTab: React.FC<{
   const [paint, setPaint] = useState<"reveal" | "hide" | null>(null);
   const [brush, setBrush] = useState(2);
   const [seeThrough, setSeeThrough] = useState(true);
+  // Lighting: the DM's panel, the kind being laid, and the light chosen
+  const [lightPanel, setLightPanel] = useState(false);
+  const [laying, setLaying] = useState<LightKind | null>(null);
+  const [chosenLight, setChosenLight] = useState<number | null>(null);
   const fogSaving = useRef(0);
   const fogRef = useRef<FogState | null>(null);
   const canvas = useRef<CanvasApi>(null);
@@ -179,6 +187,7 @@ const MapTab: React.FC<{
     setMap(m);
     setSelected(null);
     setChosenTemplate(null);
+    setChosenLight(null);
     setTokens(tk);
     setTemplates(tp);
     fogRef.current = fogOf(fg);
@@ -189,7 +198,7 @@ const MapTab: React.FC<{
   const changeFog = (patch: Partial<FogState>) => {
     if (!map) return;
     const before = fogRef.current;
-    const next = { ...(before ?? { enabled: true, vision: false, vision_radius: 6, ops: [] }), ...patch };
+    const next = { ...(before ?? { enabled: !patch.light, vision: false, vision_radius: 6, ops: [], light: readLighting(null) }), ...patch };
     fogRef.current = next;
     setFog(next);
     fogSaving.current++;
@@ -368,13 +377,14 @@ const MapTab: React.FC<{
   const chosen = tokens.find((tk) => tk.id === selected) ?? null;
   const canMoveChosen = !!chosen && (isDm || moves === "all" || (moves === "own" && chosen.character_id !== null && mine.has(chosen.character_id)));
   const teleportOn = canMoveChosen && teleporting === chosen.id;
-  const waiting = teleportOn || !!placing;
+  const waiting = teleportOn || !!placing || !!laying;
   useEffect(() => {
     if (!waiting) return;
     const stop = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setTeleporting(null);
       setPlacing(null);
+      setLaying(null);
     };
     window.addEventListener("keydown", stop);
     return () => window.removeEventListener("keydown", stop);
@@ -520,6 +530,8 @@ const MapTab: React.FC<{
         // Hidden, it doesn't lift the fog for the players, so not for the DM either
         sight: tk.sight && !tk.hidden,
         hidden: tk.hidden,
+        // Hidden, its light would give it away; the players don't get it either
+        light: !tk.hidden && isLightKind(tk.light) ? tk.light : null,
         movable: isDm || moves === "all" || (moves === "own" && tk.character_id !== null && mine.has(tk.character_id)),
         // Someone else dragging it right now
         ...(live.tokens.has(tk.id) && { x: live.tokens.get(tk.id)!.x, y: live.tokens.get(tk.id)!.y, movedBy: live.tokens.get(tk.id)!.by, home: { x: tk.x, y: tk.y } }),
@@ -528,6 +540,22 @@ const MapTab: React.FC<{
   );
 
   const fogOn = !!fog?.enabled;
+  const lighting = fog?.light ?? NO_LIGHTING;
+  const canvasLight = useMemo(
+    () => (lighting.on ? { sky: lighting.sky, mist: lighting.mist * grid.size, night: lighting.night * grid.size, lights: lighting.lights } : null),
+    [lighting, grid.size],
+  );
+  const changeLight = (patch: Partial<Lighting>) => changeFog({ light: { ...(fogRef.current?.light ?? NO_LIGHTING), ...patch } });
+  const editLight = (id: number, patch: Partial<MapLight>) =>
+    changeLight({ lights: (fogRef.current?.light.lights ?? []).map((l) => (l.id === id ? { ...l, ...patch } : l)) });
+  const layLight = (kind: LightKind, x: number, y: number) => {
+    const lights = fogRef.current?.light.lights ?? [];
+    if (lights.length >= MAX_LIGHTS) return toast.error(t.light.tooMany(MAX_LIGHTS));
+    const id = Math.max(0, ...lights.map((l) => l.id)) + 1;
+    changeLight({ lights: [...lights, { id, kind, x, y, r: LIGHTS[kind].r, on: true }] });
+    setChosenLight(id);
+  };
+  const pickedLight = lighting.on ? (lighting.lights.find((l) => l.id === chosenLight) ?? null) : null;
   // The DM's stroke being painted, on the players' screens too
   const fogBase = fog?.ops;
   const fogOps = useMemo(() => (fogBase ? (live.strokes.length ? [...fogBase, ...live.strokes] : fogBase) : []), [fogBase, live.strokes]);
@@ -542,7 +570,7 @@ const MapTab: React.FC<{
     : null;
 
   return (
-    <div className="relative h-full w-full">
+    <div className="@container relative h-full w-full">
       {map ? (
         <MapCanvas
           mapKey={map.id}
@@ -566,15 +594,27 @@ const MapTab: React.FC<{
               ? undefined
               : (id) => {
                   setSelected(id);
+                  setChosenLight(null);
+                  // Its card would lie over the panel
+                  if (id !== null) setLightPanel(false);
                   setTeleporting(null);
                 }
           }
           fog={canvasFog}
+          light={canvasLight}
+          selectedLight={chosenLight}
+          onSelectLight={isDm ? (id) => { setChosenLight(id); setSelected(null); setTeleporting(null); } : undefined}
+          onMoveLight={(id, x, y) => editLight(id, { x, y })}
           tool={screen ? "view" : templating ? "template" : isDm && fogOn && paint ? paint : waiting ? "teleport" : "pan"}
-          teleportSize={placing ? placing.token.size : chosen?.size}
+          teleportSize={placing ? placing.token.size : laying ? 1 : chosen?.size}
           onTeleport={(x, y) => {
             if (placing) {
               lay(placing, x, y);
+              return;
+            }
+            // Stays on, to lay several
+            if (laying) {
+              layLight(laying, x, y);
               return;
             }
             setTeleporting(null);
@@ -604,20 +644,21 @@ const MapTab: React.FC<{
         )
       )}
 
-      {/* The DM's tools */}
+      {/* The DM's tools: icons alone where both toolbars wouldn't fit side by side, their names as tooltips */}
       {isDm && map && (
         <div className={twMerge("absolute top-3 left-3 flex flex-wrap gap-1", floating)}>
-          <button type="button" className={toolButton} onClick={() => setLibrary(true)}>
-            <FaBookOpen /> <span className="hidden sm:inline">{t.library}</span>
+          <button title={t.library} type="button" className={toolButton} onClick={() => setLibrary(true)}>
+            <FaBookOpen /> <span className="hidden @[88rem]:inline">{t.library}</span>
           </button>
           <button type="button" className={toolButton} onClick={() => setEditing(map)} title={t.editMap}>
-            <FaPen /> <span className="hidden sm:inline">{t.edit}</span>
+            <FaPen /> <span className="hidden @[88rem]:inline">{t.edit}</span>
           </button>
-          <button
+          <button title={t.addToken}
             type="button"
             className={twMerge(toolButton, (adding || placing) && "bg-zinc-800 text-zinc-100")}
             onClick={() => {
               setAdding(true);
+              setLaying(null);
               setPlacing(null);
               setFogPanel(false);
               setPaint(null);
@@ -625,27 +666,43 @@ const MapTab: React.FC<{
             }}
             aria-expanded={adding}
           >
-            <FaPlus /> <span className="hidden sm:inline">{t.addToken}</span>
+            <FaPlus /> <span className="hidden @[88rem]:inline">{t.addToken}</span>
           </button>
-          <button type="button" className={twMerge(toolButton, showWalls && "bg-zinc-800 text-amber-400")} aria-pressed={showWalls} onClick={() => setShowWalls(!showWalls)}>
-            <GiStoneWall /> <span className="hidden sm:inline">{t.showWalls}</span>
+          <button title={t.showWalls} type="button" className={twMerge(toolButton, showWalls && "bg-zinc-800 text-amber-400")} aria-pressed={showWalls} onClick={() => setShowWalls(!showWalls)}>
+            <GiStoneWall /> <span className="hidden @[88rem]:inline">{t.showWalls}</span>
           </button>
-          <button
+          <button title={t.fog.title}
             type="button"
             className={twMerge(toolButton, (fogPanel || fogOn) && "bg-zinc-800 text-zinc-100")}
             aria-expanded={fogPanel}
             onClick={() => {
               setFogPanel(!fogPanel);
+              setLightPanel(false);
+              setLaying(null);
               setPlacing(null);
               setTemplating(false);
               if (fogPanel) setPaint(null);
             }}
           >
-            <GiFog /> <span className="hidden sm:inline">{t.fog.title}</span>
+            <GiFog /> <span className="hidden @[88rem]:inline">{t.fog.title}</span>
+          </button>
+          <button title={t.light.title}
+            type="button"
+            className={twMerge(toolButton, lightPanel && "bg-zinc-800", lighting.on && "text-amber-300")}
+            aria-expanded={lightPanel}
+            onClick={() => {
+              setLightPanel(!lightPanel);
+              setLaying(null);
+              setFogPanel(false);
+              setPaint(null);
+              setTemplating(false);
+            }}
+          >
+            <GiTorch /> <span className="hidden @[88rem]:inline">{t.light.title}</span>
           </button>
           <label className={twMerge(toolButton, "relative cursor-pointer", moves !== "all" && "text-amber-300")} title={t.moves.title}>
             {moves === "none" ? <FaLock /> : moves === "own" ? <FaUserLock /> : <FaLockOpen />}
-            <span className="hidden sm:inline">{t.moves[moves]}</span>
+            <span className="hidden @[88rem]:inline">{t.moves[moves]}</span>
             <select
               value={moves}
               onChange={(e) => changeMoves(e.target.value as MapMoves)}
@@ -660,7 +717,7 @@ const MapTab: React.FC<{
             </select>
           </label>
           <a href={`/campaigns/${campaignId}/play/screen`} target="_blank" rel="noopener" className={twMerge(toolButton, "no-underline")} title={t.screen.hint}>
-            <FaDisplay /> <span className="hidden sm:inline">{t.screen.title}</span>
+            <FaDisplay /> <span className="hidden @[88rem]:inline">{t.screen.title}</span>
           </a>
           {/* The DM's alone: players never get this button */}
           {fogOn && (
@@ -671,7 +728,7 @@ const MapTab: React.FC<{
               onClick={() => setSeeThrough(!seeThrough)}
               title={t.fog.seeThroughHint}
             >
-              {seeThrough ? <FaEye /> : <FaEyeSlash />} <span className="hidden sm:inline">{t.fog.seeThrough}</span>
+              {seeThrough ? <FaEye /> : <FaEyeSlash />} <span className="hidden @[88rem]:inline">{t.fog.seeThrough}</span>
             </button>
           )}
         </div>
@@ -691,6 +748,37 @@ const MapTab: React.FC<{
             setPaint(null);
           }}
         />
+      )}
+
+      {isDm && map && lightPanel && (
+        <LightPanel
+          light={lighting}
+          laying={laying}
+          seesNothing={!fogOn || !fog?.vision}
+          onLay={(kind) => {
+            setTeleporting(null);
+            setPlacing(null);
+            setLaying(kind);
+          }}
+          onChange={changeLight}
+          onClose={() => {
+            setLightPanel(false);
+            setLaying(null);
+          }}
+        />
+      )}
+      {isDm && map && pickedLight && !lightPanel && !chosen && (
+        <div className={panelBox}>
+          <LightCard
+            light={pickedLight}
+            onChange={(patch) => editLight(pickedLight.id, patch)}
+            onRemove={() => {
+              changeLight({ lights: lighting.lights.filter((l) => l.id !== pickedLight.id) });
+              setChosenLight(null);
+            }}
+            onClose={() => setChosenLight(null)}
+          />
+        </div>
       )}
 
       {/* A new token, picked up: where it goes is the next click */}
@@ -746,6 +834,8 @@ const MapTab: React.FC<{
                 aria-pressed={templating}
                 onClick={() => {
                   setTemplating(!templating);
+                  setLightPanel(false);
+                  setLaying(null);
                   setReachPanel(false);
                   setPlacing(null);
                   setFogPanel(false);
@@ -887,6 +977,25 @@ const MapTab: React.FC<{
               aria-label={t.speed}
               className="h-8 w-16 rounded-lg border border-line bg-zinc-950 px-2 text-sm text-zinc-100"
             />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-zinc-300">
+            <span className="flex-1">
+              {t.light.carries}
+              {chosen.light && !lighting.on && <span className="block text-xs text-zinc-500">{t.light.offNow}</span>}
+            </span>
+            <select
+              value={chosen.light ?? ""}
+              onChange={(e) => change(chosen.id, { light: e.target.value || null })}
+              aria-label={t.light.carries}
+              className="h-8 rounded-lg border border-line bg-zinc-950 py-0 pr-7 pl-2 text-sm text-zinc-100"
+            >
+              <option value="">{t.light.nothing}</option>
+              {CARRIED.map((k) => (
+                <option key={k} value={k}>
+                  {t.light.kinds[k]}
+                </option>
+              ))}
+            </select>
           </label>
           <Toggle checked={chosen.hidden} onChange={(hidden) => change(chosen.id, { hidden })} label={t.hidden.title} hint={chosen.character_id ? t.hidden.hintCharacter : t.hidden.hint} />
           {chosen.kind !== "character" && (
@@ -1134,6 +1243,125 @@ const FogPanel: React.FC<{
               </div>
             )}
           </section>
+        </>
+      )}
+    </div>
+  );
+};
+
+const CARRIED = ["torch", "lantern"] as const;
+const LIGHT_ICONS = { candle: <GiCandleLight />, torch: <GiTorch />, lantern: <GiLanternFlame />, campfire: <GiCampfire />, outside: <FaSun /> };
+
+/** One light on the map: lit or out, how far it shines */
+const LightCard: React.FC<{ light: MapLight; onChange: (patch: Partial<MapLight>) => void; onRemove: () => void; onClose?: () => void }> = ({
+  light,
+  onChange,
+  onRemove,
+  onClose,
+}) => {
+  const t = useDict().play.map;
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <span className="text-base" style={{ color: LIGHTS[light.kind].color }} aria-hidden>
+          {LIGHT_ICONS[light.kind]}
+        </span>
+        <h3 className="text-sm font-semibold text-zinc-100">{t.light.kinds[light.kind]}</h3>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+            <FaXmark className="mx-auto" />
+          </button>
+        )}
+      </div>
+      <Toggle checked={light.on} onChange={(on) => onChange({ on })} label={t.light.lit} />
+      {light.kind === "outside" ? (
+        <p className="text-xs text-zinc-500">{t.light.fills}</p>
+      ) : (
+        <SquaresStepper label={t.light.shines} value={light.r} onChange={(r) => onChange({ r })} max={60} />
+      )}
+      <button type="button" onClick={onRemove} className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-red-300">
+        <FaTrash /> {t.light.remove}
+      </button>
+    </>
+  );
+};
+
+/** The DM's lighting: on or off, what's outside and its sky, night vision, and lights to lay */
+const LightPanel: React.FC<{
+  light: Lighting;
+  laying: LightKind | null;
+  /** Without the fog and the party's sight, the light is only for looks */
+  seesNothing: boolean;
+  onLay: (kind: LightKind | null) => void;
+  onChange: (patch: Partial<Lighting>) => void;
+  onClose: () => void;
+}> = ({ light, laying, seesNothing, onLay, onChange, onClose }) => {
+  const t = useDict().play.map;
+  const tl = t.light;
+  // Lighting or putting out everything leaves the sky alone
+  const flames = light.lights.filter((l) => l.kind !== "outside");
+  const lit = flames.filter((l) => l.on).length;
+  const setAll = (on: boolean) => onChange({ lights: light.lights.map((l) => (l.kind === "outside" ? l : { ...l, on })) });
+  const small = "h-8 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:bg-zinc-800";
+  return (
+    <div className="absolute top-16 left-3 flex max-h-[calc(100%-5rem)] w-80 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+      <div className="flex items-center">
+        <h3 className="text-sm font-semibold text-zinc-100">{tl.title}</h3>
+        <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
+          <FaXmark className="mx-auto" />
+        </button>
+      </div>
+      <Toggle checked={light.on} onChange={(on) => { onChange({ on }); if (!on) onLay(null); }} label={tl.on} hint={tl.onHint} />
+      {light.on && (
+        <>
+          {seesNothing && <p className="text-xs text-amber-300">{tl.needsSight}</p>}
+          <section className="flex flex-col gap-2">
+            <span className={sectionLabel}>{tl.outside}</span>
+            <Segmented tone="dark" className="flex" value={light.sky} options={SKIES.map((s) => ({ value: s, label: tl.skies[s] }))} onChange={(sky) => onChange({ sky })} />
+            <p className="text-xs text-zinc-500">{light.lights.some((l) => l.on && l.kind === "outside") ? tl.skyHints[light.sky] : tl.noAreas}</p>
+            {light.sky === "mist" && <SquaresStepper label={tl.mist} value={light.mist} onChange={(mist) => onChange({ mist })} max={60} />}
+            <button
+              type="button"
+              aria-pressed={laying === "outside"}
+              onClick={() => onLay(laying === "outside" ? null : "outside")}
+              className={twMerge(small, "flex items-center justify-center gap-2", laying === "outside" && "border-sky-400/60 text-sky-300")}
+            >
+              <FaSun style={{ color: LIGHTS.outside.color }} aria-hidden /> {tl.layOutside}
+            </button>
+            {laying === "outside" && <p className="text-xs text-sky-300">{tl.outsideHint}</p>}
+          </section>
+          <SquaresStepper label={tl.night} value={light.night} onChange={(night) => onChange({ night })} max={60} />
+          <section className="flex flex-col gap-2">
+            <span className={sectionLabel}>{tl.lay}</span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {LIGHT_KINDS.filter((k) => k !== "outside").map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={laying === k}
+                  onClick={() => onLay(laying === k ? null : k)}
+                  className={twMerge(small, "flex items-center gap-2 px-2.5", laying === k && "border-sky-400/60 text-sky-300")}
+                >
+                  <span className="text-base" style={{ color: LIGHTS[k].color }} aria-hidden>
+                    {LIGHT_ICONS[k]}
+                  </span>
+                  <span className="flex-1 text-left">{tl.kinds[k]}</span>
+                  <span className="font-normal text-zinc-500">{LIGHTS[k].r} m</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-zinc-500">{laying && laying !== "outside" ? tl.layHint : tl.hint}</p>
+          </section>
+          {flames.length > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={lit === flames.length} onClick={() => setAll(true)} className={small}>
+                {tl.allOn}
+              </button>
+              <button type="button" disabled={lit === 0} onClick={() => setAll(false)} className={small}>
+                {tl.allOff}
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>

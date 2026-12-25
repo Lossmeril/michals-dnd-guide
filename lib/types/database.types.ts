@@ -1167,6 +1167,7 @@ export type Database = {
       }
       map_fog: {
         Row: {
+          light: Json
           campaign_id: number
           enabled: boolean
           map_id: number
@@ -1176,6 +1177,7 @@ export type Database = {
           vision_radius: number
         }
         Insert: {
+          light?: Json
           campaign_id: number
           enabled?: boolean
           map_id: number
@@ -1185,6 +1187,7 @@ export type Database = {
           vision_radius?: number
         }
         Update: {
+          light?: Json
           campaign_id?: number
           enabled?: boolean
           map_id?: number
@@ -1218,6 +1221,7 @@ export type Database = {
       }
       map_tokens: {
         Row: {
+          light: string | null
           campaign_id: number
           character_id: number | null
           color: string
@@ -1235,6 +1239,7 @@ export type Database = {
           y: number
         }
         Insert: {
+          light?: string | null
           campaign_id: number
           character_id?: number | null
           color?: string
@@ -1252,6 +1257,7 @@ export type Database = {
           y: number
         }
         Update: {
+          light?: string | null
           campaign_id?: number
           character_id?: number | null
           color?: string

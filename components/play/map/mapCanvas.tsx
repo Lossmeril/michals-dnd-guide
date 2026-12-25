@@ -19,14 +19,16 @@
 // through it.
 
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import { FaDoorClosed, FaDoorOpen, FaEyeSlash } from "react-icons/fa6";
+import { FaDoorClosed, FaDoorOpen, FaEyeSlash, FaMoon, FaSmog, FaSun } from "react-icons/fa6";
 import { MdCurtains, MdCurtainsClosed } from "react-icons/md";
 import { twMerge } from "tailwind-merge";
 import { useDict } from "@/lib/i18n/client";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
 import { blockers, cutoffSides, distanceToWall, gridLines, reach, snapCorner, snapToken, snapToWall, squaresBetween, type Cutoff, type Grid, type Opening, type ReachView, type Wall } from "@/lib/rules/maps";
 import { inTemplate, shapeFromDrag, templatePath, templateTip, type Template, type TemplateShape } from "@/lib/rules/templates";
-import { addFogOp, extendStroke, FADE_SQUARES, fadeCurve, fadeFrom, isRevealed, OWN_SQUARES, ownClearness, sightFrom, sightPolygon, type Fade, type FogOp, type Sight } from "@/lib/rules/fog";
+import { addFogOp, extendStroke, FADE_SQUARES, fadeCurve, fadeFrom, inPolygon, isRevealed, OWN_SQUARES, ownClearness, sightFrom, sightPolygon, type Fade, type FogOp, type Sight } from "@/lib/rules/fog";
+import { fillFrom, isLit, LIGHTS, lampClearness, mistClearness, SKYLIGHT, type Lamp, type LightKind, type MapLight, type Sky } from "@/lib/rules/light";
+import { GiCampfire, GiCandleLight, GiLanternFlame, GiTorch } from "react-icons/gi";
 import type { LiveEvent } from "./liveMap";
 
 export type CanvasToken = {
@@ -47,6 +49,8 @@ export type CanvasToken = {
   sight?: boolean;
   /** Hidden from the players: faded, with a crossed eye, and never sent live */
   hidden?: boolean;
+  /** A light it carries */
+  light?: LightKind | null;
   /** Someone else is dragging it right now: their name, and where it stood before */
   movedBy?: string;
   home?: { x: number; y: number };
@@ -87,6 +91,25 @@ export type CanvasFog = {
   /** The brush's radius, in the picture's pixels */
   brush: number;
 };
+
+export type CanvasLight = {
+  sky: Sky;
+  /** How far anything outside is seen in mist, in the picture's pixels */
+  mist: number;
+  /** How far characters see without light, in the picture's pixels */
+  night: number;
+  lights: MapLight[];
+};
+
+const NO_LAMPS: Lamp[] = [];
+const MIST = "rgba(203,213,220,0.38)";
+/** Everything that's lit, for the fog: the lamps, the sky, and what's outside */
+type Lit = { lamps: Lamp[]; sky: Sky; outside: Outside | null; walls: Wall[] };
+/** What's outside, as a picture the size of the fog's */
+type Outside = { picture: HTMLCanvasElement; has: (x: number, y: number) => boolean };
+const LIGHT_ICONS = { candle: GiCandleLight, torch: GiTorch, lantern: GiLanternFlame, campfire: GiCampfire, outside: FaSun };
+const SKY_ICONS = { day: FaSun, night: FaMoon, mist: FaSmog };
+const DARKNESS = "rgba(6,9,26,0.62)";
 
 const NO_OPENINGS: Opening[] = [];
 const NO_CUTOFFS: Cutoff[] = [];
@@ -206,22 +229,116 @@ const paintStrokes = (ctx: CanvasRenderingContext2D, ops: FogOp[], scale: number
   }
 };
 
+/** Fills what a light reaches, each distance from it as `alpha` says */
+const fillLamp = (ctx: CanvasRenderingContext2D, l: Omit<Lamp, "color">, rgb: string, alpha: (d: number) => number) => {
+  if (l.poly.length < 6) return;
+  const gradient = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+  for (let i = 0; i <= FADE_STEPS; i++) gradient.addColorStop(i / FADE_STEPS, `rgba(${rgb},${alpha((l.r * i) / FADE_STEPS)})`);
+  ctx.fillStyle = gradient;
+  tracePolygon(ctx, l.poly);
+  ctx.fill();
+};
+
+/** Walls as lines `width` pixels thick on a canvas drawn at `scale` */
+const strokeWalls = (ctx: CanvasRenderingContext2D, walls: Wall[], scale: number, width: number) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.lineWidth = width;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (const w of walls) {
+    ctx.moveTo(w[0] * scale, w[1] * scale);
+    ctx.lineTo(w[2] * scale, w[3] * scale);
+  }
+  ctx.stroke();
+};
+/** The middle of a wall is never lit, or its lit far side would show as a bright line to someone on the near one */
+const WALL_CORE = 2.5;
+
+/** Everything open to the sky round the outside lights, up to the walls and round every corner. Slow (some 10 ms), so it's kept until a wall or a light changes */
+const findOutside = (starts: { x: number; y: number }[], barriers: Wall[], solid: Wall[], width: number, height: number): Outside | null => {
+  const scale = Math.min(1, FOG_RES / Math.max(width, height));
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+  const lines = newCanvas(w, h);
+  const spread = newCanvas(w, h);
+  if (!lines || !spread) return null;
+  // Thick enough to close the hairline gaps between walls
+  strokeWalls(lines, barriers, scale, 3);
+  const pixels = lines.getImageData(0, 0, w, h);
+  const open = fillFrom(starts.map((s) => ({ x: s.x * scale, y: s.y * scale })), (i) => pixels.data[i * 4 + 3] > 60, w, h);
+  for (let i = 0; i < open.length; i++) pixels.data[i * 4 + 3] = open[i] * 255;
+  lines.putImageData(pixels, 0, 0);
+  // A little wider, to reach the walls again and across the doorways, but never through a wall
+  for (const dx of [-2, 0, 2]) for (const dy of [-2, 0, 2]) spread.drawImage(lines.canvas, dx, dy);
+  spread.globalCompositeOperation = "destination-out";
+  strokeWalls(spread, solid, scale, WALL_CORE);
+  return {
+    picture: spread.canvas,
+    has: (x, y) => !!open[Math.min(h - 1, Math.max(0, Math.floor(y * scale))) * w + Math.min(w - 1, Math.max(0, Math.floor(x * scale)))],
+  };
+};
+
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
+
+/** The dark over the map, thinned out and warmed by each light; drawn again only when a light changes */
+const LightLayer: React.FC<{ width: number; height: number; lit: Lit }> = ({ width, height, lit: { lamps, sky, outside } }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const scale = Math.min(1, FOG_RES / Math.max(width, height));
+  const cw = Math.max(1, Math.round(width * scale));
+  const ch = Math.max(1, Math.round(height * scale));
+  useEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "copy";
+    ctx.fillStyle = DARKNESS;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    // Bright for the near half, then dimmer to the edge
+    ctx.globalCompositeOperation = "destination-out";
+    for (const l of lamps) fillLamp(ctx, l, "0,0,0", (d) => 1 - fadeCurve(d - l.r * 0.4, l.r * 0.6));
+    ctx.globalCompositeOperation = "source-over";
+    for (const l of lamps) fillLamp(ctx, l, rgbOf(l.color), (d) => 0.2 * (1 - fadeCurve(d, l.r)));
+    // Outside: clear by day, hazy in mist; at night as dark as anywhere
+    if (sky !== "night" && outside) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.drawImage(outside.picture, 0, 0, cw, ch);
+      const haze = sky === "mist" ? newCanvas(cw, ch) : null;
+      if (haze) {
+        haze.drawImage(outside.picture, 0, 0, cw, ch);
+        haze.globalCompositeOperation = "source-in";
+        haze.fillStyle = MIST;
+        haze.fillRect(0, 0, cw, ch);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.drawImage(haze.canvas, 0, 0);
+      }
+    }
+  }, [lamps, sky, outside, cw, ch, scale]);
+  return <canvas ref={ref} width={cw} height={ch} className="pointer-events-none absolute inset-0 h-full w-full" />;
+};
+
 /**
  * The fog over the map: solid, with reveal strokes and sight cut out, hide
  * strokes painted back. The strokes and the cutoffs' fades are kept as
- * pictures, so a moving token only costs its sight polygon.
+ * pictures, so a moving token only costs its sight polygon. In the dark
+ * (`light`), what's lit is one more picture, laid over everyone's sight.
  */
-const FogLayer: React.FC<{ width: number; height: number; ops: FogOp[]; sight: Sight[]; cutoffs: Cutoff[]; opacity: number }> = ({
+const FogLayer: React.FC<{ width: number; height: number; ops: FogOp[]; sight: Sight[]; cutoffs: Cutoff[]; light: Lit | null; square: number; opacity: number }> = ({
   width,
   height,
   ops,
   sight,
   cutoffs,
+  light,
+  square,
   opacity,
 }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<{ ctx: CanvasRenderingContext2D; ops: FogOp[] } | null>(null);
   const apart = useRef<CanvasRenderingContext2D | null>(null);
+  const hazy = useRef<CanvasRenderingContext2D | null>(null);
+  const lit = useRef<{ ctx: CanvasRenderingContext2D; light: Lit; square: number } | null>(null);
   const fades = useRef<{ cutoffs: Cutoff[]; made: Map<string, HTMLCanvasElement> } | null>(null);
   const scale = Math.min(1, FOG_RES / Math.max(width, height));
   const cw = Math.max(1, Math.round(width * scale));
@@ -241,14 +358,34 @@ const FogLayer: React.FC<{ width: number; height: number; ops: FogOp[]; sight: S
     ctx.drawImage(strokes.current!.ctx.canvas, 0, 0);
     ctx.globalCompositeOperation = "destination-out";
 
+    if (light && (!fits(lit.current?.ctx) || lit.current?.light !== light || lit.current.square !== square)) {
+      const l = fits(lit.current?.ctx) ? lit.current!.ctx : newCanvas(cw, ch);
+      if (!l) return;
+      l.setTransform(1, 0, 0, 1, 0, 0);
+      l.clearRect(0, 0, cw, ch);
+      l.setTransform(scale, 0, 0, scale, 0, 0);
+      for (const lamp of light.lamps) fillLamp(l, lamp, "0,0,0", (d) => lampClearness(d, lamp.r, square));
+      if (light.sky !== "night" && light.outside) {
+        // Lit by day; in mist it's up to how far away each viewer stands (below)
+        l.setTransform(1, 0, 0, 1, 0, 0);
+        l.globalCompositeOperation = light.sky === "day" ? "source-over" : "destination-out";
+        l.drawImage(light.outside.picture, 0, 0, cw, ch);
+        l.globalCompositeOperation = "source-over";
+      }
+      l.globalCompositeOperation = "destination-out";
+      strokeWalls(l, light.walls, scale, WALL_CORE);
+      l.globalCompositeOperation = "source-over";
+      lit.current = { ctx: l, light, square };
+    }
+
     // Everyone in the same cutoffs shares one fade: their sight is put together, faded once, then cut out
     const groups = new Map<string, Sight[]>();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.fillStyle = "black";
     for (const s of sight) {
       if (s.poly.length < 6) continue;
-      if (s.fade) {
-        const key = `${s.fade.key} ${s.fade.square}`;
+      if (s.fade || light) {
+        const key = s.fade ? `${s.fade.key} ${s.fade.square}` : "";
         groups.set(key, [...(groups.get(key) ?? []), s]);
         continue;
       }
@@ -260,11 +397,11 @@ const FogLayer: React.FC<{ width: number; height: number; ops: FogOp[]; sight: S
       const made = fades.current.made;
       const id = `${key} ${cw}×${ch}`;
       let fade = made.get(id);
-      if (!fade) {
+      if (!fade && group[0].fade) {
         const fresh = newCanvas(cw, ch);
         if (!fresh) break;
         fresh.setTransform(scale, 0, 0, scale, 0, 0);
-        drawFade(fresh, group[0].fade!, width, height);
+        drawFade(fresh, group[0].fade, width, height);
         made.set(id, (fade = fresh.canvas));
       }
       if (!fits(apart.current)) apart.current = newCanvas(cw, ch);
@@ -279,9 +416,40 @@ const FogLayer: React.FC<{ width: number; height: number; ops: FogOp[]; sight: S
         tracePolygon(a, s.poly);
         a.fill();
       }
-      a.setTransform(1, 0, 0, 1, 0, 0);
-      a.globalCompositeOperation = "destination-in";
-      a.drawImage(fade, 0, 0);
+      if (light) {
+        // Only what's lit, and round each viewer what they make out in the dark
+        a.setTransform(1, 0, 0, 1, 0, 0);
+        a.globalCompositeOperation = "destination-in";
+        a.drawImage(lit.current!.ctx.canvas, 0, 0);
+        a.setTransform(scale, 0, 0, scale, 0, 0);
+        a.globalCompositeOperation = "source-over";
+        for (const s of group) {
+          if (!s.night || s.night.length < 6) continue;
+          tracePolygon(a, s.night);
+          a.fill();
+        }
+        if (light.sky === "mist" && light.outside) {
+          if (!fits(hazy.current)) hazy.current = newCanvas(cw, ch);
+          const m = hazy.current;
+          if (m) {
+            m.setTransform(1, 0, 0, 1, 0, 0);
+            m.globalCompositeOperation = "source-over";
+            m.clearRect(0, 0, cw, ch);
+            m.setTransform(scale, 0, 0, scale, 0, 0);
+            for (const s of group) if (s.mist) fillLamp(m, s.mist, "0,0,0", (d) => mistClearness(d, s.mist!.r, square));
+            m.setTransform(1, 0, 0, 1, 0, 0);
+            m.globalCompositeOperation = "destination-in";
+            m.drawImage(light.outside.picture, 0, 0, cw, ch);
+            a.setTransform(1, 0, 0, 1, 0, 0);
+            a.drawImage(m.canvas, 0, 0);
+          }
+        }
+      }
+      if (fade) {
+        a.setTransform(1, 0, 0, 1, 0, 0);
+        a.globalCompositeOperation = "destination-in";
+        a.drawImage(fade, 0, 0);
+      }
       a.setTransform(scale, 0, 0, scale, 0, 0);
       a.globalCompositeOperation = "source-over";
       for (const s of group) drawOwn(a, s, width, height);
@@ -289,7 +457,7 @@ const FogLayer: React.FC<{ width: number; height: number; ops: FogOp[]; sight: S
       ctx.drawImage(a.canvas, 0, 0);
     }
     ctx.globalCompositeOperation = "source-over";
-  }, [ops, sight, cutoffs, cw, ch, scale, width, height]);
+  }, [ops, sight, cutoffs, light, square, cw, ch, scale, width, height]);
   return (
     <canvas
       ref={ref}
@@ -347,6 +515,12 @@ const MapCanvas: React.FC<{
   onAddWall?: (wall: Wall) => void;
   onEraseWall?: (index: number) => void;
   fog?: CanvasFog | null;
+  /** Lighting; null when it's off */
+  light?: CanvasLight | null;
+  /** The DM's icons on the lights: a click chooses one, a drag moves it */
+  selectedLight?: number | null;
+  onSelectLight?: (id: number) => void;
+  onMoveLight?: (id: number, x: number, y: number) => void;
   onPaint?: (op: FogOp) => void;
   /** What's drawn round the chosen token: walking, running, throwing or shooting */
   show?: ReachView | null;
@@ -389,6 +563,10 @@ const MapCanvas: React.FC<{
   onAddWall,
   onEraseWall,
   fog,
+  light = null,
+  selectedLight = null,
+  onSelectLight,
+  onMoveLight,
   onPaint,
   show = null,
   templates = [],
@@ -461,7 +639,9 @@ const MapCanvas: React.FC<{
   const [outline, setOutline] = useState<number[]>([]);
   const [tdrag, setTdrag] = useState<{ id: number; mode: "move" | "tip"; t: Template; dx: number; dy: number; changed: boolean } | null>(null);
   const g = grid.size;
-  const t = useDict().play.map.openings;
+  const dict = useDict().play.map;
+  const t = dict.openings;
+  const lightNames = dict.light.kinds;
   const block = useMemo(() => blockers(walls, openings, cutoffs), [walls, openings, cutoffs]);
   // Laying walls, doors or windows from point to point
   const laying = tool === "wall" || tool === "door" || tool === "window";
@@ -507,21 +687,97 @@ const MapCanvas: React.FC<{
   const dragY = dragging?.y;
   const dragId = dragging?.id;
   const sightRadius = fog?.sight ?? null;
+  const dark = !!light;
+  const sky = light?.sky ?? "day";
+  const night = dark ? light.night : null;
+  // A light being dragged by the DM
+  const [ldrag, setLdrag] = useState<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  // What each light reaches: those standing on the map, and those carried. Kept until one of them changes
+  const spots = light?.lights;
+  const carried = tokens
+    .filter((t) => t.light)
+    .map((t) => (t.id === dragId ? { x: dragX!, y: dragY!, kind: t.light! } : { x: t.x, y: t.y, kind: t.light! }));
+  const carriedKey = JSON.stringify(carried);
+  const flames = useMemo((): Lamp[] => {
+    if (!dark || !spots) return NO_LAMPS;
+    const lamp = (x: number, y: number, squares: number, kind: LightKind): Lamp => ({
+      x,
+      y,
+      r: squares * g,
+      color: LIGHTS[kind].color,
+      poly: sightFrom(x, y, squares * g, block.sight),
+    });
+    return [
+      ...spots.filter((l) => l.on && l.kind !== "outside").map((l) => (l.id === ldrag?.id ? lamp(ldrag.x, ldrag.y, l.r, l.kind) : lamp(l.x, l.y, l.r, l.kind))),
+      // From the text, so the list is the same one until a carried light moves
+      ...(JSON.parse(carriedKey) as typeof carried).map((c) => lamp(c.x, c.y, LIGHTS[c.kind].r, c.kind)),
+    ];
+  }, [dark, spots, carriedKey, ldrag, g, block.sight]);
+  // The outside lights, as text so that nothing else that changes finds the outside anew
+  const sunsKey = JSON.stringify(
+    dark ? (spots ?? []).filter((l) => l.on && l.kind === "outside").map((l) => (l.id === ldrag?.id ? { x: ldrag.x, y: ldrag.y } : { x: l.x, y: l.y })) : [],
+  );
+  const outside = useMemo(() => {
+    const suns = JSON.parse(sunsKey) as { x: number; y: number }[];
+    // Doors and windows count even when open, or the house would be outside too
+    return suns.length ? findOutside(suns, [...walls, ...openings.map((o) => o.line), ...cutoffs.flatMap(cutoffSides)], block.sight, width, height) : null;
+  }, [sunsKey, walls, openings, cutoffs, block.sight, width, height]);
+  // The sky shining in through every open door and window between outside and inside
+  const skylight = useMemo((): Lamp[] => {
+    const shine = SKYLIGHT[sky];
+    if (!outside || !shine) return NO_LAMPS;
+    const r = shine.r * g;
+    return openings
+      .filter((o) => o.open)
+      .flatMap(({ line: [x1, y1, x2, y2] }) => {
+        const length = Math.hypot(x2 - x1, y2 - y1) || 1;
+        const nx = (-(y2 - y1) / length) * g * 0.4;
+        const ny = ((x2 - x1) / length) * g * 0.4;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        const one = outside.has(mx + nx, my + ny);
+        if (one === outside.has(mx - nx, my - ny)) return [];
+        const side = one ? -0.1 : 0.1;
+        // A wide gate shines along its whole width, not only from the middle
+        const n = Math.min(6, Math.max(1, Math.round(length / (2 * g))));
+        return Array.from({ length: n }, (_, i): Lamp => {
+          const at = (i + 0.5) / n;
+          const x = x1 + (x2 - x1) * at + nx * side;
+          const y = y1 + (y2 - y1) * at + ny * side;
+          return { x, y, r, color: shine.color, poly: sightFrom(x, y, r, block.sight) };
+        });
+      });
+  }, [outside, sky, openings, block.sight, g]);
+  const lamps = useMemo(() => (skylight.length ? [...flames, ...skylight] : flames), [flames, skylight]);
+  const mist = sky === "mist" && outside && light ? light.mist : null;
+  const allLit = useMemo((): Lit | null => (dark ? { lamps, sky, outside, walls: block.sight } : null), [dark, lamps, sky, outside, block.sight]);
+  const lit = dark
+    ? (x: number, y: number, viewer: Sight) => {
+        if (sky !== "night" && outside?.has(x, y)) {
+          const m = viewer.mist;
+          return sky === "day" || (!!m && inPolygon(x, y, m.poly) && mistClearness(Math.hypot(x - m.x, y - m.y), m.r, g) >= 0.5);
+        }
+        return isLit(x, y, lamps, g);
+      }
+    : undefined;
+
   const sight = useMemo(
     () =>
       sightRadius
         ? tokens
             .filter((t) => t.character || t.sight)
             .map((t) => (t.id === dragId && dragX !== undefined && dragY !== undefined ? { ...t, x: dragX, y: dragY } : t))
-            .map((t): Sight => ({ poly: sightFrom(t.x, t.y, sightRadius, block.sight), fade: fadeFrom(t.x, t.y, sightRadius, cutoffs, g) }))
+            .map((t): Sight => ({
+              ...(mist && { mist: { x: t.x, y: t.y, r: Math.min(mist, sightRadius), poly: sightFrom(t.x, t.y, Math.min(mist, sightRadius), block.sight) } }),
+              poly: sightFrom(t.x, t.y, sightRadius, block.sight), fade: fadeFrom(t.x, t.y, sightRadius, cutoffs, g), ...(night && { night: sightFrom(t.x, t.y, Math.min(night, sightRadius), block.sight) }) }))
         : [],
-    [sightRadius, tokens, block.sight, cutoffs, g, dragId, dragX, dragY],
+    [sightRadius, night, mist, tokens, block.sight, cutoffs, g, dragId, dragX, dragY],
   );
   const baseOps = fog?.ops;
   const fogOps = useMemo(() => (baseOps ? (stroke ? addFogOp(baseOps, stroke) : baseOps) : []), [baseOps, stroke]);
 
   /** Whether a point is out of the fog for the players (always, with no fog) */
-  const inSight = (x: number, y: number) => !fog || isRevealed(x, y, fogOps, sight);
+  const inSight = (x: number, y: number) => !fog || isRevealed(x, y, fogOps, sight, lit);
   const draftColour = draft?.color ?? "#ffffff";
 
   // The chosen token's reach: walking, and running (twice as far); from where it stood before a drag.
@@ -808,7 +1064,7 @@ const MapCanvas: React.FC<{
   // Creatures in the fog are hidden from players; the party's own tokens never are
   const visibleTokens =
     fog?.hideTokens && fog.opacity >= 1
-      ? tokens.filter((t) => t.character || t.sight || isRevealed(t.x, t.y, fogOps, sight))
+      ? tokens.filter((t) => t.character || t.sight || isRevealed(t.x, t.y, fogOps, sight, lit))
       : tokens;
   const lineWidth = 1;
 
@@ -936,7 +1192,8 @@ const MapCanvas: React.FC<{
             </>
           )}
         </svg>
-        {fog && <FogLayer width={width} height={height} ops={fogOps} sight={sight} cutoffs={cutoffs} opacity={fog.opacity} />}
+        {allLit && <LightLayer width={width} height={height} lit={allLit} />}
+        {fog && <FogLayer width={width} height={height} ops={fogOps} sight={sight} cutoffs={cutoffs} light={allLit} square={g} opacity={fog.opacity} />}
         {tool === "teleport" && hover && (
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 overflow-visible">
             <circle
@@ -1057,6 +1314,58 @@ const MapCanvas: React.FC<{
                 }}
               >
                 <OpeningIcon opening={o} />
+              </button>
+            );
+          })}
+        {onSelectLight &&
+          spots?.map((l) => {
+            const at = ldrag?.id === l.id ? ldrag : l;
+            const size = Math.max(g * 0.55, 18 / view.z);
+            const Icon = l.kind === "outside" ? SKY_ICONS[sky] : LIGHT_ICONS[l.kind];
+            const place = (e: React.PointerEvent) => {
+              const p = toMap(e.clientX, e.clientY);
+              return e.altKey ? p : snapToken(p.x, p.y, 1, grid);
+            };
+            return (
+              <button
+                key={`light-${l.id}`}
+                type="button"
+                title={lightNames[l.kind]}
+                aria-label={lightNames[l.kind]}
+                onPointerDown={(e) => {
+                  if (tool !== "pan" || e.button !== 0) return;
+                  e.stopPropagation();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setLdrag({ id: l.id, x: l.x, y: l.y, moved: false });
+                }}
+                onPointerMove={(e) => {
+                  if (ldrag?.id !== l.id) return;
+                  const p = place(e);
+                  if (p.x !== ldrag.x || p.y !== ldrag.y) setLdrag({ id: l.id, ...p, moved: true });
+                }}
+                onPointerUp={(e) => {
+                  if (ldrag?.id !== l.id) return;
+                  e.stopPropagation();
+                  if (ldrag.moved) onMoveLight?.(l.id, ldrag.x, ldrag.y);
+                  onSelectLight(l.id);
+                  setLdrag(null);
+                }}
+                onPointerCancel={() => setLdrag(null)}
+                className={twMerge(
+                  "absolute flex items-center justify-center rounded-full border border-black/50 bg-zinc-900/80 p-0 hover:bg-zinc-800",
+                  tool === "pan" ? "cursor-grab active:cursor-grabbing" : "pointer-events-none",
+                  !l.on && "opacity-60 grayscale",
+                )}
+                style={{
+                  left: at.x - size / 2,
+                  top: at.y - size / 2,
+                  width: size,
+                  height: size,
+                  color: LIGHTS[l.kind].color,
+                  outline: selectedLight === l.id ? `${size * 0.08}px solid white` : undefined,
+                }}
+              >
+                <Icon className="h-[70%] w-[70%]" aria-hidden />
               </button>
             );
           })}

@@ -125,8 +125,8 @@ const nearStroke = (x: number, y: number, r: number, p: number[]) => {
  * Close to a side, the viewer's own surroundings stay clear (`own`).
  */
 export type Fade = { key: string; inside: Cutoff[]; outside: Cutoff[]; sides: Wall[]; square: number; own: { x: number; y: number } | null };
-/** What one token sees: its polygon, and its fade when a cutoff is near */
-export type Sight = { poly: number[]; fade: Fade | null };
+/** What one token sees: its polygon, its fade when a cutoff is near, and with lighting (lib/rules/light.ts) what it sees without light, and outside in mist */
+export type Sight = { poly: number[]; fade: Fade | null; night?: number[]; mist?: { x: number; y: number; r: number; poly: number[] } };
 
 /** Squares over which sight fades into a cutoff */
 export const FADE_SQUARES = 2;
@@ -175,8 +175,9 @@ export const clearness = (x: number, y: number, fade: Fade | null) => {
 };
 
 /** Is a point out of the fog: painted open (the last stroke over it wins), or in someone's sight and not mostly faded */
-export const isRevealed = (x: number, y: number, ops: FogOp[], sight: Sight[]) => {
-  if (sight.some((s) => inPolygon(x, y, s.poly) && clearness(x, y, s.fade) >= 0.5)) return true;
+export const isRevealed = (x: number, y: number, ops: FogOp[], sight: Sight[], lit?: (x: number, y: number, viewer: Sight) => boolean) => {
+  const sees = (s: Sight) => (inPolygon(x, y, s.poly) && (!lit || lit(x, y, s))) || (!!s.night && inPolygon(x, y, s.night));
+  if (sight.some((s) => sees(s) && clearness(x, y, s.fade) >= 0.5)) return true;
   let open = false;
   for (const op of ops) {
     if (op.m === "all") open = true;
