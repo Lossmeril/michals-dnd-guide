@@ -10,6 +10,10 @@
 // newest), repeats it while the drag lasts so it doesn't go stale, and ends
 // with the final place. A preview nobody refreshes (a dropped connection)
 // disappears after STALE_MS, and the thing goes back to its saved place.
+//
+// The DM's table also says what they have chosen (the focus: a token, its
+// reach, a template), for the table screen to show. It's sent on every change
+// and whenever a screen asks (when it connects), so it needs no repeating.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
@@ -34,6 +38,9 @@ export type LiveEvent =
   | { kind: "stroke"; op: FogOp }
   | { kind: "stroke-end"; op: FogOp };
 
+/** What the DM has chosen on their map; the table screen highlights the same */
+export type Focus = { token: number | null; reach: boolean; template: number | null };
+
 type Entry<T> = { value: T; until: number; map: number | null };
 type Msg = { event: "token" | "template" | "stroke"; key: string; payload: Record<string, unknown> };
 
@@ -48,7 +55,13 @@ const prune = <T,>(m: Map<string, Entry<T>>, now: number) => {
   return changed;
 };
 
-export const useLiveMap = (campaignId: number, mapId: number | null, myName: string) => {
+export const useLiveMap = (
+  campaignId: number,
+  mapId: number | null,
+  myName: string,
+  /** `focus`: the DM's own choice, to send. `follow`: a table screen, which shows the DM's */
+  { focus = null, follow = false }: { focus?: Focus | null; follow?: boolean } = {},
+) => {
   const [sender] = useState(() => crypto.randomUUID());
   const channel = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
   const mapRef = useRef(mapId);
@@ -75,6 +88,25 @@ export const useLiveMap = (campaignId: number, mapId: number | null, myName: str
       }),
     [],
   );
+
+  // The DM's focus: theirs to send, or the one a screen follows
+  const [followed, setFollowed] = useState<(Focus & { map: number | null }) | null>(null);
+  const focusRef = useRef<Focus | null>(null);
+  // "Nothing chosen" is only worth saying after something was: an idle second
+  // table of the DM's mustn't clear what the first one shows
+  const saidSome = useRef(false);
+  const sendFocus = (f: Focus) => {
+    const some = f.token !== null || f.template !== null;
+    if (!channel.current || (!some && !saidSome.current)) return;
+    saidSome.current = some;
+    channel.current.send({ type: "broadcast", event: "focus", payload: { ...f, map: mapRef.current } });
+  };
+  const sends = focus !== null;
+  const { token: focusToken = null, reach: focusReach = false, template: focusTemplate = null } = focus ?? {};
+  useEffect(() => {
+    focusRef.current = sends ? { token: focusToken, reach: focusReach, template: focusTemplate } : null;
+    if (focusRef.current) sendFocus(focusRef.current);
+  }, [sends, focusToken, focusReach, focusTemplate, mapId]);
 
   // What I'm sending: the newest message per key, and the ones still going on
   const pending = useRef(new Map<string, Msg>());
@@ -138,8 +170,21 @@ export const useLiveMap = (campaignId: number, mapId: number | null, myName: str
           strokes.current.set(p.key, { value: p.op, until: fresh(p.end), map: at(p) });
           bump();
         })
-        .subscribe();
+        .on("broadcast", { event: "focus" }, ({ payload: p }) => {
+          if (follow) setFollowed({ token: p.token ?? null, reach: !!p.reach, template: p.template ?? null, map: at(p) });
+        })
+        .on("broadcast", { event: "ask-focus" }, () => {
+          if (focusRef.current) sendFocus(focusRef.current);
+        });
       channel.current = ch;
+      ch.subscribe((status) => {
+        if (status !== "SUBSCRIBED") return;
+        if (follow) {
+          // What it showed before a lost connection may be over; the DM's table answers if not
+          setFollowed(null);
+          channel.current?.send({ type: "broadcast", event: "ask-focus", payload: {} });
+        } else if (focusRef.current) sendFocus(focusRef.current);
+      });
     });
 
     const tick = setInterval(() => {
@@ -154,16 +199,24 @@ export const useLiveMap = (campaignId: number, mapId: number | null, myName: str
       });
     }, KEEPALIVE_MS / 2);
 
+    // Leaving the table, or closing its tab, takes the highlight off the screen
+    const clearFocus = () => {
+      if (focusRef.current) sendFocus({ token: null, reach: false, template: null });
+    };
+    window.addEventListener("pagehide", clearFocus);
+
     const pendingTimers = timers.current;
     return () => {
       live = false;
       clearInterval(tick);
       pendingTimers.forEach(clearTimeout);
       pendingTimers.clear();
+      window.removeEventListener("pagehide", clearFocus);
+      clearFocus();
       if (ch) supabase.removeChannel(ch);
       channel.current = null;
     };
-  }, [campaignId, bump]);
+  }, [campaignId, bump, follow]);
 
   /** Sends what the canvas reports; secret templates and creatures in the fog stay unsent */
   const send = (e: LiveEvent) => {
@@ -221,5 +274,5 @@ export const useLiveMap = (campaignId: number, mapId: number | null, myName: str
     [snap, mapId],
   );
 
-  return { ...view, send, settled };
+  return { ...view, focus: followed && followed.map === mapId ? followed : null, send, settled };
 };

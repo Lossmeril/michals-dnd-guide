@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import {
   FaBookOpen,
   FaCompress,
+  FaDisplay,
   FaLock,
   FaLockOpen,
   FaShapes,
@@ -78,7 +79,13 @@ const toolButton =
   "inline-flex h-8 items-center gap-1.5 rounded-lg bg-transparent px-2.5 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100";
 const floating = "rounded-xl border border-line bg-zinc-900/90 p-1 shadow-lg";
 
-const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, isDm }) => {
+const MapTab: React.FC<{
+  campaignId: number;
+  isDm: boolean;
+  /** The table screen: what the players see plus what the DM has chosen, and nothing on it can be changed */
+  screen?: boolean;
+}> = ({ campaignId, isDm: dm, screen = false }) => {
+  const isDm = dm && !screen;
   const dict = useDict();
   const t = dict.play.map;
   const party = useParty();
@@ -116,20 +123,34 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
   const mapRef = useRef<MapRow | null>(null);
   const moving = useRef(new Set<number>());
   // Others' tokens, templates and fog strokes in motion; mine sent as I drag
-  const live = useLiveMap(campaignId, map?.id ?? null, myName || (isDm ? t.live.dm : t.live.someone));
+  const live = useLiveMap(campaignId, map?.id ?? null, myName || (isDm ? t.live.dm : t.live.someone), {
+    follow: screen,
+    // A secret template stays the DM's own
+    focus: isDm
+      ? { token: selected, reach: showReach, template: templates.some((tp) => tp.id === chosenTemplate && !tp.secret) ? chosenTemplate : null }
+      : null,
+  });
   const settled = live.settled;
 
   const failed = (e: unknown) => toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
 
-  /** Shows a map (or none) and reads its tokens */
+  /** Shows a map (or none), once its tokens and fog are read: never the bare map before its fog */
   const load = async (m: MapRow | null) => {
+    const before = mapRef.current;
     mapRef.current = m;
+    let read: [Token[], Fog | null, TemplateRow[]] = [[], null, []];
+    try {
+      if (m) read = await Promise.all([fetchTokens(campaignId, m.id), fetchFog(campaignId, m.id), fetchTemplates(campaignId, m.id)]);
+    } catch (e) {
+      if (mapRef.current === m) mapRef.current = before;
+      throw e;
+    }
+    // Another map was shown meanwhile
+    if (mapRef.current?.id !== m?.id) return;
+    const [tk, fg, tp] = read;
     setMap(m);
     setSelected(null);
     setChosenTemplate(null);
-    const [tk, fg, tp] = m
-      ? await Promise.all([fetchTokens(campaignId, m.id), fetchFog(campaignId, m.id), fetchTemplates(campaignId, m.id)])
-      : [[], null, []];
     setTokens(tk);
     setTemplates(tp);
     fogRef.current = fogOf(fg);
@@ -177,6 +198,16 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
       })
       .catch((e) => live && toast.error(e instanceof Error ? `${t.loadFailed} ${e.message}` : t.loadFailed))
       .finally(() => live && setLoaded(true));
+
+    // A screen left on for hours sleeps or loses its connection: read everything again when it's back
+    const refresh = () => {
+      if (!live || document.visibilityState !== "visible") return;
+      fetchShownMap(campaignId)
+        .then((shown) => (live ? load(shown.map) : undefined))
+        .catch(() => {});
+    };
+    if (screen) document.addEventListener("visibilitychange", refresh);
+    let joined = false;
 
     const channel = createClient()
       .channel(`map-${campaignId}`)
@@ -231,9 +262,14 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
         fogRef.current = fogOf(row);
         setFog(fogRef.current);
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status !== "SUBSCRIBED") return;
+        if (screen && joined) refresh();
+        joined = true;
+      });
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", refresh);
       createClient().removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per campaign
@@ -366,27 +402,29 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
   };
   const canvasTemplates: CanvasTemplate[] = useMemo(
     () => [
-      ...templates.map((tp) => ({
-        id: tp.id,
-        shape: readShape(tp.shape),
-        x: tp.x,
-        y: tp.y,
-        angle: tp.angle,
-        size: tp.size,
-        width: tp.width,
-        color: tp.color,
-        label: tp.label,
-        secret: tp.secret,
-        editable: isDm || tp.owner === me,
-        // Someone else turning it right now: shown where they have it
-        ...live.templates.find((l) => l.id === tp.id)?.t,
-      })),
+      ...templates
+        .filter((tp) => !screen || !tp.secret)
+        .map((tp) => ({
+          id: tp.id,
+          shape: readShape(tp.shape),
+          x: tp.x,
+          y: tp.y,
+          angle: tp.angle,
+          size: tp.size,
+          width: tp.width,
+          color: tp.color,
+          label: tp.label,
+          secret: tp.secret,
+          editable: !screen && (isDm || tp.owner === me),
+          // Someone else turning it right now: shown where they have it
+          ...live.templates.find((l) => l.id === tp.id)?.t,
+        })),
       // Templates others are drawing
       ...live.templates
         .filter((l) => l.id === null)
         .map((l, i) => ({ ...l.t, id: -1000 - i, color: l.color, label: l.by, editable: false, ghost: true })),
     ],
-    [templates, isDm, me, live.templates],
+    [templates, isDm, me, live.templates, screen],
   );
   const pickedTemplate = templates.find((x) => x.id === chosenTemplate) ?? null;
 
@@ -408,7 +446,7 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
         sight: tk.sight,
         movable: isDm || moves === "all" || (moves === "own" && tk.character_id !== null && mine.has(tk.character_id)),
         // Someone else dragging it right now
-        ...(live.tokens.has(tk.id) && { x: live.tokens.get(tk.id)!.x, y: live.tokens.get(tk.id)!.y, movedBy: live.tokens.get(tk.id)!.by }),
+        ...(live.tokens.has(tk.id) && { x: live.tokens.get(tk.id)!.x, y: live.tokens.get(tk.id)!.y, movedBy: live.tokens.get(tk.id)!.by, home: { x: tk.x, y: tk.y } }),
       })),
     [tokens, isDm, moves, mine, live.tokens],
   );
@@ -443,25 +481,25 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
           tokens={canvasTokens}
           canMove={false}
           onMove={move}
-          selected={selected}
-          onSelect={setSelected}
+          selected={screen ? (live.focus?.token ?? null) : selected}
+          onSelect={screen ? undefined : setSelected}
           fog={canvasFog}
-          tool={templating ? "template" : isDm && fogOn && paint ? paint : "pan"}
+          tool={screen ? "view" : templating ? "template" : isDm && fogOn && paint ? paint : "pan"}
           onPaint={(op) => changeFog({ ops: addFogOp(fogRef.current?.ops ?? [], op) })}
-          showReach={showReach}
+          showReach={screen ? !!live.focus?.reach : showReach}
           templates={canvasTemplates}
-          selectedTemplate={chosenTemplate}
-          onSelectTemplate={setChosenTemplate}
+          selectedTemplate={screen ? (live.focus?.template ?? null) : chosenTemplate}
+          onSelectTemplate={screen ? undefined : setChosenTemplate}
           onTemplateChange={editTemplate}
           draft={templating ? draft : null}
           draftSecret={isDm && secretDraft}
           onTemplate={layTemplate}
-          onLive={live.send}
+          onLive={screen ? undefined : live.send}
         />
       ) : (
         loaded && (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <p className="max-w-sm text-sm text-zinc-400">{isDm ? t.noneDm : t.none}</p>
+            <p className="max-w-sm text-sm text-zinc-400">{isDm ? t.noneDm : screen ? t.screen.none : t.none}</p>
             {isDm && (
               <button type="button" onClick={() => setLibrary(true)} className="inline-flex h-9 items-center gap-2 rounded-lg bg-dnd-red px-4 text-sm font-semibold text-white hover:bg-dnd-red-dark">
                 <FaBookOpen /> {t.library}
@@ -525,6 +563,9 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
               ))}
             </select>
           </label>
+          <a href={`/campaigns/${campaignId}/play/screen`} target="_blank" rel="noopener" className={twMerge(toolButton, "no-underline")} title={t.screen.hint}>
+            <FaDisplay /> <span className="hidden sm:inline">{t.screen.title}</span>
+          </a>
           {/* The DM's alone: players never get this button */}
           {fogOn && (
             <button
@@ -573,36 +614,40 @@ const MapTab: React.FC<{ campaignId: number; isDm: boolean }> = ({ campaignId, i
 
       {/* Templates and reach, and zoom, for everyone */}
       {map && (
-        <div className={twMerge("absolute top-3 right-3 flex gap-1", floating)}>
-          {!isDm && moves !== "all" && (
+        <div className={twMerge("absolute top-3 right-3 flex gap-1", floating, screen && "opacity-30 transition-opacity focus-within:opacity-100 hover:opacity-100")}>
+          {!screen && !isDm && moves !== "all" && (
             <span className={twMerge(toolButton, "cursor-default text-amber-300 hover:bg-transparent hover:text-amber-300")} title={t.moves[moves]}>
               {moves === "none" ? <FaLock /> : <FaUserLock />}
               <span className="hidden lg:inline">{t.moves.playerNotice[moves]}</span>
             </span>
           )}
-          <button
-            type="button"
-            className={twMerge(toolButton, templating && "bg-zinc-800 text-orange-300")}
-            aria-pressed={templating}
-            onClick={() => {
-              setTemplating(!templating);
-              setAdding(false);
-              setFogPanel(false);
-              setPaint(null);
-            }}
-            title={t.templates.title}
-          >
-            <FaShapes /> <span className="hidden sm:inline">{t.templates.title}</span>
-          </button>
-          <button
-            type="button"
-            className={twMerge(toolButton, showReach && "text-sky-300")}
-            aria-pressed={showReach}
-            onClick={() => setShowReach(!showReach)}
-            title={t.reach.hint}
-          >
-            <FaPersonWalking /> <span className="hidden sm:inline">{t.reach.title}</span>
-          </button>
+          {!screen && (
+            <>
+              <button
+                type="button"
+                className={twMerge(toolButton, templating && "bg-zinc-800 text-orange-300")}
+                aria-pressed={templating}
+                onClick={() => {
+                  setTemplating(!templating);
+                  setAdding(false);
+                  setFogPanel(false);
+                  setPaint(null);
+                }}
+                title={t.templates.title}
+              >
+                <FaShapes /> <span className="hidden sm:inline">{t.templates.title}</span>
+              </button>
+              <button
+                type="button"
+                className={twMerge(toolButton, showReach && "text-sky-300")}
+                aria-pressed={showReach}
+                onClick={() => setShowReach(!showReach)}
+                title={t.reach.hint}
+              >
+                <FaPersonWalking /> <span className="hidden sm:inline">{t.reach.title}</span>
+              </button>
+            </>
+          )}
           <button type="button" className={toolButton} onClick={() => canvas.current?.zoom(1 / 1.25)} title={t.zoomOut} aria-label={t.zoomOut}>
             <FaMagnifyingGlassMinus />
           </button>

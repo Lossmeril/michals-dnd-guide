@@ -1176,6 +1176,14 @@ const en = {
         hint: "Click a token to see where it walks this turn (bright) and where it runs (faint). Walls block the way.",
         line: (m: number) => `Walks ${m} m, runs ${m * 2} m a turn`,
       },
+      screen: {
+        title: "Table screen",
+        hint: "The map for a second screen on the table: as the players see it, with what you've chosen highlighted. Nothing can be changed there.",
+        none: "The map shows here once the DM picks one.",
+        back: "Back to the table",
+        full: "Full screen",
+        leaveFull: "Leave full screen",
+      },
       templates: {
         title: "Templates",
         hint: "Drag from where the spell starts: a circle from its middle, a cone or a line from its tip. Hold Alt to start off the grid.",
@@ -3095,6 +3103,14 @@ const cs: Dict = {
         title: "Dosah",
         hint: "Klikni na žeton a uvidíš, kam toto kolo dojde (jasně) a kam doběhne (slabě). Zdi cestu zastaví.",
         line: (m: number) => `Ujde ${m} m, uběhne ${m * 2} m za kolo`,
+      },
+      screen: {
+        title: "Obrazovka na stůl",
+        hint: "Mapa pro druhou obrazovku na stole: tak, jak ji vidí hráči, a zvýrazní se na ní, co máš zrovna vybrané. Nic se tam nedá změnit.",
+        none: "Mapa se tu ukáže, jakmile ji PJ vybere.",
+        back: "Zpátky ke stolu",
+        full: "Celá obrazovka",
+        leaveFull: "Ukončit celou obrazovku",
       },
       templates: {
         title: "Oblasti",

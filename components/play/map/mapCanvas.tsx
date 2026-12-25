@@ -42,8 +42,9 @@ export type CanvasToken = {
   movable?: boolean;
   /** Lifts the fog round it, like a player's character (an NPC the DM marked) */
   sight?: boolean;
-  /** Someone else is dragging it right now: their name */
+  /** Someone else is dragging it right now: their name, and where it stood before */
   movedBy?: string;
+  home?: { x: number; y: number };
 };
 
 export type CanvasTemplate = Template & {
@@ -60,7 +61,8 @@ export type CanvasTemplate = Template & {
 /** What a new template will be, while the template tool is on */
 export type TemplateDraft = { shape: TemplateShape; width: number; color: string };
 
-export type Tool = "pan" | "wall" | "erase" | "reveal" | "hide" | "template";
+/** "view" only pans and zooms: nothing on the map can be clicked (the table screen) */
+export type Tool = "pan" | "view" | "wall" | "erase" | "reveal" | "hide" | "template";
 
 /** A template's origin: the nearest grid corner or square's middle, unless Alt is held */
 const snapHalf = (x: number, y: number, grid: Grid, free: boolean) => {
@@ -287,17 +289,6 @@ const MapCanvas: React.FC<{
   const [tdrag, setTdrag] = useState<{ id: number; mode: "move" | "tip"; t: Template; dx: number; dy: number; changed: boolean } | null>(null);
   const g = grid.size;
 
-  // The chosen token's reach: walking, and running (twice as far); from where it stood before a drag
-  const chosenToken = showReach ? tokens.find((t) => t.id === selected) : undefined;
-  const reachX = chosenToken?.x;
-  const reachY = chosenToken?.y;
-  const reachSpeed = chosenToken?.speed ?? 0;
-  const reachCells = useMemo(
-    () => (reachX === undefined || reachY === undefined || reachSpeed <= 0 ? [] : reach(reachX, reachY, reachSpeed * 2, grid, walls, width, height)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the grid's numbers, not the object
-    [reachX, reachY, reachSpeed, grid.size, grid.x, grid.y, walls, width, height],
-  );
-
   // Templates as they stand on screen: with the one being drawn or dragged
   const shownTemplates: (CanvasTemplate & { draft?: boolean })[] = templates.map((tp) =>
     tdrag && tdrag.id === tp.id ? { ...tp, ...tdrag.t } : tp,
@@ -338,6 +329,20 @@ const MapCanvas: React.FC<{
   /** Whether a point is out of the fog for the players (always, with no fog) */
   const inSight = (x: number, y: number) => !fog || isRevealed(x, y, fogOps, sight);
   const draftColour = draft?.color ?? "#ffffff";
+
+  // The chosen token's reach: walking, and running (twice as far); from where it stood before a drag.
+  // None for a creature the fog hides: its squares would show past the fog's edge
+  const chosenToken = showReach ? tokens.find((t) => t.id === selected) : undefined;
+  const reachFrom = chosenToken?.home ?? chosenToken;
+  const reachHidden = !!chosenToken && !!reachFrom && !!fog?.hideTokens && !chosenToken.character && !chosenToken.sight && !inSight(reachFrom.x, reachFrom.y);
+  const reachX = reachHidden ? undefined : reachFrom?.x;
+  const reachY = reachHidden ? undefined : reachFrom?.y;
+  const reachSpeed = chosenToken?.speed ?? 0;
+  const reachCells = useMemo(
+    () => (reachX === undefined || reachY === undefined || reachSpeed <= 0 ? [] : reach(reachX, reachY, reachSpeed * 2, grid, walls, width, height)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the grid's numbers, not the object
+    [reachX, reachY, reachSpeed, grid.size, grid.x, grid.y, walls, width, height],
+  );
 
   const local = (e: React.PointerEvent) => {
     const r = area.current!.getBoundingClientRect();
@@ -578,8 +583,8 @@ const MapCanvas: React.FC<{
               y={grid.y + c.j * g}
               width={g}
               height={g}
-              fill={c.d <= reachSpeed ? "rgba(56,189,248,0.28)" : "rgba(56,189,248,0.1)"}
-              stroke={c.d <= reachSpeed ? "rgba(56,189,248,0.55)" : "rgba(56,189,248,0.25)"}
+              fill={c.d <= reachSpeed ? "rgba(56,189,248,0.32)" : "rgba(56,189,248,0.16)"}
+              stroke={c.d <= reachSpeed ? "rgba(56,189,248,0.6)" : "rgba(56,189,248,0.4)"}
               strokeWidth={1}
               vectorEffect="non-scaling-stroke"
             />
@@ -682,7 +687,13 @@ const MapCanvas: React.FC<{
         {visibleTokens.map((t) => {
           const at = dragging?.id === t.id ? dragging : t;
           const hit = shownTemplates.find((tp) => inTemplate(tp, at.x, at.y, g));
-          const walked = dragging?.id === t.id ? squaresBetween(t.x, t.y, dragging.x, dragging.y, grid) : null;
+          // How far it has gone: while I drag it, or while someone else drags the one that's chosen
+          const walked =
+            dragging?.id === t.id
+              ? squaresBetween(t.x, t.y, dragging.x, dragging.y, grid)
+              : t.home && selected === t.id
+                ? squaresBetween(t.home.x, t.home.y, t.x, t.y, grid)
+                : null;
           const d = t.size * grid.size;
           const ring = Math.max(2, d * 0.06);
           return (
