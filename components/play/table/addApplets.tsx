@@ -82,7 +82,7 @@ const BrowseRow: React.FC<{ icon: React.ReactNode; name: string; hint: string; c
 );
 
 /** Lowercased, without accents, for searching */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+export const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 const AddApplets: React.FC<{
   isOpen: boolean;
@@ -120,7 +120,7 @@ const AddApplets: React.FC<{
     .filter((a) => a.entries.length > 0)
     .sort((a, b) => (a.adventure?.name ?? "").localeCompare(b.adventure?.name ?? "", dict.lang));
   const yours = (["vitals", "skills", "gear", "perks"] as const).filter(allowed);
-  const table = APPLETS.filter((id) => (id === "situation" || id === "rules") && allowed(id));
+  const table = APPLETS.filter((id) => (id === "situation" || id === "initiative" || id === "rules") && allowed(id));
   // Notes by whose journal they're in, in the order the journals first appear
   const byAuthor = new Map<number, { name: string; notes: CampaignNote[] }>();
   for (const n of notes.filter((n) => matches(n.title || t.notes.untitled, n.character?.name, n.category?.name))) {

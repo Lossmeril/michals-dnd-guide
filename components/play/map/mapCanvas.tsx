@@ -1095,7 +1095,7 @@ const MapCanvas: React.FC<{
               >
                 {t.image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a token's small picture
-                  <img src={t.image} alt="" draggable={false} className="pointer-events-none h-full w-full object-cover object-top" />
+                  <img src={t.image} alt="" draggable={false} className="parchment pointer-events-none h-full w-full object-cover object-top" />
                 ) : (
                   <span
                     className="flex h-full w-full items-center justify-center font-sans font-bold text-white"

@@ -3,33 +3,18 @@
 // A wiki entry's stat block in play, on the DM's table: Body as a number to
 // take damage off and heal, Soul, Charisma and Fate as boxes to click spent,
 // and each ability as a line to click used this round. The state is kept per
-// campaign (wiki_stat_states, the DM's only) and saved a moment after a change.
+// campaign (statState.ts), or by the Situation for a second NPC from one entry.
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { FaCheck, FaRotateLeft } from "react-icons/fa6";
 import { twMerge } from "tailwind-merge";
-import { toast } from "sonner";
 import { RESOURCE_STYLES } from "@/components/game/resources";
 import MarkdownText from "@/components/ui/markdownText";
-import { fetchStatState, saveStatState } from "@/lib/endpoints/wiki";
 import { useDict } from "@/lib/i18n/client";
 import { fieldOf, numberOf, parseStatBlock } from "@/lib/rules/statBlocks";
+import { FRESH_NPC_STATE } from "@/lib/rules/scene";
 import type { KnownEntry } from "@/lib/rules/wiki";
-
-type State = { lost: number; soul: number; charisma: number; fate: number; used: string[] };
-const FRESH: State = { lost: 0, soul: 0, charisma: 0, fate: 0, used: [] };
-
-const readState = (v: unknown): State => {
-  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? Math.max(0, Math.round(x)) : 0);
-  return {
-    lost: n(o.lost),
-    soul: n(o.soul),
-    charisma: n(o.charisma),
-    fate: n(o.fate),
-    used: Array.isArray(o.used) ? o.used.filter((x): x is string => typeof x === "string").slice(0, 100) : [],
-  };
-};
+import { useStatState, type OwnState } from "./statState";
 
 /** A section's paragraphs: abilities (`***Name.*** text`) to tick, and plain text */
 const paragraphsOf = (text: string) =>
@@ -71,43 +56,12 @@ const Boxes: React.FC<{ total: number; spent: number; className: string; onChang
   </div>
 );
 
-const LiveStatBlock: React.FC<{ entry: KnownEntry | undefined; campaignId: number }> = ({ entry, campaignId }) => {
+const LiveStatBlock: React.FC<{ entry: KnownEntry | undefined; campaignId: number; own?: OwnState }> = ({ entry, campaignId, own }) => {
   const dict = useDict();
   const t = dict.play.table.stat;
   const labels = dict.statBlock.labels as Record<string, string>;
-  const [state, setState] = useState<State>(FRESH);
-  const [loaded, setLoaded] = useState(false);
   const [amount, setAmount] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const entryId = entry?.id;
-
-  useEffect(() => {
-    if (entryId === undefined) return;
-    let live = true;
-    fetchStatState(campaignId, entryId).then(
-      (s) => {
-        if (!live) return;
-        setState(readState(s));
-        setLoaded(true);
-      },
-      () => live && setLoaded(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, [campaignId, entryId]);
-
-  const change = (next: (s: State) => State) =>
-    setState((s) => {
-      const n = next(s);
-      if (timer.current) clearTimeout(timer.current);
-      if (entryId !== undefined)
-        timer.current = setTimeout(
-          () => saveStatState(campaignId, entryId, n).catch((e) => toast.error((e as Error).message)),
-          400,
-        );
-      return n;
-    });
+  const [state, change, loaded] = useStatState(campaignId, entry?.id, own);
 
   if (!entry?.statBlock) return <p className="p-3 text-xs italic text-zinc-500">{t.none}</p>;
   const data = parseStatBlock("npc", entry.statBlock, dict.lang);
@@ -259,7 +213,7 @@ const LiveStatBlock: React.FC<{ entry: KnownEntry | undefined; campaignId: numbe
         </button>
         <button
           type="button"
-          onClick={() => window.confirm(t.resetConfirm) && change(() => FRESH)}
+          onClick={() => window.confirm(t.resetConfirm) && change(() => FRESH_NPC_STATE)}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-zinc-800 px-2.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
         >
           <FaRotateLeft aria-hidden /> {t.reset}

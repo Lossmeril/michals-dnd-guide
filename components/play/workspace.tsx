@@ -23,6 +23,7 @@ import {
   GiRollingDices,
   GiSkills,
   GiSpellBook,
+  GiSprint,
   GiSwordsEmblem,
   GiWolfHowl,
   GiTwoCoins,
@@ -72,7 +73,9 @@ import {
 } from "./table/textApplets";
 import LiveStatBlock from "./table/liveStatBlock";
 import { GearApplet, JournalTab, PerksApplet, SeatSession, SkillsApplet, VitalsApplet } from "./table/sheetApplets";
-import { MemberApplet, PartyProvider, SituationApplet, useMemberName, useParty } from "./table/situation";
+import { MemberApplet, PartyProvider, useMemberName, useParty } from "./table/party";
+import { SceneProvider } from "./table/scene";
+import { InitiativeApplet, SituationApplet } from "./table/situation";
 
 const ICONS: Record<FixedApplet, React.ReactNode> = {
   vitals: <GiHeartBeats />,
@@ -80,6 +83,7 @@ const ICONS: Record<FixedApplet, React.ReactNode> = {
   gear: <GiBackpack />,
   perks: <GiSpellBook />,
   situation: <GiCampfire />,
+  initiative: <GiSprint />,
   rules: <GiBookCover />,
 };
 
@@ -427,16 +431,17 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
       case "situation":
         return (
           <SituationApplet
-            scene={layout.scene}
-            onScene={(scene) => setLayout((l) => ({ ...l, scene }))}
-            undocked={layout.open.flatMap((o) => (o.id.startsWith("char:") ? [Number(o.id.slice(5))] : []))}
-            onUndock={(cid) => openApplet(`char:${cid}`)}
+            campaignId={campaignId}
+            isOpen={isOpen}
+            onUndock={openApplet}
             onOpenJournal={(cid) => {
               setTab("journal");
               router.push(`${back}/play/${cid}`);
             }}
           />
         );
+      case "initiative":
+        return <InitiativeApplet />;
       case "rules":
         return <RulesApplet />;
     }
@@ -448,6 +453,7 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
   const tabIcon: Record<Tab, React.ReactNode> = { journal: <GiOpenBook />, map: <GiTreasureMap />, table: <GiCampfire /> };
 
   return (
+    <SceneProvider enabled={isDm} scene={layout.scene} onScene={(next) => setLayout((l) => ({ ...l, scene: next(l.scene) }))}>
     <div className="full-bleed flex h-[calc(100dvh-3rem)] flex-col overflow-hidden font-sans text-zinc-100 md:h-dvh">
       {/* The bar: back, whose table, the tabs, the applets */}
       <header className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto px-2 sm:px-3">
@@ -666,6 +672,7 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
         isDm={isDm}
       />
     </div>
+    </SceneProvider>
   );
 };
 

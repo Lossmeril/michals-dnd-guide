@@ -9,6 +9,8 @@
 // anchored to its nearest corner of the screen so it stays put when the
 // window changes size.
 
+import { readScene, type Participant } from "@/lib/rules/scene";
+
 export const GRID = 20;
 /** The board, the only space the table shows; zoomed out, it fills the screen */
 export const BOARD = { w: 4800, h: 3000 };
@@ -17,7 +19,7 @@ export type Tab = "journal" | "map" | "table";
 export const TABS: Tab[] = ["journal", "map", "table"];
 
 /** Applets with a fixed id: the open character's, and the table's */
-export const APPLETS = ["vitals", "skills", "gear", "perks", "situation", "rules"] as const;
+export const APPLETS = ["vitals", "skills", "gear", "perks", "situation", "initiative", "rules"] as const;
 export type FixedApplet = (typeof APPLETS)[number];
 
 /**
@@ -79,8 +81,8 @@ export type TableLayout = {
   /** The board's point at the top left of the screen, and the zoom */
   view: View;
   log: { open: boolean; rect: Anchored };
-  /** The characters in the DM's Situation; null means everyone */
-  scene: number[] | null;
+  /** Who is in the DM's Situation; null means every player character */
+  scene: Participant[] | null;
 };
 
 /** The board's point at the top left of the screen (in board units) and how far it's zoomed */
@@ -98,6 +100,7 @@ const SIZES: Record<FixedApplet, { w: number; h: number }> = {
   gear: { w: 340, h: 520 },
   perks: { w: 360, h: 520 },
   situation: { w: 360, h: 540 },
+  initiative: { w: 340, h: 420 },
   rules: { w: 480, h: 600 },
 };
 
@@ -136,10 +139,10 @@ export const isApplet = (id: unknown): id is AppletId =>
   typeof id === "string" &&
   ((APPLETS as readonly string[]).includes(id) || characterApplet(id as AppletId) !== null || noteApplet(id as AppletId) !== null || wikiApplet(id as AppletId) !== null || statApplet(id as AppletId) !== null || assetApplet(id as AppletId) !== null);
 
-/** Who may open what: the open character's applets only with one; the Situation and one-character applets only for the DM; notes and rules for everyone */
+/** Who may open what: the open character's applets only with one; the Situation, the initiative and one-character applets only for the DM; notes and rules for everyone */
 export const appletAllowed = (id: AppletId, hasSeat: boolean, isDm: boolean) => {
   if (id === "vitals" || id === "skills" || id === "gear" || id === "perks") return hasSeat;
-  if (id === "situation" || characterApplet(id) || statApplet(id) !== null) return isDm;
+  if (id === "situation" || id === "initiative" || characterApplet(id) || statApplet(id) !== null) return isDm;
   return true;
 };
 
@@ -219,7 +222,7 @@ export const resolveLayout = (saved: string | undefined, hasSeat: boolean, isDm:
             z: typeof parsed.view?.z === "number" && Number.isFinite(parsed.view.z) ? Math.min(ZOOM.max, Math.max(ZOOM.min, parsed.view.z)) : 1,
           },
           log: { open: !!parsed.log?.open, rect: readAnchored(parsed.log?.rect, DEFAULT_LOG) },
-          scene: Array.isArray(parsed.scene) ? parsed.scene.filter((n) => typeof n === "number") : null,
+          scene: readScene(parsed.scene),
         }
       : first;
   if (asked && isApplet(asked) && appletAllowed(asked, hasSeat, isDm)) {

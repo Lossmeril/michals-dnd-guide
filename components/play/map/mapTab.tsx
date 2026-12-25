@@ -61,10 +61,12 @@ import {
   type MapRow,
   type Token,
 } from "@/lib/endpoints/maps";
-import { readCutoffs, readOpenings, readWalls, snapToken, storeWalls, TOKEN_COLOURS, WEAPON_RANGES, type ReachView, type WeaponRange } from "@/lib/rules/maps";
+import { readCutoffs, readOpenings, readWalls, storeWalls, TOKEN_COLOURS, WEAPON_RANGES, type ReachView, type WeaponRange } from "@/lib/rules/maps";
 import { addFogOp, readFogOps, type FogOp } from "@/lib/rules/fog";
 import { readShape, TEMPLATE_COLOURS, TEMPLATE_SHAPES, type Template } from "@/lib/rules/templates";
-import { useParty } from "../table/situation";
+import Modal from "@/components/ui/modal";
+import { useParty } from "../table/party";
+import { useScene, type SceneMember, type SceneToken } from "../table/scene";
 import { prepareImage } from "@/lib/hooks/useImageUpload";
 import MapCanvas, { type CanvasApi, type CanvasFog, type CanvasTemplate, type TemplateDraft } from "./mapCanvas";
 import MapEditor from "./mapEditor";
@@ -92,6 +94,7 @@ const MapTab: React.FC<{
   const dict = useDict();
   const t = dict.play.map;
   const party = useParty();
+  const scene = useScene();
   const [map, setMap] = useState<MapRow | null>(null);
   const [tokens, setTokens] = useState<Token[]>([]);
   // Who moves tokens, who I am and which characters are mine (for "own")
@@ -120,6 +123,8 @@ const MapTab: React.FC<{
   const [libVersion, setLibVersion] = useState(0);
   const [editing, setEditing] = useState<MapRow | null>(null);
   const [adding, setAdding] = useState(false);
+  // A new token waiting for a click to say where it stands
+  const [placing, setPlacing] = useState<Placing | null>(null);
   const [showWalls, setShowWalls] = useState(false);
   // Fog: the state, the DM's panel, brush and see-through (the DM's own, never saved)
   const [fog, setFog] = useState<FogState | null>(null);
@@ -300,14 +305,12 @@ const MapTab: React.FC<{
 
   const grid = map ? { size: map.grid_size, x: map.grid_x, y: map.grid_y } : { size: 70, x: 0, y: 0 };
 
-  const lay = async (token: Pick<Token, "name" | "kind" | "color" | "size" | "image_url" | "character_id" | "speed">) => {
+  const lay = async ({ token, onPlaced }: Placing, x: number, y: number) => {
+    setPlacing(null);
     if (!map) return;
-    const c = canvas.current?.centre() ?? { x: map.width / 2, y: map.height / 2 };
-    // A little apart from what's already in the middle
-    const spread = tokens.length % 5;
-    const at = snapToken(c.x + spread * grid.size, c.y, token.size, grid);
     try {
-      const row = await addToken({ ...token, campaign_id: campaignId, map_id: map.id, x: at.x, y: at.y });
+      const row = await addToken({ ...token, campaign_id: campaignId, map_id: map.id, x, y });
+      onPlaced?.();
       setTokens((ts) => (ts.some((x) => x.id === row.id) ? ts : [...ts, row]));
       setSelected(row.id);
     } catch (e) {
@@ -349,12 +352,17 @@ const MapTab: React.FC<{
   const chosen = tokens.find((tk) => tk.id === selected) ?? null;
   const canMoveChosen = !!chosen && (isDm || moves === "all" || (moves === "own" && chosen.character_id !== null && mine.has(chosen.character_id)));
   const teleportOn = canMoveChosen && teleporting === chosen.id;
+  const waiting = teleportOn || !!placing;
   useEffect(() => {
-    if (!teleportOn) return;
-    const stop = (e: KeyboardEvent) => e.key === "Escape" && setTeleporting(null);
+    if (!waiting) return;
+    const stop = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setTeleporting(null);
+      setPlacing(null);
+    };
     window.addEventListener("keydown", stop);
     return () => window.removeEventListener("keydown", stop);
-  }, [teleportOn]);
+  }, [waiting]);
 
   // Templates ---------------------------------------------------------------
   const layTemplate = async (tp: Template) => {
@@ -543,9 +551,13 @@ const MapTab: React.FC<{
                 }
           }
           fog={canvasFog}
-          tool={screen ? "view" : templating ? "template" : isDm && fogOn && paint ? paint : teleportOn ? "teleport" : "pan"}
-          teleportSize={chosen?.size}
+          tool={screen ? "view" : templating ? "template" : isDm && fogOn && paint ? paint : waiting ? "teleport" : "pan"}
+          teleportSize={placing ? placing.token.size : chosen?.size}
           onTeleport={(x, y) => {
+            if (placing) {
+              lay(placing, x, y);
+              return;
+            }
             setTeleporting(null);
             if (chosen) move(chosen.id, x, y);
           }}
@@ -584,9 +596,10 @@ const MapTab: React.FC<{
           </button>
           <button
             type="button"
-            className={twMerge(toolButton, adding && "bg-zinc-800 text-zinc-100")}
+            className={twMerge(toolButton, (adding || placing) && "bg-zinc-800 text-zinc-100")}
             onClick={() => {
-              setAdding(!adding);
+              setAdding(true);
+              setPlacing(null);
               setFogPanel(false);
               setPaint(null);
               setTemplating(false);
@@ -604,7 +617,7 @@ const MapTab: React.FC<{
             aria-expanded={fogPanel}
             onClick={() => {
               setFogPanel(!fogPanel);
-              setAdding(false);
+              setPlacing(null);
               setTemplating(false);
               if (fogPanel) setPaint(null);
             }}
@@ -661,9 +674,23 @@ const MapTab: React.FC<{
         />
       )}
 
-      {/* Laying tokens */}
-      {isDm && map && adding && (
+      {/* A new token, picked up: where it goes is the next click */}
+      {isDm && map && placing && (
+        <div className={twMerge("absolute top-16 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-3 text-xs text-zinc-300", floating)}>
+          <FaLocationCrosshairs className="shrink-0 text-sky-300" aria-hidden />
+          <span>
+            <strong className="text-sky-300">{placing.token.name}</strong>: {t.teleport.pick}
+          </span>
+          <button type="button" onClick={() => setPlacing(null)} className={twMerge(toolButton, "shrink-0 border border-line")}>
+            {t.cancelPlacing}
+          </button>
+        </div>
+      )}
+
+      {/* The window to pick it in; it stays mounted, so a creature being described isn't lost when it closes */}
+      {isDm && map && (
         <AddTokens
+          isOpen={adding}
           onClose={() => setAdding(false)}
           characters={(party?.members ?? []).map((m) => ({
             id: m.seat.characterId,
@@ -671,8 +698,14 @@ const MapTab: React.FC<{
             image: m.character.image_url,
             speed: party?.rb?.races.find((r) => r.id === m.build.raceId)?.speed ?? 6,
           }))}
+          scene={scene?.members ?? []}
+          sceneOnMap={(m) => tokens.some((tk) => (m.token.character_id ? tk.character_id === m.token.character_id : !tk.character_id && tk.name === m.token.name))}
           onMap={(id) => tokens.some((tk) => tk.character_id === id)}
-          onAdd={lay}
+          onPick={(next) => {
+            setAdding(false);
+            setTeleporting(null);
+            setPlacing(next);
+          }}
         />
       )}
 
@@ -694,7 +727,7 @@ const MapTab: React.FC<{
                 onClick={() => {
                   setTemplating(!templating);
                   setReachPanel(false);
-                  setAdding(false);
+                  setPlacing(null);
                   setFogPanel(false);
                   setPaint(null);
                 }}
@@ -772,6 +805,7 @@ const MapTab: React.FC<{
             <TeleportButton
               active={teleportOn}
               onToggle={() => {
+                setPlacing(null);
                 setTeleporting(teleportOn ? null : chosen.id);
                 setTemplating(false);
                 setPaint(null);
@@ -853,7 +887,8 @@ const MapTab: React.FC<{
           <TeleportButton
             active={teleportOn}
             onToggle={() => {
-              setTeleporting(teleportOn ? null : chosen.id);
+              setPlacing(null);
+                setTeleporting(teleportOn ? null : chosen.id);
               setTemplating(false);
               setPaint(null);
             }}
@@ -927,7 +962,7 @@ const TokenPicture: React.FC<{
       <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-zinc-800" style={{ border: `3px solid ${color}` }}>
         {value && (
           // eslint-disable-next-line @next/next/no-img-element -- a token's picture
-          <img src={value} alt="" className="h-full w-full object-cover object-top" />
+          <img src={value} alt="" className="parchment h-full w-full object-cover object-top" />
         )}
       </span>
       <span className="flex flex-wrap gap-1.5">
@@ -1084,13 +1119,42 @@ const FogPanel: React.FC<{
   );
 };
 
-/** The DM's token tray: the party's characters, and creatures by name */
+/** A token chosen in the tray, and what to do once it's on the map */
+type Placing = { token: SceneToken; onPlaced?: () => void };
+
+/** One token to pick up, for the next click on the map to lay; greyed out once it's there */
+const TokenPick: React.FC<{ name: string; image: string | null; there: boolean; onClick: () => void }> = ({ name, image, there, onClick }) => {
+  const t = useDict().play.map;
+  return (
+    <button
+      type="button"
+      disabled={there}
+      onClick={onClick}
+      className="flex h-10 items-center justify-start gap-2.5 rounded-lg border border-line bg-zinc-950/40 px-2 text-left text-sm font-normal text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800/60"
+    >
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a small portrait
+        <img src={image} alt="" className="parchment h-7 w-7 rounded-full object-cover object-top" />
+      ) : (
+        <span className="h-7 w-7 rounded-full bg-zinc-700" />
+      )}
+      <span className="flex-1 truncate">{name}</span>
+      {there ? <span className="text-xs text-zinc-500">{t.onMap}</span> : <FaPlus className="text-zinc-500" />}
+    </button>
+  );
+};
+
+/** The DM's window for a new token: who's in the Situation, the party's other characters, and creatures by name */
 const AddTokens: React.FC<{
+  isOpen: boolean;
   onClose: () => void;
   characters: { id: number; name: string; image: string | null; speed: number }[];
+  scene: SceneMember[];
+  sceneOnMap: (m: SceneMember) => boolean;
   onMap: (characterId: number) => boolean;
-  onAdd: (token: Pick<Token, "name" | "kind" | "color" | "size" | "image_url" | "character_id" | "speed">) => void;
-}> = ({ onClose, characters, onMap, onAdd }) => {
+  onPick: (next: Placing) => void;
+}> = ({ isOpen, onClose, characters, scene, sceneOnMap, onMap, onPick }) => {
+  const others = characters.filter((c) => !scene.some((m) => m.token.character_id === c.id));
   const t = useDict().play.map;
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"enemy" | "neutral">("enemy");
@@ -1098,39 +1162,37 @@ const AddTokens: React.FC<{
   const [size, setSize] = useState(1);
   const [speed, setSpeed] = useState(6);
   const [image, setImage] = useState<string | null>(null);
+  const heading = "text-[11px] font-semibold uppercase tracking-wider text-zinc-500";
   return (
-    <div className="absolute top-16 left-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
-      <div className="flex items-center">
-        <h3 className="text-sm font-semibold text-zinc-100">{t.addToken}</h3>
-        <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
-          <FaXmark className="mx-auto" />
-        </button>
-      </div>
-
-      {characters.length > 0 && (
+    <Modal
+      tone="dark"
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t.addToken}
+      description={t.addTokenHint}
+      className="w-[min(36rem,calc(100vw-2rem))]"
+      bodyClassName="flex flex-col gap-5"
+    >
+      {scene.length > 0 && (
         <section className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t.characters}</span>
-          {characters.map((c) => {
-            const there = onMap(c.id);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                disabled={there}
-                onClick={() => onAdd({ name: c.name, kind: "character", color: "#2563eb", size: 1, image_url: c.image, character_id: c.id, speed: c.speed })}
-                className="flex h-10 items-center justify-start gap-2.5 rounded-lg border border-line bg-transparent px-2 text-left text-sm font-normal text-zinc-200 hover:bg-zinc-800"
-              >
-                {c.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a small portrait
-                  <img src={c.image} alt="" className="h-7 w-7 rounded-full object-cover object-top" />
-                ) : (
-                  <span className="h-7 w-7 rounded-full bg-zinc-700" />
-                )}
-                <span className="flex-1 truncate">{c.name}</span>
-                {there ? <span className="text-xs text-zinc-500">{t.onMap}</span> : <FaPlus className="text-zinc-500" />}
-              </button>
-            );
+          <span className={heading}>{t.inSituation}</span>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+          {scene.map((m) => (
+            <TokenPick key={m.key} name={m.name} image={m.image} there={sceneOnMap(m)} onClick={() => onPick({ token: m.token })} />
+          ))}
+          </div>
+        </section>
+      )}
+
+      {others.length > 0 && (
+        <section className="flex flex-col gap-1.5">
+          <span className={heading}>{t.characters}</span>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+          {others.map((c) => {
+            const token: SceneToken = { name: c.name, kind: "character", color: "#2563eb", size: 1, image_url: c.image, character_id: c.id, speed: c.speed };
+            return <TokenPick key={c.id} name={c.name} image={c.image} there={onMap(c.id)} onClick={() => onPick({ token })} />;
           })}
+          </div>
         </section>
       )}
 
@@ -1140,12 +1202,17 @@ const AddTokens: React.FC<{
           e.preventDefault();
           const n = name.trim().slice(0, 80);
           if (!n) return;
-          onAdd({ name: n, kind, color, size, image_url: image, character_id: null, speed });
-          setName("");
-          setImage(null);
+          onPick({
+            token: { name: n, kind, color, size, image_url: image, character_id: null, speed },
+            // Kept until it's on the map, in case it's cancelled
+            onPlaced: () => {
+              setName("");
+              setImage(null);
+            },
+          });
         }}
       >
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t.creature}</span>
+        <span className={heading}>{t.creature}</span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -1185,7 +1252,7 @@ const AddTokens: React.FC<{
           {t.add}
         </button>
       </form>
-    </div>
+    </Modal>
   );
 };
 
