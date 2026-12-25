@@ -62,12 +62,17 @@ export const useLiveMap = (
   campaignId: number,
   mapId: number | null,
   myName: string,
-  /** `focus`: the DM's own choice, to send. `follow`: a table screen, which shows the DM's */
-  { focus = null, follow = false }: { focus?: Focus | null; follow?: boolean } = {},
+  /** `focus`: the DM's own choice, to send. `follow`: a table screen, which shows the DM's.
+   *  `onRecheck`: the DM hid a token; the database no longer tells us about it, so read them again */
+  { focus = null, follow = false, onRecheck }: { focus?: Focus | null; follow?: boolean; onRecheck?: () => void } = {},
 ) => {
   const [sender] = useState(() => crypto.randomUUID());
   const channel = useRef<RealtimeChannel | null>(null);
   const mapRef = useRef(mapId);
+  const recheck = useRef(onRecheck);
+  useEffect(() => {
+    recheck.current = onRecheck;
+  });
   useEffect(() => {
     mapRef.current = mapId;
   }, [mapId]);
@@ -173,6 +178,9 @@ export const useLiveMap = (
           .on("broadcast", { event: "focus" }, ({ payload: p }) => {
             if (follow) setFollowed({ token: p.token ?? null, reach: p.reach ?? NO_FOCUS.reach, template: p.template ?? null, map: at(p) });
           })
+          .on("broadcast", { event: "recheck" }, ({ payload: p }) => {
+            if (mine(p)) recheck.current?.();
+          })
           .on("broadcast", { event: "ask-focus" }, () => {
             if (focusRef.current) sendFocus(focusRef.current);
           });
@@ -251,6 +259,11 @@ export const useLiveMap = (
     }
   };
 
+  /** Tells the others to read the tokens again, once one is hidden */
+  const sendRecheck = () => {
+    channel.current?.send({ type: "broadcast", event: "recheck", payload: { map: mapRef.current } });
+  };
+
   /** A token's or template's save has arrived: its preview gives way */
   const settled = useCallback((kind: "token" | "template", id: number) => {
     const m = kind === "token" ? tokens.current : templates.current;
@@ -275,5 +288,5 @@ export const useLiveMap = (
     [snap, mapId],
   );
 
-  return { ...view, focus: followed && followed.map === mapId ? followed : null, send, settled };
+  return { ...view, focus: followed && followed.map === mapId ? followed : null, send, sendRecheck, settled };
 };

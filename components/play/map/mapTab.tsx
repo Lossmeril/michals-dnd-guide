@@ -140,14 +140,27 @@ const MapTab: React.FC<{
   // Others' tokens, templates and fog strokes in motion; mine sent as I drag
   const live = useLiveMap(campaignId, map?.id ?? null, myName || (isDm ? t.live.dm : t.live.someone), {
     follow: screen,
+    onRecheck: isDm && !screen ? undefined : () => rereadTokens(),
     // A secret template stays the DM's own
     focus: isDm
-      ? { token: selected, reach: reachView, template: templates.some((tp) => tp.id === chosenTemplate && !tp.secret) ? chosenTemplate : null }
+      ? { token: tokens.some((tk) => tk.id === selected && tk.hidden) ? null : selected, reach: reachView, template: templates.some((tp) => tp.id === chosenTemplate && !tp.secret) ? chosenTemplate : null }
       : null,
   });
   const settled = live.settled;
 
   const failed = (e: unknown) => toast.error(e instanceof Error ? `${t.saveFailed} ${e.message}` : t.saveFailed);
+
+  /** A token just hidden is gone from what the database gives us, without a word about it */
+  const rereadTokens = () => {
+    const id = mapRef.current?.id;
+    if (!id) return;
+    fetchTokens(campaignId, id)
+      .then((rows) => {
+        if (mapRef.current?.id !== id) return;
+        setTokens((ts) => rows.map((r) => (moving.current.has(r.id) ? (ts.find((x) => x.id === r.id) ?? r) : r)));
+      })
+      .catch(() => {});
+  };
 
   /** Shows a map (or none), once its tokens and fog are read: never the bare map before its fog */
   const load = async (m: MapRow | null) => {
@@ -280,7 +293,9 @@ const MapTab: React.FC<{
           }),
       (status) => {
         // Anything changed between the first reading and joining, or while it was away
-        if (screen && status === "SUBSCRIBED") refresh();
+        if (status !== "SUBSCRIBED") return;
+        if (screen) refresh();
+        else if (!isDm) rereadTokens();
       },
     );
     return () => {
@@ -305,11 +320,11 @@ const MapTab: React.FC<{
 
   const grid = map ? { size: map.grid_size, x: map.grid_x, y: map.grid_y } : { size: 70, x: 0, y: 0 };
 
-  const lay = async ({ token, onPlaced }: Placing, x: number, y: number) => {
+  const lay = async ({ token, hidden, onPlaced }: Placing, x: number, y: number) => {
     setPlacing(null);
     if (!map) return;
     try {
-      const row = await addToken({ ...token, campaign_id: campaignId, map_id: map.id, x, y });
+      const row = await addToken({ ...token, hidden, campaign_id: campaignId, map_id: map.id, x, y });
       onPlaced?.();
       setTokens((ts) => (ts.some((x) => x.id === row.id) ? ts : [...ts, row]));
       setSelected(row.id);
@@ -323,6 +338,7 @@ const MapTab: React.FC<{
     setTokens((ts) => ts.map((tk) => (tk.id === id ? { ...tk, ...patch } : tk)));
     try {
       await changeToken(id, patch);
+      if (patch.hidden) live.sendRecheck();
     } catch (e) {
       if (before) setTokens((ts) => ts.map((tk) => (tk.id === id ? before : tk)));
       failed(e);
@@ -490,7 +506,8 @@ const MapTab: React.FC<{
   const cutoffs = useMemo(() => readCutoffs(mapWalls), [mapWalls]);
   const canvasTokens = useMemo(
     () =>
-      tokens.map((tk) => ({
+      // The table screen may be the DM's own account, but it shows what the players see
+      tokens.filter((tk) => !screen || !tk.hidden).map((tk) => ({
         id: tk.id,
         name: tk.name,
         image: tk.image_url,
@@ -500,12 +517,14 @@ const MapTab: React.FC<{
         size: tk.size,
         speed: tk.speed,
         character: tk.kind === "character",
-        sight: tk.sight,
+        // Hidden, it doesn't lift the fog for the players, so not for the DM either
+        sight: tk.sight && !tk.hidden,
+        hidden: tk.hidden,
         movable: isDm || moves === "all" || (moves === "own" && tk.character_id !== null && mine.has(tk.character_id)),
         // Someone else dragging it right now
         ...(live.tokens.has(tk.id) && { x: live.tokens.get(tk.id)!.x, y: live.tokens.get(tk.id)!.y, movedBy: live.tokens.get(tk.id)!.by, home: { x: tk.x, y: tk.y } }),
       })),
-    [tokens, isDm, moves, mine, live.tokens],
+    [tokens, isDm, moves, mine, live.tokens, screen],
   );
 
   const fogOn = !!fog?.enabled;
@@ -679,7 +698,8 @@ const MapTab: React.FC<{
         <div className={twMerge("absolute top-16 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-3 text-xs text-zinc-300", floating)}>
           <FaLocationCrosshairs className="shrink-0 text-sky-300" aria-hidden />
           <span>
-            <strong className="text-sky-300">{placing.token.name}</strong>: {t.teleport.pick}
+            <strong className="text-sky-300">{placing.token.name}</strong>
+            {placing.hidden && ` (${t.hidden.tag})`}: {t.teleport.pick}
           </span>
           <button type="button" onClick={() => setPlacing(null)} className={twMerge(toolButton, "shrink-0 border border-line")}>
             {t.cancelPlacing}
@@ -868,6 +888,7 @@ const MapTab: React.FC<{
               className="h-8 w-16 rounded-lg border border-line bg-zinc-950 px-2 text-sm text-zinc-100"
             />
           </label>
+          <Toggle checked={chosen.hidden} onChange={(hidden) => change(chosen.id, { hidden })} label={t.hidden.title} hint={chosen.character_id ? t.hidden.hintCharacter : t.hidden.hint} />
           {chosen.kind !== "character" && (
             <label className="flex items-center gap-2 text-sm text-zinc-300">
               <input type="checkbox" checked={chosen.sight} onChange={(e) => change(chosen.id, { sight: e.target.checked })} className="h-4 w-4 accent-dnd-red" />
@@ -1120,7 +1141,7 @@ const FogPanel: React.FC<{
 };
 
 /** A token chosen in the tray, and what to do once it's on the map */
-type Placing = { token: SceneToken; onPlaced?: () => void };
+type Placing = { token: SceneToken; hidden: boolean; onPlaced?: () => void };
 
 /** One token to pick up, for the next click on the map to lay; greyed out once it's there */
 const TokenPick: React.FC<{ name: string; image: string | null; there: boolean; onClick: () => void }> = ({ name, image, there, onClick }) => {
@@ -1162,6 +1183,12 @@ const AddTokens: React.FC<{
   const [size, setSize] = useState(1);
   const [speed, setSpeed] = useState(6);
   const [image, setImage] = useState<string | null>(null);
+  // For whoever is picked next; off again once they're picked, so nobody is hidden by mistake
+  const [hidden, setHidden] = useState(false);
+  const pick = (next: Omit<Placing, "hidden">) => {
+    onPick({ ...next, hidden });
+    setHidden(false);
+  };
   const heading = "text-[11px] font-semibold uppercase tracking-wider text-zinc-500";
   return (
     <Modal
@@ -1173,12 +1200,14 @@ const AddTokens: React.FC<{
       className="w-[min(36rem,calc(100vw-2rem))]"
       bodyClassName="flex flex-col gap-5"
     >
+      <Toggle checked={hidden} onChange={setHidden} label={t.hidden.title} hint={t.hidden.hint} />
+
       {scene.length > 0 && (
         <section className="flex flex-col gap-1.5">
           <span className={heading}>{t.inSituation}</span>
           <div className="grid gap-1.5 sm:grid-cols-2">
           {scene.map((m) => (
-            <TokenPick key={m.key} name={m.name} image={m.image} there={sceneOnMap(m)} onClick={() => onPick({ token: m.token })} />
+            <TokenPick key={m.key} name={m.name} image={m.image} there={sceneOnMap(m)} onClick={() => pick({ token: m.token })} />
           ))}
           </div>
         </section>
@@ -1190,7 +1219,7 @@ const AddTokens: React.FC<{
           <div className="grid gap-1.5 sm:grid-cols-2">
           {others.map((c) => {
             const token: SceneToken = { name: c.name, kind: "character", color: "#2563eb", size: 1, image_url: c.image, character_id: c.id, speed: c.speed };
-            return <TokenPick key={c.id} name={c.name} image={c.image} there={onMap(c.id)} onClick={() => onPick({ token })} />;
+            return <TokenPick key={c.id} name={c.name} image={c.image} there={onMap(c.id)} onClick={() => pick({ token })} />;
           })}
           </div>
         </section>
@@ -1202,7 +1231,7 @@ const AddTokens: React.FC<{
           e.preventDefault();
           const n = name.trim().slice(0, 80);
           if (!n) return;
-          onPick({
+          pick({
             token: { name: n, kind, color, size, image_url: image, character_id: null, speed },
             // Kept until it's on the map, in case it's cancelled
             onPlaced: () => {

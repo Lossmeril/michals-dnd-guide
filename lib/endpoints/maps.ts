@@ -147,8 +147,8 @@ export const uploadTokenImage = async (file: File) => {
   return mapImage(path);
 };
 
-/** The DM's changes: size, name, colour, picture, speed */
-export const changeToken = async (id: number, patch: Partial<Pick<Token, "size" | "name" | "color" | "kind" | "image_url" | "speed" | "sight">>) => {
+/** The DM's changes: size, name, colour, picture, speed, hidden from the players */
+export const changeToken = async (id: number, patch: Partial<Pick<Token, "size" | "name" | "color" | "kind" | "image_url" | "speed" | "sight" | "hidden">>) => {
   const { error } = await db().from("map_tokens").update(patch).eq("id", id);
   if (error) throw error;
 };

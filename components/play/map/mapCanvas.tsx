@@ -19,7 +19,7 @@
 // through it.
 
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import { FaDoorClosed, FaDoorOpen } from "react-icons/fa6";
+import { FaDoorClosed, FaDoorOpen, FaEyeSlash } from "react-icons/fa6";
 import { MdCurtains, MdCurtainsClosed } from "react-icons/md";
 import { twMerge } from "tailwind-merge";
 import { useDict } from "@/lib/i18n/client";
@@ -45,6 +45,8 @@ export type CanvasToken = {
   movable?: boolean;
   /** Lifts the fog round it, like a player's character (an NPC the DM marked) */
   sight?: boolean;
+  /** Hidden from the players: faded, with a crossed eye, and never sent live */
+  hidden?: boolean;
   /** Someone else is dragging it right now: their name, and where it stood before */
   movedBy?: string;
   home?: { x: number; y: number };
@@ -689,7 +691,7 @@ const MapCanvas: React.FC<{
       const y = p.y - dragging.dy;
       setDragging({ ...dragging, x, y });
       const t = tokens.find((tk) => tk.id === dragging.id);
-      onLive?.({ kind: "token", id: dragging.id, x, y, hidden: !!t && !t.character && !t.sight && !inSight(x, y) });
+      if (!t?.hidden) onLive?.({ kind: "token", id: dragging.id, x, y, hidden: !!t && !t.character && !t.sight && !inSight(x, y) });
       return;
     }
     if (pinch.current && pointers.current.size === 2) {
@@ -774,7 +776,7 @@ const MapCanvas: React.FC<{
       if (t) {
         const at = snapToken(dragging.x, dragging.y, t.size, grid);
         if (at.x !== t.x || at.y !== t.y) onMove(t.id, at.x, at.y);
-        onLive?.({ kind: "token-end", id: t.id, x: at.x, y: at.y, hidden: !t.character && !t.sight && !inSight(at.x, at.y) });
+        if (!t.hidden) onLive?.({ kind: "token-end", id: t.id, x: at.x, y: at.y, hidden: !t.character && !t.sight && !inSight(at.x, at.y) });
       }
       setDragging(null);
     }
@@ -1085,9 +1087,9 @@ const MapCanvas: React.FC<{
               style={{ left: at.x - d / 2, top: at.y - d / 2, width: d, height: d }}
             >
               <div
-                className="h-full w-full overflow-hidden rounded-full bg-zinc-800 shadow-[0_2px_8px_rgba(0,0,0,0.6)]"
+                className={twMerge("h-full w-full overflow-hidden rounded-full bg-zinc-800 shadow-[0_2px_8px_rgba(0,0,0,0.6)]", t.hidden && "opacity-50")}
                 style={{
-                  border: `${ring}px ${t.character ? "double" : "solid"} ${t.color}`,
+                  border: `${ring}px ${t.hidden ? "dashed" : t.character ? "double" : "solid"} ${t.color}`,
                   outline: selected === t.id ? `${ring}px solid white` : undefined,
                   outlineOffset: selected === t.id ? ring / 2 : undefined,
                   boxShadow: hit ? `0 0 0 ${ring * 1.5}px ${hit.color}, 0 0 ${d * 0.4}px ${hit.color}` : undefined,
@@ -1105,6 +1107,14 @@ const MapCanvas: React.FC<{
                   </span>
                 )}
               </div>
+              {t.hidden && (
+                <span
+                  className="pointer-events-none absolute top-0 right-0 flex items-center justify-center rounded-full bg-zinc-900 text-sky-300"
+                  style={{ width: Math.max(14, d * 0.36), height: Math.max(14, d * 0.36), fontSize: Math.max(9, d * 0.22) }}
+                >
+                  <FaEyeSlash aria-hidden />
+                </span>
+              )}
               <span
                 className={twMerge(
                   "pointer-events-none absolute top-full left-1/2 -translate-x-1/2 rounded-md bg-black/75 px-1.5 font-sans font-semibold whitespace-nowrap text-white opacity-0 group-hover:opacity-100",

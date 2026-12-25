@@ -1222,6 +1222,7 @@ export type Database = {
           character_id: number | null
           color: string
           created_at: string
+          hidden: boolean
           id: number
           image_url: string | null
           kind: string
@@ -1238,6 +1239,7 @@ export type Database = {
           character_id?: number | null
           color?: string
           created_at?: string
+          hidden?: boolean
           id?: never
           image_url?: string | null
           kind?: string
@@ -1254,6 +1256,7 @@ export type Database = {
           character_id?: number | null
           color?: string
           created_at?: string
+          hidden?: boolean
           id?: never
           image_url?: string | null
           kind?: string
