@@ -5,7 +5,7 @@
 // with the dice and bonus already set: a skill, a weapon, a dying roll.
 
 import type DiceBox from "@3d-dice/dice-box";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { GiRollingDices } from "react-icons/gi";
 import { twMerge } from "tailwind-merge";
 import Button from "@/components/ui/button";
@@ -61,13 +61,14 @@ export const DiceProvider: React.FC<{
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<RollSetup>(emptySetup);
   const [opts, setOpts] = useState<OpenOptions>({});
-  const api: DiceApi = {
+  // The same object always, so opening the tray doesn't render every applet with a die on it
+  const api = useMemo((): DiceApi => ({
     open: (s, o = {}) => {
       setSetup(s ?? emptySetup());
       setOpts(o);
       setOpen(true);
     },
-  };
+  }), []);
   return (
     <DiceContext.Provider value={api}>
       {children}

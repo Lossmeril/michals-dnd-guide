@@ -49,7 +49,7 @@ const AppletFrame = <R extends Place | Anchored>({
   onClose,
   actions,
   variant = "panel",
-  scale = 1,
+  getScale,
   className,
   bodyClassName,
   children,
@@ -70,7 +70,7 @@ const AppletFrame = <R extends Place | Anchored>({
   /** The roll log: a see-through terminal rather than a panel */
   variant?: "panel" | "terminal";
   /** How far the board is zoomed: a pointer's move on the screen is this much larger than on the board */
-  scale?: number;
+  getScale?: () => number;
   className?: string;
   bodyClassName?: string;
   children: React.ReactNode;
@@ -92,6 +92,7 @@ const AppletFrame = <R extends Place | Anchored>({
     const others = othersOf(el);
     const deskW = desk.clientWidth;
     const deskH = desk.clientHeight;
+    const scale = getScale?.() ?? 1;
     const x0 = e.clientX;
     const y0 = e.clientY;
     const target = e.currentTarget as HTMLElement;
@@ -138,7 +139,8 @@ const AppletFrame = <R extends Place | Anchored>({
       onPointerDownCapture={() => !onTop && onFocus()}
       style={{ zIndex: z, ...(live ? { left: live.left, top: live.top, width: live.w, height: live.h, right: "auto", bottom: "auto" } : styleOf(rect)) }}
       className={twMerge(
-        "absolute flex flex-col overflow-hidden rounded-2xl border font-sans shadow-xl shadow-black/40",
+        // What changes inside a window never makes the browser lay out or paint the others; off screen it isn't drawn at all
+        "absolute flex flex-col overflow-hidden rounded-2xl border font-sans shadow-xl shadow-black/40 [content-visibility:auto]",
         terminal ? "border-line/60 bg-zinc-950/75" : "border-line bg-zinc-900/95",
         live && "select-none",
         className,

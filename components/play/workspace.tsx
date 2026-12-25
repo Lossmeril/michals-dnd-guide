@@ -10,7 +10,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FaArrowLeft, FaGear, FaMagnifyingGlassMinus, FaMagnifyingGlassPlus, FaPlus, FaTerminal } from "react-icons/fa6";
 import {
   GiBackpack,
@@ -143,18 +143,20 @@ type Props = {
   initialLayout: TableLayout;
 };
 
-type Shared = {
+type LayoutApi = {
   layout: TableLayout;
   setLayout: React.Dispatch<React.SetStateAction<TableLayout>>;
   /** The newest roll seen in the log; later ones are new */
   seenId: number;
   setSeenId: (id: number) => void;
-  onOptions: () => void;
 };
+const LayoutContext = createContext<LayoutApi | null>(null);
 
 /** Zoom: one step of the buttons, and how far the wheel zooms per pixel scrolled */
 const ZOOM_STEP = 1.25;
 const WHEEL = 0.0015;
+
+const boardTransform = (v: View) => `scale(${v.z}) translate(${-v.x}px, ${-v.y}px)`;
 
 /**
  * The table's board: larger than the screen, dotted, moved and zoomed with
@@ -164,20 +166,26 @@ const WHEEL = 0.0015;
  * pinch) it zooms anywhere. Nothing outside the board ever shows: the view
  * stays on it, and it zooms out only until the board fills the screen.
  * Where it's left is saved a moment after it stops moving.
+ *
+ * The transform is written straight to the page, not through React: a pan or a
+ * zoom moves the board and nothing on it is rendered again, however many
+ * applets lie there.
  */
 const Board: React.FC<{
   view: View;
   onView: (view: View) => void;
   viewRef: React.RefObject<View>;
-  children: (scale: number) => React.ReactNode;
+  children: React.ReactNode;
 }> = ({ view: saved, onView, viewRef, children }) => {
   const t = useDict().play.table;
   const area = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const saving = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [view, setViewState] = useState<View>(saved);
+  // The first view, for the server's drawing; from then on setView() moves the board
+  const [first] = useState<View>(saved);
+  const [percent, setPercent] = useState(Math.round(saved.z * 100));
   const [panning, setPanning] = useState(false);
-  const live = useRef(view);
+  const live = useRef(first);
 
   /** A zoom within reach: no further out than the board filling the screen */
   const limitZoom = (z: number) => {
@@ -199,7 +207,8 @@ const Board: React.FC<{
     const next = clamp(v);
     live.current = next;
     viewRef.current = next;
-    setViewState(next);
+    if (board.current) board.current.style.transform = boardTransform(next);
+    setPercent(Math.round(next.z * 100));
     if (saving.current) clearTimeout(saving.current);
     saving.current = setTimeout(() => onView(live.current), 400);
   };
@@ -317,9 +326,9 @@ const Board: React.FC<{
       <div
         ref={board}
         className="table-dots absolute top-0 left-0 origin-top-left"
-        style={{ width: BOARD.w, height: BOARD.h, transform: `scale(${view.z}) translate(${-view.x}px, ${-view.y}px)` }}
+        style={{ width: BOARD.w, height: BOARD.h, transform: boardTransform(first) }}
       >
-        {children(view.z)}
+        {children}
       </div>
 
       {/* Zoom, as on the map */}
@@ -334,7 +343,7 @@ const Board: React.FC<{
           title={t.zoomReset}
           aria-label={t.zoomReset}
         >
-          {Math.round(view.z * 100)} %
+          {percent} %
         </button>
         <button type="button" className={zoomButton} onClick={() => zoomCentre(ZOOM_STEP)} title={t.zoomIn} aria-label={t.zoomIn}>
           <FaMagnifyingGlassPlus aria-hidden />
@@ -344,18 +353,163 @@ const Board: React.FC<{
   );
 };
 
-const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
+/** What applets and their windows can do; the same object for as long as the table is open */
+type TableActions = {
+  open: (id: AppletId) => void;
+  close: (id: AppletId) => void;
+  focus: (id: AppletId) => void;
+  move: (id: AppletId, place: Place) => void;
+  openJournal: (characterId: number) => void;
+  scale: () => number;
+};
+
+/** Which applets are open, as one sorted text, so it changes only when one opens or closes */
+const OpenApplets = createContext("");
+
+const NoteBody: React.FC<{ id: number }> = ({ id }) => <NoteApplet note={useCampaignNotes().find((n) => n.id === id)} />;
+const WikiBody: React.FC<{ id: number }> = ({ id }) => <WikiApplet entry={useCampaignWiki().find((e) => e.id === id)} />;
+const StatBody: React.FC<{ id: number; campaignId: number }> = ({ id, campaignId }) => (
+  <LiveStatBlock entry={useCampaignWiki().find((e) => e.id === id)} campaignId={campaignId} />
+);
+const RetinueBody: React.FC<{ id: number }> = ({ id }) => <RetinueApplet asset={useCampaignRetinue().find((a) => a.id === id)} />;
+const SituationBody: React.FC<{ campaignId: number; actions: TableActions }> = ({ campaignId, actions }) => {
+  const open = useContext(OpenApplets).split("|");
+  return (
+    <SituationApplet campaignId={campaignId} isOpen={(id) => open.includes(id)} onUndock={actions.open} onOpenJournal={actions.openJournal} />
+  );
+};
+
+/**
+ * What an applet shows. Each looks up its own data, so it's rendered again
+ * only when that data changes, never because a window moved or another applet
+ * changed.
+ */
+const AppletBody = memo(function AppletBody({ id, campaignId, actions }: { id: AppletId; campaignId: number; actions: TableActions }) {
+  const one = characterApplet(id);
+  if (one) return <MemberApplet id={one.characterId} kind={one.kind} />;
+  const noteId = noteApplet(id);
+  if (noteId !== null) return <NoteBody id={noteId} />;
+  const entryId = wikiApplet(id);
+  if (entryId !== null) return <WikiBody id={entryId} />;
+  const statId = statApplet(id);
+  if (statId !== null) return <StatBody id={statId} campaignId={campaignId} />;
+  const assetId = assetApplet(id);
+  if (assetId !== null) return <RetinueBody id={assetId} />;
+  switch (id as FixedApplet) {
+    case "vitals":
+      return <VitalsApplet />;
+    case "skills":
+      return <SkillsApplet />;
+    case "gear":
+      return <GearApplet />;
+    case "perks":
+      return <PerksApplet />;
+    case "situation":
+      return <SituationBody campaignId={campaignId} actions={actions} />;
+    case "initiative":
+      return <InitiativeApplet />;
+    case "rules":
+      return <RulesApplet />;
+  }
+});
+
+/** An applet in its window on the board */
+const AppletWindow = memo(function AppletWindow({
+  id,
+  place,
+  z,
+  onTop,
+  campaignId,
+  actions,
+}: {
+  id: AppletId;
+  place: Place;
+  z: number;
+  onTop: boolean;
+  campaignId: number;
+  actions: TableActions;
+}) {
+  const t = useDict().play.table;
+  const one = characterApplet(id);
+  const noteId = noteApplet(id);
+  const entryId = wikiApplet(id);
+  const statId = statApplet(id);
+  const assetId = assetApplet(id);
+  const text = noteId !== null || entryId !== null || assetId !== null;
+  const fixed = id as FixedApplet;
+  return (
+    <AppletFrame
+      title={
+        one ? (
+          <MemberTitle id={one.characterId} kind={one.kind} />
+        ) : noteId !== null ? (
+          <NoteTitle id={noteId} />
+        ) : entryId !== null ? (
+          <WikiTitle id={entryId} />
+        ) : statId !== null ? (
+          <WikiTitle id={statId} />
+        ) : assetId !== null ? (
+          <AssetTitle id={assetId} />
+        ) : (
+          t.applets[fixed]
+        )
+      }
+      label={
+        one
+          ? t.kinds[one.kind]
+          : noteId !== null
+            ? t.applets.note
+            : entryId !== null
+              ? t.applets.wiki
+              : statId !== null
+                ? t.applets.stat
+                : assetId !== null
+                  ? t.applets.asset
+                  : t.applets[fixed]
+      }
+      icon={
+        one ? (
+          KIND_ICONS[one.kind]
+        ) : noteId !== null ? (
+          <GiQuillInk />
+        ) : entryId !== null ? (
+          <GiScrollUnfurled />
+        ) : statId !== null ? (
+          <GiSwordsEmblem />
+        ) : assetId !== null ? (
+          <GiWolfHowl />
+        ) : (
+          ICONS[fixed]
+        )
+      }
+      getScale={actions.scale}
+      rect={place}
+      z={z}
+      onTop={onTop}
+      onChange={(next) => actions.move(id, next)}
+      onFocus={() => actions.focus(id)}
+      onClose={() => actions.close(id)}
+      className="cursor-auto"
+      bodyClassName={id === "rules" || text ? "overflow-hidden p-0" : undefined}
+    >
+      <AppletBody id={id} campaignId={campaignId} actions={actions} />
+    </AppletFrame>
+  );
+});
+
+// The other two tabs stay mounted behind the table; they have no business rendering when it changes
+const JournalPane = memo(JournalTab);
+const MapPane = memo(MapTab);
+
+const Table: React.FC<Omit<Props, "initialLayout"> & { onOptions: () => void }> = ({
   campaignId,
   campaignName,
   isDm,
   seat,
   seats,
-  layout,
-  setLayout,
-  seenId,
-  setSeenId,
   onOptions,
 }) => {
+  const { layout, setLayout, seenId, setSeenId } = useContext(LayoutContext)!;
   const dict = useDict();
   const tp = dict.play;
   const t = tp.table;
@@ -373,31 +527,42 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
 
   const setTab = (tab: Tab) => setLayout((l) => ({ ...l, tab }));
   const isOpen = (id: AppletId) => layout.open.some((o) => o.id === id);
-  // A new applet lands in view; one already open comes to the top, unfolded
-  const openApplet = (id: AppletId) =>
-    setLayout((l) => {
-      const found = l.open.find((o) => o.id === id);
-      return {
-        ...l,
-        tab: "table",
-        open: [
-          ...l.open.filter((o) => o.id !== id),
-          { id, place: found ? { ...found.place, folded: false } : placeFor(id, viewRef.current, l.open.length) },
-        ],
-      };
-    });
-  const closeApplet = (id: AppletId) => setLayout((l) => ({ ...l, open: l.open.filter((o) => o.id !== id) }));
-  const focus = (id: AppletId) =>
-    setLayout((l) => {
-      const found = l.open.find((o) => o.id === id);
-      return found && l.open[l.open.length - 1] !== found
-        ? { ...l, open: [...l.open.filter((o) => o !== found), found] }
-        : l;
-    });
-  const move = (id: AppletId, place: Place) =>
-    setLayout((l) => ({ ...l, open: l.open.map((o) => (o.id === id ? { ...o, place } : o)) }));
+  const actions = useMemo(
+    (): TableActions => ({
+      // A new applet lands in view; one already open comes to the top, unfolded
+      open: (id) =>
+        setLayout((l) => {
+          const found = l.open.find((o) => o.id === id);
+          return {
+            ...l,
+            tab: "table",
+            open: [
+              ...l.open.filter((o) => o.id !== id),
+              { id, place: found ? { ...found.place, folded: false } : placeFor(id, viewRef.current, l.open.length) },
+            ],
+          };
+        }),
+      close: (id) => setLayout((l) => ({ ...l, open: l.open.filter((o) => o.id !== id) })),
+      focus: (id) =>
+        setLayout((l) => {
+          const found = l.open.find((o) => o.id === id);
+          return found && l.open[l.open.length - 1] !== found ? { ...l, open: [...l.open.filter((o) => o !== found), found] } : l;
+        }),
+      move: (id, place) => setLayout((l) => ({ ...l, open: l.open.map((o) => (o.id === id ? { ...o, place } : o)) })),
+      openJournal: (characterId) => {
+        setLayout((l) => ({ ...l, tab: "journal" }));
+        router.push(`${back}/play/${characterId}`);
+      },
+      scale: () => viewRef.current.z,
+    }),
+    [setLayout, router, back],
+  );
+  const onScene = useCallback(
+    (next: (scene: TableLayout["scene"]) => TableLayout["scene"]) => setLayout((l) => ({ ...l, scene: next(l.scene) })),
+    [setLayout],
+  );
   // From the add modal: lays an applet on the table, or takes it off
-  const toggle = (id: AppletId) => (isOpen(id) ? closeApplet(id) : openApplet(id));
+  const toggle = (id: AppletId) => (isOpen(id) ? actions.close(id) : actions.open(id));
 
   // The log floats over every tab. Rolls that came in while it was closed are new, and float up briefly.
   const newestId = log?.rolls[0]?.id ?? 0;
@@ -408,52 +573,16 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
     setLayout((l) => ({ ...l, log: { ...l.log, open: !l.log.open } }));
   };
 
-  const bodyOf = (id: AppletId): React.ReactNode => {
-    const one = characterApplet(id);
-    if (one) return <MemberApplet id={one.characterId} kind={one.kind} />;
-    const noteId = noteApplet(id);
-    if (noteId !== null) return <NoteApplet note={notes.find((n) => n.id === noteId)} />;
-    const entryId = wikiApplet(id);
-    if (entryId !== null) return <WikiApplet entry={wiki.find((e) => e.id === entryId)} />;
-    const statId = statApplet(id);
-    if (statId !== null) return <LiveStatBlock entry={wiki.find((e) => e.id === statId)} campaignId={campaignId} />;
-    const assetId = assetApplet(id);
-    if (assetId !== null) return <RetinueApplet asset={retinue.find((a) => a.id === assetId)} />;
-    switch (id as FixedApplet) {
-      case "vitals":
-        return <VitalsApplet />;
-      case "skills":
-        return <SkillsApplet />;
-      case "gear":
-        return <GearApplet />;
-      case "perks":
-        return <PerksApplet />;
-      case "situation":
-        return (
-          <SituationApplet
-            campaignId={campaignId}
-            isOpen={isOpen}
-            onUndock={openApplet}
-            onOpenJournal={(cid) => {
-              setTab("journal");
-              router.push(`${back}/play/${cid}`);
-            }}
-          />
-        );
-      case "initiative":
-        return <InitiativeApplet />;
-      case "rules":
-        return <RulesApplet />;
-    }
-  };
-
   const top = layout.open[layout.open.length - 1]?.id;
+  // In a fixed order on the page (moving a frame would reset the rules); the stacking is only z
+  const windows = [...layout.open].sort((a, b) => a.id.localeCompare(b.id));
   // Every tab stays mounted (the book keeps its page, the board its scroll, the rules their place); only one shows
   const tabClass = (tab: Tab) => (layout.tab === tab ? "visible" : "invisible pointer-events-none");
   const tabIcon: Record<Tab, React.ReactNode> = { journal: <GiOpenBook />, map: <GiTreasureMap />, table: <GiCampfire /> };
 
   return (
-    <SceneProvider enabled={isDm} scene={layout.scene} onScene={(next) => setLayout((l) => ({ ...l, scene: next(l.scene) }))}>
+    <SceneProvider enabled={isDm} scene={layout.scene} onScene={onScene}>
+    <OpenApplets.Provider value={windows.map((o) => o.id).join("|")}>
     <div className="full-bleed flex h-[calc(100dvh-3rem)] flex-col overflow-hidden font-sans text-zinc-100 md:h-dvh">
       {/* The bar: back, whose table, the tabs, the applets */}
       <header className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto px-2 sm:px-3">
@@ -538,90 +667,30 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
       <div className="relative min-h-0 flex-1">
         {/* The journal: the character's panel beside the book, on the blurred, tinted backdrop, as it always was */}
         <section aria-label={t.tabs.journal} className={twMerge("absolute inset-0 flex px-3 pb-3 sm:px-5 sm:pb-5", tabClass("journal"))}>
-          {seat ? <JournalTab /> : <p className="m-auto text-xs text-zinc-500">{t.noJournal}</p>}
+          {seat ? <JournalPane /> : <p className="m-auto text-xs text-zinc-500">{t.noJournal}</p>}
         </section>
 
         {/* The map: a card of its own, the DM's map with everyone's tokens */}
         <section aria-label={t.tabs.map} className={twMerge("absolute inset-0 flex px-3 pb-3 sm:px-5 sm:pb-5", tabClass("map"))}>
           <div className="relative flex-1 overflow-hidden rounded-2xl border border-line bg-zinc-950/70">
-            <MapTab campaignId={campaignId} isDm={isDm} />
+            <MapPane campaignId={campaignId} isDm={isDm} />
           </div>
         </section>
 
         {/* The table: a board larger than the screen, with the applets lying on it */}
         <section aria-label={t.tabs.table} className={twMerge("absolute inset-0 overflow-hidden border-t border-line", tabClass("table"))}>
           <Board view={layout.view} viewRef={viewRef} onView={(view) => setLayout((l) => ({ ...l, view }))}>
-            {/* In a fixed order on the page (moving a frame would reset the rules); the stacking is only z */}
-            {(scale) => [...layout.open]
-              .sort((a, b) => a.id.localeCompare(b.id))
-              .map((o) => {
-                const one = characterApplet(o.id);
-                const noteId = noteApplet(o.id);
-                const entryId = wikiApplet(o.id);
-                const statId = statApplet(o.id);
-                const assetId = assetApplet(o.id);
-                const text = noteId !== null || entryId !== null || assetId !== null;
-                const fixed = o.id as FixedApplet;
-                return (
-                  <AppletFrame
-                    key={o.id}
-                    title={
-                      one ? (
-                        <MemberTitle id={one.characterId} kind={one.kind} />
-                      ) : noteId !== null ? (
-                        <NoteTitle id={noteId} />
-                      ) : entryId !== null ? (
-                        <WikiTitle id={entryId} />
-                      ) : statId !== null ? (
-                        <WikiTitle id={statId} />
-                      ) : assetId !== null ? (
-                        <AssetTitle id={assetId} />
-                      ) : (
-                        t.applets[fixed]
-                      )
-                    }
-                    label={
-                      one
-                        ? t.kinds[one.kind]
-                        : noteId !== null
-                          ? t.applets.note
-                          : entryId !== null
-                            ? t.applets.wiki
-                            : statId !== null
-                              ? t.applets.stat
-                              : assetId !== null
-                                ? t.applets.asset
-                                : t.applets[fixed]
-                    }
-                    icon={
-                      one ? (
-                        KIND_ICONS[one.kind]
-                      ) : noteId !== null ? (
-                        <GiQuillInk />
-                      ) : entryId !== null ? (
-                        <GiScrollUnfurled />
-                      ) : statId !== null ? (
-                        <GiSwordsEmblem />
-                      ) : assetId !== null ? (
-                        <GiWolfHowl />
-                      ) : (
-                        ICONS[fixed]
-                      )
-                    }
-                    scale={scale}
-                    rect={o.place}
-                    z={10 + layout.open.indexOf(o)}
-                    onTop={o.id === top}
-                    onChange={(place) => move(o.id, place)}
-                    onFocus={() => focus(o.id)}
-                    onClose={() => closeApplet(o.id)}
-                    className="cursor-auto"
-                    bodyClassName={o.id === "rules" || text ? "overflow-hidden p-0" : undefined}
-                  >
-                    {bodyOf(o.id)}
-                  </AppletFrame>
-                );
-              })}
+            {windows.map((o) => (
+              <AppletWindow
+                key={o.id}
+                id={o.id}
+                place={o.place}
+                z={10 + layout.open.indexOf(o)}
+                onTop={o.id === top}
+                campaignId={campaignId}
+                actions={actions}
+              />
+            ))}
           </Board>
         </section>
 
@@ -672,17 +741,19 @@ const Table: React.FC<Omit<Props, "initialLayout"> & Shared> = ({
         isDm={isDm}
       />
     </div>
+    </OpenApplets.Provider>
     </SceneProvider>
   );
 };
 
-const Workspace: React.FC<Props> = ({ initialLayout, ...props }) => {
-  const dict = useDict();
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  // Held here, above the character's session, so nothing resets when the character finishes loading
-  const [layout, setLayout] = useState<TableLayout>(initialLayout);
+/**
+ * The table's layout, for the Table alone. It sits above the character's
+ * session, so nothing resets when the character finishes loading, and hands
+ * the rest down untouched: moving a window doesn't render the providers.
+ */
+const LayoutProvider: React.FC<{ campaignId: number; initial: TableLayout; children: React.ReactNode }> = ({ campaignId, initial, children }) => {
+  const [layout, setLayout] = useState<TableLayout>(initial);
   const [seenId, setSeenId] = useState(0);
-  const { seat, isDm, campaignId } = props;
 
   // Kept on the account, so the table follows the user to any device and the
   // server draws it the same next time; saved a moment after the last change
@@ -716,12 +787,22 @@ const Workspace: React.FC<Props> = ({ initialLayout, ...props }) => {
     };
   }, [campaignId]);
 
+  const api = useMemo(() => ({ layout, setLayout, seenId, setSeenId }), [layout, seenId]);
+  return <LayoutContext.Provider value={api}>{children}</LayoutContext.Provider>;
+};
+
+const Workspace: React.FC<Props> = ({ initialLayout, ...props }) => {
+  const dict = useDict();
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const { seat, isDm } = props;
+
   // A player's own dice roll under their character's name, the DM's under "DM"
   const roller =
     !isDm && seat
       ? { who: seat.characterName, characterId: seat.characterId }
       : { who: dict.play.rollLog.dm, characterId: null };
   return (
+    <LayoutProvider campaignId={props.campaignId} initial={initialLayout}>
     <RollLogProvider campaignId={props.campaignId} isDm={isDm}>
       <NotesProvider campaignId={props.campaignId}>
       <WikiProvider campaignId={props.campaignId}>
@@ -732,10 +813,6 @@ const Workspace: React.FC<Props> = ({ initialLayout, ...props }) => {
             <SeatSession seat={seat} optionsOpen={optionsOpen} onOptionsClose={() => setOptionsOpen(false)}>
               <Table
                 {...props}
-                layout={layout}
-                setLayout={setLayout}
-                seenId={seenId}
-                setSeenId={setSeenId}
                 onOptions={() => setOptionsOpen(true)}
               />
             </SeatSession>
@@ -746,6 +823,7 @@ const Workspace: React.FC<Props> = ({ initialLayout, ...props }) => {
       </WikiProvider>
       </NotesProvider>
     </RollLogProvider>
+    </LayoutProvider>
   );
 };
 

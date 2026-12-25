@@ -124,28 +124,31 @@ export const SceneProvider: React.FC<{
     });
   }, [scene, people, rb, retinue, wiki, dict]);
 
-  // The first change turns "every player character" into a list of its own
-  const update = (next: (list: Participant[]) => Participant[]) =>
-    onScene((s) => next(s ?? (people ?? []).map((m) => ({ key: `char:${m.seat.characterId}` }))));
-  const patch: SceneApi["patch"] = (key, change) => update((l) => l.map((p) => (p.key === key ? change(p) : p)));
+  // The same object until something in it changes: moving a window mustn't render the Situation and the map
+  const api = useMemo((): SceneApi => {
+    // The first change turns "every player character" into a list of its own
+    const update = (next: (list: Participant[]) => Participant[]) =>
+      onScene((s) => next(s ?? (people ?? []).map((m) => ({ key: `char:${m.seat.characterId}` }))));
+    const patch: SceneApi["patch"] = (key, change) => update((l) => l.map((p) => (p.key === key ? change(p) : p)));
 
-  const api: SceneApi = {
-    members,
-    has: (key) => members.some((m) => m.key === key),
-    add: (key) => update((l) => (l.some((p) => p.key === key) ? l : [...l, { key }])),
-    addNpc: (entry, name) => update((l) => addNpc(l, entry, name)),
-    remove: (key) => update((l) => l.filter((p) => p.key !== key)),
-    patch,
-    clearInitiative: () => update((l) => l.map((p) => ({ ...p, init: undefined }))),
-    setDanger: (m, level) => {
-      const next = clampDanger(level);
-      if (m.kind === "character") party?.setDanger([m.member.seat.characterId], next);
-      else if (m.kind === "asset") {
-        const master = people?.find((x) => x.seat.characterId === m.asset.character_id)?.state.dangerLevel;
-        // Back at the master's level, it follows them again
-        patch(m.key, (p) => ({ ...p, danger: next === master ? undefined : next }));
-      }
-    },
-  };
+    return {
+      members,
+      has: (key) => members.some((m) => m.key === key),
+      add: (key) => update((l) => (l.some((p) => p.key === key) ? l : [...l, { key }])),
+      addNpc: (entry, name) => update((l) => addNpc(l, entry, name)),
+      remove: (key) => update((l) => l.filter((p) => p.key !== key)),
+      patch,
+      clearInitiative: () => update((l) => l.map((p) => ({ ...p, init: undefined }))),
+      setDanger: (m, level) => {
+        const next = clampDanger(level);
+        if (m.kind === "character") party?.setDanger([m.member.seat.characterId], next);
+        else if (m.kind === "asset") {
+          const master = people?.find((x) => x.seat.characterId === m.asset.character_id)?.state.dangerLevel;
+          // Back at the master's level, it follows them again
+          patch(m.key, (p) => ({ ...p, danger: next === master ? undefined : next }));
+        }
+      },
+    };
+  }, [members, people, party, onScene]);
   return <Scene.Provider value={enabled ? api : null}>{children}</Scene.Provider>;
 };
