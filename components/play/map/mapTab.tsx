@@ -61,7 +61,7 @@ import {
   type MapRow,
   type Token,
 } from "@/lib/endpoints/maps";
-import { readOpenings, readWalls, snapToken, storeWalls, TOKEN_COLOURS, WEAPON_RANGES, type ReachView, type WeaponRange } from "@/lib/rules/maps";
+import { readCutoffs, readOpenings, readWalls, snapToken, storeWalls, TOKEN_COLOURS, WEAPON_RANGES, type ReachView, type WeaponRange } from "@/lib/rules/maps";
 import { addFogOp, readFogOps, type FogOp } from "@/lib/rules/fog";
 import { readShape, TEMPLATE_COLOURS, TEMPLATE_SHAPES, type Template } from "@/lib/rules/templates";
 import { useParty } from "../table/situation";
@@ -420,6 +420,7 @@ const MapTab: React.FC<{
     const next = storeWalls(
       readWalls(m.walls),
       readOpenings(m.walls).map((o, i) => (i === index ? { ...o, open: !o.open } : o)),
+      readCutoffs(m.walls),
     );
     put({ ...m, walls: next });
     openingsSaving.current++;
@@ -478,6 +479,7 @@ const MapTab: React.FC<{
   const mapWalls = map?.walls;
   const walls = useMemo(() => readWalls(mapWalls), [mapWalls]);
   const openings = useMemo(() => readOpenings(mapWalls), [mapWalls]);
+  const cutoffs = useMemo(() => readCutoffs(mapWalls), [mapWalls]);
   const canvasTokens = useMemo(
     () =>
       tokens.map((tk) => ({
@@ -525,6 +527,7 @@ const MapTab: React.FC<{
           gridShown={map.grid_shown}
           walls={walls}
           openings={openings}
+          cutoffs={cutoffs}
           onToggleOpening={isDm ? toggleOpening : undefined}
           showWalls={isDm && showWalls}
           tokens={canvasTokens}

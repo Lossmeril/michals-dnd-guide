@@ -16,7 +16,10 @@ export const readWalls = (value: unknown): Wall[] =>
 export type Opening = { kind: "door" | "window"; line: Wall; open: boolean };
 /** Kept in the same list as the walls: a wall's four numbers, then the kind and 1 when open */
 type StoredOpening = [number, number, number, number, Opening["kind"], 0 | 1];
-export type StoredWall = Wall | StoredOpening;
+/** A cutoff: an outline (its corners, flat) round one part of the picture, a floor or a view, that nobody sees out of or into */
+export type Cutoff = number[];
+type StoredCutoff = ["cut", ...number[]];
+export type StoredWall = Wall | StoredOpening | StoredCutoff;
 
 /** The doors and windows among a map's walls */
 export const readOpenings = (value: unknown): Opening[] =>
@@ -32,17 +35,43 @@ export const readOpenings = (value: unknown): Opening[] =>
         .map(([x1, y1, x2, y2, kind, open]) => ({ kind, line: [x1, y1, x2, y2], open: open === 1 }))
     : [];
 
-export const storeWalls = (walls: Wall[], openings: Opening[]): StoredWall[] => [
+/** The cutoffs among a map's walls */
+export const readCutoffs = (value: unknown): Cutoff[] =>
+  Array.isArray(value)
+    ? value
+        .filter(
+          (w): w is StoredCutoff =>
+            Array.isArray(w) &&
+            w[0] === "cut" &&
+            w.length >= 7 &&
+            w.length % 2 === 1 &&
+            w.slice(1).every((n) => typeof n === "number" && Number.isFinite(n)),
+        )
+        .map(([, ...points]) => points)
+    : [];
+
+/** A cutoff's sides, as walls */
+export const cutoffSides = (c: Cutoff): Wall[] => {
+  const sides: Wall[] = [];
+  for (let i = 0; i + 1 < c.length; i += 2) {
+    const j = (i + 2) % c.length;
+    sides.push([c[i], c[i + 1], c[j], c[j + 1]]);
+  }
+  return sides;
+};
+
+export const storeWalls = (walls: Wall[], openings: Opening[], cutoffs: Cutoff[]): StoredWall[] => [
   ...walls,
   ...openings.map((o): StoredOpening => [...o.line, o.kind, o.open ? 1 : 0]),
+  ...cutoffs.map((c): StoredCutoff => ["cut", ...c]),
 ];
 
-/** What stops sight and shots (walls, anything closed), and what stops a walk (open windows too) */
-export const blockers = (walls: Wall[], openings: Opening[]) => {
+/** What stops sight and shots (walls, anything closed), and what stops a walk (open windows and cutoffs too). Cutoffs only mask sight: see lib/rules/fog.ts */
+export const blockers = (walls: Wall[], openings: Opening[], cutoffs: Cutoff[]) => {
   const closed = openings.filter((o) => !o.open).map((o) => o.line);
-  const windows = openings.filter((o) => o.open && o.kind === "window").map((o) => o.line);
+  const walkOnly = [...openings.filter((o) => o.open && o.kind === "window").map((o) => o.line), ...cutoffs.flatMap(cutoffSides)];
   const sight = closed.length ? [...walls, ...closed] : walls;
-  return { sight, walk: windows.length ? [...sight, ...windows] : sight };
+  return { sight, walk: walkOnly.length ? [...sight, ...walkOnly] : sight };
 };
 
 /** Where `cut` lies along `wall`, from its start in pixels; null when it isn't on it (`near` pixels to the side at most) */

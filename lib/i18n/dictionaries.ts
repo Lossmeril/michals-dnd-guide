@@ -1129,7 +1129,11 @@ const en = {
       gridShownHint: "Turn it off when the picture has a grid of its own: line the overlay up with it first, as tokens snap to the size set here.",
       walls: "Walls",
       wallsHint: "Click from point to point to lay walls; double-click, right-click or Esc ends the line. Ends snap to grid corners; hold Alt to place them freely.",
-      tools: { pan: "Move", wall: "Walls", door: "Door", window: "Window", erase: "Erase" },
+      tools: { pan: "Move", wall: "Walls", door: "Door", window: "Window", cut: "Cutoff", erase: "Erase" },
+      cutoffs: {
+        title: "Cutoffs",
+        hint: "Outline one floor, or what can be seen from a castle wall: click from corner to corner, then click the first corner again (or double-click) to close it. Right-click takes back the last corner, Esc starts over. Corners snap to the grid; hold Alt to place them freely. Nobody inside sees or walks out of it, and nobody outside sees in: their sight fades into the fog over the last two squares (the pink band), so leave about two squares round the rooms. Erase one by its side. Teleport takes a token from one outline to another.",
+      },
       openings: {
         hint: "A door or a window: click its two ends, on a wall already drawn (the gap is cut for you) or anywhere else. Click its icon to open or close it, here or at the table. An open door lets everything through; an open window only sight and shots. Erasing one leaves the wall in its place.",
         count: (n: number) => (n === 1 ? "1 door or window" : `${n} doors and windows`),
@@ -3085,7 +3089,11 @@ const cs: Dict = {
       gridShownHint: "Vypni ji, když má obrázek vlastní mřížku: nejdřív ji s ní srovnej, žetony se přichytávají k velikosti nastavené tady.",
       walls: "Zdi",
       wallsHint: "Klikáním z bodu do bodu kladeš zdi; dvojklik, pravé tlačítko nebo Esc čáru ukončí. Konce se přichytí k rohům mřížky; s Altem je položíš volně.",
-      tools: { pan: "Posun", wall: "Zdi", door: "Dveře", window: "Okno", erase: "Mazat" },
+      tools: { pan: "Posun", wall: "Zdi", door: "Dveře", window: "Okno", cut: "Okraj", erase: "Mazat" },
+      cutoffs: {
+        title: "Okraje",
+        hint: "Obkresli jedno patro nebo to, co je vidět z hradeb: klikej z rohu do rohu a nakonec znovu na první roh (nebo dvojklikem) ho uzavři. Pravé tlačítko vezme zpět poslední roh, Esc začne znovu. Rohy se přichytí k mřížce; s Altem je položíš volně. Nikdo zevnitř nevidí ani nechodí ven a nikdo zvenku nevidí dovnitř: pohled se na posledních dvou políčkách (růžový pás) ztrácí v mlze, takže nech kolem místností asi dvě políčka volna. Smažeš ho za stranu. Z jednoho okraje do druhého žeton přeneseš teleportem.",
+      },
       openings: {
         hint: "Dveře nebo okno: klikni na oba konce, na už nakreslené zdi (mezera se vyřízne sama) nebo kdekoli jinde. Kliknutím na ikonu je otevřeš nebo zavřeš, tady i u stolu. Otevřenými dveřmi projde všechno, otevřeným oknem jen pohled a střelba. Když je smažeš, zůstane na jejich místě zeď.",
         count: (n: number) => (n === 1 ? "1 dveře nebo okno" : `dveře a okna: ${n}`),

@@ -24,9 +24,9 @@ import { MdCurtains, MdCurtainsClosed } from "react-icons/md";
 import { twMerge } from "tailwind-merge";
 import { useDict } from "@/lib/i18n/client";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
-import { blockers, distanceToWall, gridLines, reach, snapCorner, snapToken, snapToWall, squaresBetween, type Grid, type Opening, type ReachView, type Wall } from "@/lib/rules/maps";
+import { blockers, cutoffSides, distanceToWall, gridLines, reach, snapCorner, snapToken, snapToWall, squaresBetween, type Cutoff, type Grid, type Opening, type ReachView, type Wall } from "@/lib/rules/maps";
 import { inTemplate, shapeFromDrag, templatePath, templateTip, type Template, type TemplateShape } from "@/lib/rules/templates";
-import { addFogOp, extendStroke, isRevealed, sightPolygon, type FogOp } from "@/lib/rules/fog";
+import { addFogOp, extendStroke, FADE_SQUARES, fadeCurve, fadeFrom, isRevealed, OWN_SQUARES, ownClearness, sightFrom, sightPolygon, type Fade, type FogOp, type Sight } from "@/lib/rules/fog";
 import type { LiveEvent } from "./liveMap";
 
 export type CanvasToken = {
@@ -65,7 +65,7 @@ export type CanvasTemplate = Template & {
 export type TemplateDraft = { shape: TemplateShape; width: number; color: string };
 
 /** "view" only pans and zooms: nothing on the map can be clicked (the table screen) */
-export type Tool = "pan" | "view" | "teleport" | "wall" | "door" | "window" | "erase" | "reveal" | "hide" | "template";
+export type Tool = "pan" | "view" | "teleport" | "wall" | "door" | "window" | "cut" | "erase" | "reveal" | "hide" | "template";
 
 /** A template's origin: the nearest grid corner or square's middle, unless Alt is held */
 const snapHalf = (x: number, y: number, grid: Grid, free: boolean) => {
@@ -87,6 +87,8 @@ export type CanvasFog = {
 };
 
 const NO_OPENINGS: Opening[] = [];
+const NO_CUTOFFS: Cutoff[] = [];
+const CUTOFF_COLOUR = "#e879f9";
 const OPENING_COLOUR = { door: "#34d399", window: "#38bdf8" };
 
 const OpeningIcon: React.FC<{ opening: Opening }> = ({ opening: { kind, open } }) => {
@@ -98,59 +100,194 @@ const FOG_COLOUR = "#0b0b0f";
 /** The fog's longest side, in canvas pixels; stretched over the map, which also softens its edges */
 const FOG_RES = 1024;
 
-/** The fog over the map: solid, with reveal strokes and sight cut out, hide strokes painted back */
-const FogLayer: React.FC<{ width: number; height: number; ops: FogOp[]; sight: number[][]; opacity: number }> = ({
+/** Steps in a fade: enough to look smooth */
+const FADE_STEPS = 24;
+
+const tracePolygon = (ctx: CanvasRenderingContext2D, poly: number[]) => {
+  ctx.beginPath();
+  ctx.moveTo(poly[0], poly[1]);
+  for (let i = 2; i + 1 < poly.length; i += 2) ctx.lineTo(poly[i], poly[i + 1]);
+  ctx.closePath();
+};
+
+const newCanvas = (w: number, h: number) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  return canvas.getContext("2d");
+};
+
+/** How clear the map is for everyone standing in the same cutoffs, as a picture. Slow, so it's drawn once and kept */
+const drawFade = (ctx: CanvasRenderingContext2D, { inside, outside, square }: Fade, width: number, height: number) => {
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, width, height);
+  ctx.lineJoin = "round";
+  // Bands along the sides, ever narrower and darker, each replacing what's under it
+  ctx.beginPath();
+  for (const c of [...inside, ...outside]) {
+    ctx.moveTo(c[0], c[1]);
+    for (let i = 2; i + 1 < c.length; i += 2) ctx.lineTo(c[i], c[i + 1]);
+    ctx.closePath();
+  }
+  for (let i = FADE_STEPS - 1; i >= 0; i--) {
+    ctx.lineWidth = (2 * FADE_SQUARES * square * (i + 1)) / FADE_STEPS;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.strokeStyle = "black";
+    ctx.stroke();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = `rgba(0,0,0,${fadeCurve(i + 0.5, FADE_STEPS)})`;
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "destination-in";
+  for (const area of inside) {
+    tracePolygon(ctx, area);
+    ctx.fill("evenodd");
+  }
+  ctx.globalCompositeOperation = "destination-out";
+  for (const area of outside) {
+    tracePolygon(ctx, area);
+    ctx.fill("evenodd");
+  }
+};
+
+/** A viewer close to a cutoff still sees what's right round them, on their side of it */
+const drawOwn = (ctx: CanvasRenderingContext2D, { poly, fade }: Sight, width: number, height: number) => {
+  if (!fade?.own) return;
+  const { inside, outside, square } = fade;
+  const { x, y } = fade.own;
+  ctx.save();
+  for (const area of [poly, ...inside]) {
+    tracePolygon(ctx, area);
+    ctx.clip("evenodd");
+  }
+  for (const area of outside) {
+    tracePolygon(ctx, area);
+    ctx.rect(-width, -height, width * 3, height * 3);
+    ctx.clip("evenodd");
+  }
+  const r = OWN_SQUARES * square;
+  const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
+  for (let i = 0; i <= FADE_STEPS; i++) gradient.addColorStop(i / FADE_STEPS, `rgba(0,0,0,${ownClearness((r * i) / FADE_STEPS, square)})`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+};
+
+/** The fog before anyone's sight: solid, with the DM's strokes */
+const paintStrokes = (ctx: CanvasRenderingContext2D, ops: FogOp[], scale: number, width: number, height: number) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.fillStyle = FOG_COLOUR;
+  ctx.strokeStyle = FOG_COLOUR;
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const op of ops) {
+    if (op.m === "all") {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillRect(0, 0, width, height);
+      continue;
+    }
+    ctx.globalCompositeOperation = op.m === "r" ? "destination-out" : "source-over";
+    ctx.beginPath();
+    if (op.p.length === 2) {
+      ctx.arc(op.p[0], op.p[1], op.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.lineWidth = op.r * 2;
+      ctx.moveTo(op.p[0], op.p[1]);
+      for (let i = 2; i + 1 < op.p.length; i += 2) ctx.lineTo(op.p[i], op.p[i + 1]);
+      ctx.stroke();
+    }
+  }
+};
+
+/**
+ * The fog over the map: solid, with reveal strokes and sight cut out, hide
+ * strokes painted back. The strokes and the cutoffs' fades are kept as
+ * pictures, so a moving token only costs its sight polygon.
+ */
+const FogLayer: React.FC<{ width: number; height: number; ops: FogOp[]; sight: Sight[]; cutoffs: Cutoff[]; opacity: number }> = ({
   width,
   height,
   ops,
   sight,
+  cutoffs,
   opacity,
 }) => {
   const ref = useRef<HTMLCanvasElement>(null);
+  const strokes = useRef<{ ctx: CanvasRenderingContext2D; ops: FogOp[] } | null>(null);
+  const apart = useRef<CanvasRenderingContext2D | null>(null);
+  const fades = useRef<{ cutoffs: Cutoff[]; made: Map<string, HTMLCanvasElement> } | null>(null);
   const scale = Math.min(1, FOG_RES / Math.max(width, height));
   const cw = Math.max(1, Math.round(width * scale));
   const ch = Math.max(1, Math.round(height * scale));
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
+    const fits = (c: CanvasRenderingContext2D | null | undefined) => !!c && c.canvas.width === cw && c.canvas.height === ch;
+    if (!fits(strokes.current?.ctx) || strokes.current?.ops !== ops) {
+      const base = fits(strokes.current?.ctx) ? strokes.current!.ctx : newCanvas(cw, ch);
+      if (!base) return;
+      paintStrokes(base, ops, scale, width, height);
+      strokes.current = { ctx: base, ops };
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.clearRect(0, 0, cw, ch);
-    ctx.fillStyle = FOG_COLOUR;
-    ctx.strokeStyle = FOG_COLOUR;
-    ctx.fillRect(0, 0, cw, ch);
+    ctx.globalCompositeOperation = "copy";
+    ctx.drawImage(strokes.current!.ctx.canvas, 0, 0);
+    ctx.globalCompositeOperation = "destination-out";
+
+    // Everyone in the same cutoffs shares one fade: their sight is put together, faded once, then cut out
+    const groups = new Map<string, Sight[]>();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (const op of ops) {
-      if (op.m === "all") {
-        ctx.globalCompositeOperation = "destination-out";
-        ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "black";
+    for (const s of sight) {
+      if (s.poly.length < 6) continue;
+      if (s.fade) {
+        const key = `${s.fade.key} ${s.fade.square}`;
+        groups.set(key, [...(groups.get(key) ?? []), s]);
         continue;
       }
-      ctx.globalCompositeOperation = op.m === "r" ? "destination-out" : "source-over";
-      ctx.beginPath();
-      if (op.p.length === 2) {
-        ctx.arc(op.p[0], op.p[1], op.r, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.lineWidth = op.r * 2;
-        ctx.moveTo(op.p[0], op.p[1]);
-        for (let i = 2; i + 1 < op.p.length; i += 2) ctx.lineTo(op.p[i], op.p[i + 1]);
-        ctx.stroke();
-      }
-    }
-    ctx.globalCompositeOperation = "destination-out";
-    for (const poly of sight) {
-      if (poly.length < 6) continue;
-      ctx.beginPath();
-      ctx.moveTo(poly[0], poly[1]);
-      for (let i = 2; i + 1 < poly.length; i += 2) ctx.lineTo(poly[i], poly[i + 1]);
-      ctx.closePath();
+      tracePolygon(ctx, s.poly);
       ctx.fill();
     }
+    if (fades.current?.cutoffs !== cutoffs) fades.current = { cutoffs, made: new Map() };
+    for (const [key, group] of groups) {
+      const made = fades.current.made;
+      const id = `${key} ${cw}×${ch}`;
+      let fade = made.get(id);
+      if (!fade) {
+        const fresh = newCanvas(cw, ch);
+        if (!fresh) break;
+        fresh.setTransform(scale, 0, 0, scale, 0, 0);
+        drawFade(fresh, group[0].fade!, width, height);
+        made.set(id, (fade = fresh.canvas));
+      }
+      if (!fits(apart.current)) apart.current = newCanvas(cw, ch);
+      const a = apart.current;
+      if (!a) break;
+      a.setTransform(1, 0, 0, 1, 0, 0);
+      a.globalCompositeOperation = "source-over";
+      a.clearRect(0, 0, cw, ch);
+      a.setTransform(scale, 0, 0, scale, 0, 0);
+      a.fillStyle = "black";
+      for (const s of group) {
+        tracePolygon(a, s.poly);
+        a.fill();
+      }
+      a.setTransform(1, 0, 0, 1, 0, 0);
+      a.globalCompositeOperation = "destination-in";
+      a.drawImage(fade, 0, 0);
+      a.setTransform(scale, 0, 0, scale, 0, 0);
+      a.globalCompositeOperation = "source-over";
+      for (const s of group) drawOwn(a, s, width, height);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(a.canvas, 0, 0);
+    }
     ctx.globalCompositeOperation = "source-over";
-  }, [ops, sight, cw, ch, scale, width, height]);
+  }, [ops, sight, cutoffs, cw, ch, scale, width, height]);
   return (
     <canvas
       ref={ref}
@@ -194,6 +331,10 @@ const MapCanvas: React.FC<{
   openings?: Opening[];
   onToggleOpening?: (index: number) => void;
   onEraseOpening?: (index: number) => void;
+  /** Outlines nobody sees out of or into: sight fades towards their sides */
+  cutoffs?: Cutoff[];
+  onAddCutoff?: (cutoff: Cutoff) => void;
+  onEraseCutoff?: (index: number) => void;
   showWalls: boolean;
   tokens: CanvasToken[];
   canMove: boolean;
@@ -233,6 +374,9 @@ const MapCanvas: React.FC<{
   openings = NO_OPENINGS,
   onToggleOpening,
   onEraseOpening,
+  cutoffs = NO_CUTOFFS,
+  onAddCutoff,
+  onEraseCutoff,
   showWalls,
   tokens,
   canMove,
@@ -311,16 +455,30 @@ const MapCanvas: React.FC<{
   const painting = tool === "reveal" || tool === "hide";
   // A template being drawn (from its origin to the pointer), or moved or turned
   const [drawn, setDrawn] = useState<{ ox: number; oy: number; px: number; py: number } | null>(null);
+  // A cutoff being drawn: the corners laid so far, flat
+  const [outline, setOutline] = useState<number[]>([]);
   const [tdrag, setTdrag] = useState<{ id: number; mode: "move" | "tip"; t: Template; dx: number; dy: number; changed: boolean } | null>(null);
   const g = grid.size;
   const t = useDict().play.map.openings;
-  const block = useMemo(() => blockers(walls, openings), [walls, openings]);
+  const block = useMemo(() => blockers(walls, openings, cutoffs), [walls, openings, cutoffs]);
   // Laying walls, doors or windows from point to point
   const laying = tool === "wall" || tool === "door" || tool === "window";
   const layAt = (e: React.PointerEvent) => {
     const p = toMap(e.clientX, e.clientY);
     if (e.altKey) return p;
     return tool === "wall" ? snapCorner(p.x, p.y, grid) : snapToWall(p.x, p.y, walls, grid);
+  };
+
+  /** A cutoff's corner: the nearest grid corner, unless Alt is held */
+  const cutoffCorner = (e: React.PointerEvent) => {
+    const p = toMap(e.clientX, e.clientY);
+    if (e.altKey || g < 4) return p;
+    return { x: grid.x + Math.round((p.x - grid.x) / g) * g, y: grid.y + Math.round((p.y - grid.y) / g) * g };
+  };
+
+  const closeOutline = () => {
+    if (outline.length >= 6) onAddCutoff?.(outline);
+    setOutline([]);
   };
 
   // Templates as they stand on screen: with the one being drawn or dragged
@@ -353,9 +511,9 @@ const MapCanvas: React.FC<{
         ? tokens
             .filter((t) => t.character || t.sight)
             .map((t) => (t.id === dragId && dragX !== undefined && dragY !== undefined ? { ...t, x: dragX, y: dragY } : t))
-            .map((t) => sightPolygon(t.x, t.y, sightRadius, block.sight))
+            .map((t): Sight => ({ poly: sightFrom(t.x, t.y, sightRadius, block.sight), fade: fadeFrom(t.x, t.y, sightRadius, cutoffs, g) }))
         : [],
-    [sightRadius, tokens, block.sight, dragId, dragX, dragY],
+    [sightRadius, tokens, block.sight, cutoffs, g, dragId, dragX, dragY],
   );
   const baseOps = fog?.ops;
   const fogOps = useMemo(() => (baseOps ? (stroke ? addFogOp(baseOps, stroke) : baseOps) : []), [baseOps, stroke]);
@@ -411,6 +569,13 @@ const MapCanvas: React.FC<{
       pan.current = null;
       tap.current = null;
       setChain(null);
+      // The first finger laid a corner: it wasn't meant to
+      if (tool === "cut") setOutline(outline.slice(0, -2));
+      return;
+    }
+    // Right-click takes back a cutoff's last corner
+    if (e.button === 2 && tool === "cut" && outline.length) {
+      setOutline(outline.slice(0, -2));
       return;
     }
     // Right-click ends a wall line; the middle or right button always pans
@@ -425,6 +590,14 @@ const MapCanvas: React.FC<{
       if (chain && drew) onAddWall?.([chain.x, chain.y, at.x, at.y]);
       // A wall goes on from there; a door or a window is done
       setChain(drew && tool !== "wall" ? null : at);
+      return;
+    }
+    if (drawing === "cut") {
+      const p = cutoffCorner(e);
+      const close = (i: number) => Math.hypot(outline[i] - p.x, outline[i + 1] - p.y) < 10 / view.z;
+      // Back at the first corner closes it; the second click of a double-click lays nothing
+      if (outline.length >= 6 && close(0)) closeOutline();
+      else if (!outline.length || !close(outline.length - 2)) setOutline([...outline, p.x, p.y]);
       return;
     }
     if (drawing === "template" && draft) {
@@ -457,7 +630,17 @@ const MapCanvas: React.FC<{
           bestOpening = i;
         }
       });
-      if (bestOpening >= 0) onEraseOpening?.(bestOpening);
+      // A cutoff by its sides, when no wall is nearer
+      let bestCutoff = -1;
+      cutoffs.forEach((c, i) => {
+        const d = Math.min(...cutoffSides(c).map((side) => distanceToWall(p.x, p.y, side)));
+        if (d < bestD) {
+          bestD = d;
+          bestCutoff = i;
+        }
+      });
+      if (bestCutoff >= 0) onEraseCutoff?.(bestCutoff);
+      else if (bestOpening >= 0) onEraseOpening?.(bestOpening);
       else if (best >= 0) onEraseWall?.(best);
       return;
     }
@@ -546,6 +729,7 @@ const MapCanvas: React.FC<{
       setHover(snapToken(p.x, p.y, teleportSize, grid));
       return;
     }
+    if (tool === "cut" && outline.length) setHover(cutoffCorner(e));
     if (laying && chain) setHover(layAt(e));
   };
 
@@ -631,7 +815,7 @@ const MapCanvas: React.FC<{
       ref={area}
       className={twMerge(
         "relative h-full w-full touch-none overflow-hidden select-none",
-        laying || tool === "template" || tool === "teleport" ? "cursor-crosshair" : tool === "erase" ? "cursor-cell" : painting ? "cursor-none" : "cursor-grab active:cursor-grabbing",
+        laying || tool === "cut" || tool === "template" || tool === "teleport" ? "cursor-crosshair" : tool === "erase" ? "cursor-cell" : painting ? "cursor-none" : "cursor-grab active:cursor-grabbing",
         className,
       )}
       onPointerDown={onBackgroundDown}
@@ -639,9 +823,16 @@ const MapCanvas: React.FC<{
       onPointerUp={onUp}
       onPointerCancel={onUp}
       onPointerLeave={() => setHover(null)}
-      onDoubleClick={() => setChain(null)}
+      onDoubleClick={() => {
+        setChain(null);
+        if (tool === "cut") closeOutline();
+      }}
       onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => e.key === "Escape" && setChain(null)}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        setChain(null);
+        setOutline([]);
+      }}
       tabIndex={-1}
       onWheel={(e) => {
         const r = area.current!.getBoundingClientRect();
@@ -712,6 +903,28 @@ const MapCanvas: React.FC<{
                 />
               </g>
             ))}
+          {showWalls &&
+            cutoffs.map((c, i) => (
+              <g key={`c${i}`} fill="none" stroke={CUTOFF_COLOUR} strokeLinejoin="round">
+                {/* The band where sight fades, on either side */}
+                <polygon points={c.join(" ")} strokeOpacity={0.14} strokeWidth={FADE_SQUARES * 2 * g} />
+                <polygon points={c.join(" ")} strokeWidth={3} strokeDasharray="12 6" vectorEffect="non-scaling-stroke" />
+              </g>
+            ))}
+          {tool === "cut" && outline.length > 0 && (
+            <>
+              <polyline
+                points={[...outline, ...(hover ? [hover.x, hover.y] : [])].join(" ")}
+                fill="none"
+                stroke={CUTOFF_COLOUR}
+                strokeWidth={3}
+                strokeDasharray="12 6"
+                vectorEffect="non-scaling-stroke"
+              />
+              {/* The first corner, to click again and close it */}
+              <circle cx={outline[0]} cy={outline[1]} r={7 / view.z} fill={CUTOFF_COLOUR} stroke="white" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+            </>
+          )}
           {laying && chain && (
             <>
               {hover && (
@@ -721,7 +934,7 @@ const MapCanvas: React.FC<{
             </>
           )}
         </svg>
-        {fog && <FogLayer width={width} height={height} ops={fogOps} sight={sight} opacity={fog.opacity} />}
+        {fog && <FogLayer width={width} height={height} ops={fogOps} sight={sight} cutoffs={cutoffs} opacity={fog.opacity} />}
         {tool === "teleport" && hover && (
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 overflow-visible">
             <circle

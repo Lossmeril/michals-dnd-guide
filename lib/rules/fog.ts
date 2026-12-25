@@ -4,7 +4,7 @@
 //
 // Positions are in the map picture's pixels, like everything else on a map.
 
-import type { Wall } from "./maps";
+import { cutoffSides, distanceToWall, type Cutoff, type Wall } from "./maps";
 
 /** One brush stroke (a flat list of points), or "reveal everything" */
 export type FogOp = { m: "r" | "h"; r: number; p: number[] } | { m: "all" };
@@ -78,6 +78,21 @@ export const sightPolygon = (ox: number, oy: number, radius: number, walls: Wall
   return points;
 };
 
+const seen = new WeakMap<Wall[], Map<string, number[]>>();
+/** `sightPolygon`, remembered while the walls stay the same: when one token moves, the others needn't be worked out again */
+export const sightFrom = (ox: number, oy: number, radius: number, walls: Wall[]) => {
+  let known = seen.get(walls);
+  if (!known) seen.set(walls, (known = new Map()));
+  const key = `${ox},${oy},${radius}`;
+  let poly = known.get(key);
+  if (!poly) {
+    // A long drag leaves many places behind: start over rather than keep them all
+    if (known.size >= 200) known.clear();
+    known.set(key, (poly = sightPolygon(ox, oy, radius, walls)));
+  }
+  return poly;
+};
+
 export const inPolygon = (x: number, y: number, poly: number[]) => {
   let inside = false;
   for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
@@ -103,9 +118,65 @@ const nearStroke = (x: number, y: number, r: number, p: number[]) => {
   return false;
 };
 
-/** Is a point out of the fog: painted open (the last stroke over it wins), or in someone's sight */
-export const isRevealed = (x: number, y: number, ops: FogOp[], sight: number[][]) => {
-  if (sight.some((poly) => inPolygon(x, y, poly))) return true;
+/**
+ * How sight fades towards the cutoffs: only points inside the ones the viewer
+ * stands in and outside the others are seen, fading towards every side. That
+ * part is the same for everyone in the same place (`key`), so it's drawn once.
+ * Close to a side, the viewer's own surroundings stay clear (`own`).
+ */
+export type Fade = { key: string; inside: Cutoff[]; outside: Cutoff[]; sides: Wall[]; square: number; own: { x: number; y: number } | null };
+/** What one token sees: its polygon, and its fade when a cutoff is near */
+export type Sight = { poly: number[]; fade: Fade | null };
+
+/** Squares over which sight fades into a cutoff */
+export const FADE_SQUARES = 2;
+/** How far round a viewer close to a side it stays clear, thinning out from half a square on */
+export const OWN_SQUARES = 1.5;
+
+/** The fade for someone at (x, y) who sees `radius` far; null when no cutoff is near enough to matter */
+export const fadeFrom = (x: number, y: number, radius: number, cutoffs: Cutoff[], square: number): Fade | null => {
+  const full = FADE_SQUARES * square;
+  let nearest = Infinity;
+  const sides = cutoffs.flatMap(cutoffSides).filter((line) => {
+    const d = distanceToWall(x, y, line);
+    nearest = Math.min(nearest, d);
+    return d < radius + full;
+  });
+  if (!sides.length) return null;
+  const at = cutoffs.map((c) => inPolygon(x, y, c));
+  return {
+    key: at.map(Number).join(""),
+    inside: cutoffs.filter((_, i) => at[i]),
+    outside: cutoffs.filter((_, i) => !at[i]),
+    sides,
+    square,
+    own: nearest < full + OWN_SQUARES * square ? { x, y } : null,
+  };
+};
+
+/** From 0 at the cutoff to 1 where the fade ends, eased at both */
+export const fadeCurve = (d: number, width: number) => {
+  if (d <= 0) return 0;
+  if (d >= width) return 1;
+  const t = d / width;
+  return t * t * (3 - 2 * t);
+};
+
+/** How clearly a viewer's own surroundings are seen, `d` away from them */
+export const ownClearness = (d: number, square: number) => 1 - fadeCurve(d - square / 2, (OWN_SQUARES - 0.5) * square);
+
+/** How clearly a point is seen through the fade, 0 to 1 */
+export const clearness = (x: number, y: number, fade: Fade | null) => {
+  if (!fade) return 1;
+  const { inside, outside, sides, square, own } = fade;
+  if (!inside.every((c) => inPolygon(x, y, c)) || outside.some((c) => inPolygon(x, y, c))) return 0;
+  const c = fadeCurve(Math.min(...sides.map((line) => distanceToWall(x, y, line))), FADE_SQUARES * square);
+  return own ? 1 - (1 - c) * (1 - ownClearness(Math.hypot(x - own.x, y - own.y), square)) : c;
+};
+
+/** Is a point out of the fog: painted open (the last stroke over it wins), or in someone's sight and not mostly faded */
+export const isRevealed = (x: number, y: number, ops: FogOp[], sight: Sight[]) => {
+  if (sight.some((s) => inPolygon(x, y, s.poly) && clearness(x, y, s.fade) >= 0.5)) return true;
   let open = false;
   for (const op of ops) {
     if (op.m === "all") open = true;

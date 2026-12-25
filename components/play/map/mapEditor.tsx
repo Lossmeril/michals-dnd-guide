@@ -7,16 +7,16 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { FaArrowsUpDownLeftRight, FaDoorClosed, FaEraser, FaMinus, FaPenRuler, FaPlus } from "react-icons/fa6";
+import { FaArrowsUpDownLeftRight, FaDoorClosed, FaEraser, FaMinus, FaPenRuler, FaPlus, FaVectorSquare } from "react-icons/fa6";
 import { MdCurtainsClosed } from "react-icons/md";
 import { twMerge } from "tailwind-merge";
 import Button from "@/components/ui/button";
 import { useDict } from "@/lib/i18n/client";
 import { fetchLibrary, mapImage, updateMap, type MapFolder, type MapRow } from "@/lib/endpoints/maps";
-import { addOpening, readOpenings, readWalls, snapToken, storeWalls, type Opening, type Wall } from "@/lib/rules/maps";
+import { addOpening, readCutoffs, readOpenings, readWalls, snapToken, storeWalls, type Cutoff, type Opening, type Wall } from "@/lib/rules/maps";
 import MapCanvas, { type Tool } from "./mapCanvas";
 
-type Draft = Pick<MapRow, "name" | "folder_id" | "grid_size" | "grid_x" | "grid_y" | "grid_shown"> & { walls: Wall[]; openings: Opening[] };
+type Draft = Pick<MapRow, "name" | "folder_id" | "grid_size" | "grid_x" | "grid_y" | "grid_shown"> & { walls: Wall[]; openings: Opening[]; cutoffs: Cutoff[] };
 
 const draftOf = (m: MapRow): Draft => ({
   name: m.name,
@@ -27,6 +27,7 @@ const draftOf = (m: MapRow): Draft => ({
   grid_shown: m.grid_shown,
   walls: readWalls(m.walls),
   openings: readOpenings(m.walls),
+  cutoffs: readCutoffs(m.walls),
 });
 
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -104,8 +105,8 @@ const MapEditor: React.FC<{
   const save = async () => {
     setSaving(true);
     try {
-      const { walls, openings, ...rest } = draft;
-      const row = await updateMap(map.id, { ...rest, walls: storeWalls(walls, openings), name: draft.name.trim().slice(0, 120) || map.name });
+      const { walls, openings, cutoffs, ...rest } = draft;
+      const row = await updateMap(map.id, { ...rest, walls: storeWalls(walls, openings, cutoffs), name: draft.name.trim().slice(0, 120) || map.name });
       setSaved(draftOf(row));
       setDraft(draftOf(row));
       onSaved(row);
@@ -122,11 +123,12 @@ const MapEditor: React.FC<{
     onClose();
   };
 
-  const tools: { id: "pan" | "wall" | "door" | "window" | "erase"; icon: React.ReactNode }[] = [
+  const tools: { id: "pan" | "wall" | "door" | "window" | "cut" | "erase"; icon: React.ReactNode }[] = [
     { id: "pan", icon: <FaArrowsUpDownLeftRight /> },
     { id: "wall", icon: <FaPenRuler /> },
     { id: "door", icon: <FaDoorClosed /> },
     { id: "window", icon: <MdCurtainsClosed /> },
+    { id: "cut", icon: <FaVectorSquare /> },
     { id: "erase", icon: <FaEraser /> },
   ];
 
@@ -147,6 +149,9 @@ const MapEditor: React.FC<{
           onMove={(_, x, y) => setTest({ x, y })}
           tool={tool}
           openings={draft.openings}
+          cutoffs={draft.cutoffs}
+          onAddCutoff={(c) => change({ cutoffs: [...draft.cutoffs, c] })}
+          onEraseCutoff={(i) => change({ cutoffs: draft.cutoffs.filter((_, j) => j !== i) })}
           onToggleOpening={(i) => change({ openings: draft.openings.map((o, j) => (j === i ? { ...o, open: !o.open } : o)) })}
           onAddWall={(w) =>
             change(
@@ -253,6 +258,14 @@ const MapEditor: React.FC<{
             >
               {t.clearWalls}
             </Button>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <div className="flex items-baseline gap-2">
+              <Label>{t.cutoffs.title}</Label>
+              <span className="ml-auto text-xs text-zinc-500">{draft.cutoffs.length}</span>
+            </div>
+            <p className="text-xs text-zinc-500">{t.cutoffs.hint}</p>
           </section>
         </div>
       </aside>
