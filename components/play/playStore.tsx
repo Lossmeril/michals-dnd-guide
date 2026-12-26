@@ -618,6 +618,22 @@ export const PlaySession: React.FC<Parameters<typeof usePlaySession>[0] & { chil
   return <Context.Provider value={store}>{children}</Context.Provider>;
 };
 
+/** What can be done with a character's items */
+export type ItemsApi = Pick<PlayStore, "adjust" | "toggleBroken" | "toggleCarried" | "setItemNote" | "remove" | "addItems">;
+
+/** Another character's items than the open one's: the DM's inventory applets */
+const ItemsContext = createContext<ItemsApi | null>(null);
+export const ItemsProvider = ItemsContext.Provider;
+
+/** The items the controls change: those of the nearest ItemsProvider, otherwise the open character's */
+export const useItems = (): ItemsApi => {
+  const own = useContext(ItemsContext);
+  const store = useContext(Context);
+  const api = own ?? store;
+  if (!api) throw new Error("useItems outside PlaySession and ItemsProvider");
+  return api;
+};
+
 /** The store, or null outside a play session (e.g. on the character sheet) */
 export const usePlayMaybe = () => useContext(Context);
 

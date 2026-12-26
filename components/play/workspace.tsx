@@ -128,6 +128,7 @@ const KIND_ICONS: Record<CharacterKind, React.ReactNode> = {
   char: <GiCampfire />,
   pools: <GiHeartBeats />,
   purse: <GiTwoCoins />,
+  items: <GiBackpack />,
   perks: <GiSpellBook />,
 };
 

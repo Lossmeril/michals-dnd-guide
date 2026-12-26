@@ -3,7 +3,7 @@
 // What can lie on the table, in one place: the open character's applets, the
 // table's own (the Situation, the rules), wiki entries known at this table,
 // any note from anyone's journal in the campaign, and for the DM, single parts of one
-// character (their pools, purse, perks, or everything).
+// character (their pools, purse, inventory, perks, or everything).
 // A click lays an applet on the table or takes it off; the modal stays open.
 // The long lists (wiki entries, the retinue, notes) are one row each that
 // opens its own searchable popup, so the modal stays short.

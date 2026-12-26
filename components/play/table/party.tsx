@@ -1,8 +1,8 @@
 "use client";
 
 // The party as the DM's table sees it: every player character's play and
-// purse, kept live, and the controls to change them (exhaustion, Scars, Danger
-// Level, coins and Material), for the Situation and one-character windows.
+// purse and items, kept live, and the controls to change them (exhaustion,
+// Scars, Danger Level, coins, Material, the inventory), for the Situation and one-character windows.
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { GiDeathSkull } from "react-icons/gi";
@@ -10,7 +10,16 @@ import { toast } from "sonner";
 import { twMerge } from "tailwind-merge";
 import { RESOURCE_STYLES } from "@/components/game/resources";
 import { fetchCharacterBuild } from "@/lib/endpoints/character_build";
-import { fetchCampaignPlayStates, fetchPlaySeats, savePlayState, setPurse, type Seat } from "@/lib/endpoints/play";
+import {
+  addInventoryRows,
+  deleteInventoryRow,
+  fetchCampaignPlayStates,
+  fetchPlaySeats,
+  savePlayState,
+  setPurse,
+  updateInventoryRow,
+  type Seat,
+} from "@/lib/endpoints/play";
 import { fetchRulebook } from "@/lib/endpoints/rulebook";
 import { useDict } from "@/lib/i18n/client";
 import { backgroundVariant, type Build, type Rulebook } from "@/lib/rules/character";
@@ -35,7 +44,11 @@ import CoinIcon from "../coinIcon";
 import { MiniStepper } from "../itemControls";
 import { Box } from "../poolCard";
 import type { CharacterKind } from "./layout";
+import { ItemsProvider, type ItemsApi } from "../playStore";
+import { InventoryList } from "./inventoryList";
 import { PerksList } from "./perksList";
+
+type Item = Tables<"character_items">;
 
 export type Member = {
   seat: Seat;
@@ -44,16 +57,19 @@ export type Member = {
   state: PlayState;
   coins: number;
   material: number;
+  items: Item[];
 };
 
 type PartyApi = {
   loading: boolean;
   members: Member[];
-  /** For the perks applet */
+  /** For the perks and inventory applets */
   rb: Rulebook | null;
   setState: (id: number, next: PlayState) => void;
   setPurse: (id: number, coins: number, material: number) => void;
   setDanger: (ids: number[], level: number) => void;
+  /** One character's items, to change */
+  itemsOf: (id: number) => ItemsApi;
 };
 
 const PartyContext = createContext<PartyApi | null>(null);
@@ -72,10 +88,14 @@ export const PartyProvider: React.FC<{ campaignId: number; enabled: boolean; chi
   const [members, setMembers] = useState<Member[]>([]);
   const [rulebook, setRulebook] = useState<Rulebook | null>(null);
   const ref = useRef(members);
+  // Item saves on their way, per character; live changes of those items wait for them
+  const pendingItems = useRef(new Map<number, number>());
   const put = (next: Member[]) => {
     ref.current = next;
     setMembers(next);
   };
+  const putItems = (id: number, change: (list: Item[]) => Item[]) =>
+    put(ref.current.map((m) => (m.seat.characterId === id ? { ...m, items: change(m.items) } : m)));
 
   useEffect(() => {
     if (!enabled) return;
@@ -104,6 +124,7 @@ export const PartyProvider: React.FC<{ campaignId: number; enabled: boolean; chi
               state: states.get(seat.characterId) ?? playStateFromRow(null),
               coins: found.character.coins_copper ?? variant?.coins_copper ?? 0,
               material: found.character.material ?? variant?.material ?? 0,
+              items: found.inventory,
             },
           ];
         }),
@@ -123,20 +144,37 @@ export const PartyProvider: React.FC<{ campaignId: number; enabled: boolean; chi
             },
           );
         if (ids.length)
-          channel = channel.on(
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "characters", filter: `id=in.(${ids.join(",")})` },
-            (e) => {
-              const row = e.new as Tables<"characters">;
-              put(
-                ref.current.map((m) =>
-                  m.seat.characterId === row.id
-                    ? { ...m, coins: row.coins_copper ?? m.coins, material: row.material ?? m.material }
-                    : m,
-                ),
-              );
-            },
-          );
+          channel = channel
+            .on(
+              "postgres_changes",
+              { event: "UPDATE", schema: "public", table: "characters", filter: `id=in.(${ids.join(",")})` },
+              (e) => {
+                const row = e.new as Tables<"characters">;
+                put(
+                  ref.current.map((m) =>
+                    m.seat.characterId === row.id
+                      ? { ...m, coins: row.coins_copper ?? m.coins, material: row.material ?? m.material }
+                      : m,
+                  ),
+                );
+              },
+            )
+            .on(
+              "postgres_changes",
+              { event: "*", schema: "public", table: "character_items", filter: `character_id=in.(${ids.join(",")})` },
+              (e) => {
+                const gone = e.eventType === "DELETE";
+                const row = (gone ? e.old : e.new) as Item;
+                if (pendingItems.current.get(row.character_id)) return;
+                putItems(row.character_id, (list) =>
+                  gone
+                    ? list.filter((r) => r.id !== row.id)
+                    : list.some((r) => r.id === row.id)
+                      ? list.map((r) => (r.id === row.id ? row : r))
+                      : [...list, row],
+                );
+              },
+            );
         return channel;
       });
     })().catch((e) => {
@@ -147,6 +185,7 @@ export const PartyProvider: React.FC<{ campaignId: number; enabled: boolean; chi
       live = false;
       leave?.();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- putItems only reads refs
   }, [campaignId, enabled]);
 
   const failed = (before: Member[]) => (e: unknown) => {
@@ -154,7 +193,49 @@ export const PartyProvider: React.FC<{ campaignId: number; enabled: boolean; chi
     toast.error(e instanceof Error ? `${tp.saveFailed} ${e.message}` : tp.saveFailed);
   };
 
+  const trackItems = <T,>(id: number, saving: Promise<T>) => {
+    const pending = pendingItems.current;
+    pending.set(id, (pending.get(id) ?? 0) + 1);
+    return saving.finally(() => pending.set(id, (pending.get(id) ?? 1) - 1));
+  };
+  const itemsOf = (id: number): ItemsApi => {
+    const itemsFailed = (e: unknown) => toast.error(e instanceof Error ? `${tp.saveFailed} ${e.message}` : tp.saveFailed);
+    /** Changes one row, or removes it with null; only the items go back if saving fails */
+    const change = (rowId: number, f: (r: Item) => Item | null) => {
+      const before = ref.current.find((m) => m.seat.characterId === id)?.items ?? [];
+      const row = before.find((r) => r.id === rowId);
+      if (!row) return;
+      const next = f(row);
+      putItems(id, (list) => list.flatMap((r) => (r.id === rowId ? (next ?? []) : [r])));
+      const saving = next
+        ? updateInventoryRow(rowId, { quantity: next.quantity, broken: next.broken, carried: next.carried, note: next.note })
+        : deleteInventoryRow(rowId);
+      trackItems(id, saving).catch((e) => {
+        putItems(id, () => before);
+        itemsFailed(e);
+      });
+    };
+    return {
+      adjust: (rowId, delta) => change(rowId, (r) => ({ ...r, quantity: Math.max(0, r.quantity + delta) })),
+      toggleBroken: (rowId) => change(rowId, (r) => ({ ...r, broken: !r.broken })),
+      toggleCarried: (rowId) => change(rowId, (r) => ({ ...r, carried: !r.carried })),
+      setItemNote: (rowId, note) => change(rowId, (r) => ({ ...r, note: note.trim() || null })),
+      remove: (rowId) => change(rowId, () => null),
+      addItems: async (rows) => {
+        try {
+          const saved = await trackItems(id, addInventoryRows(rows.map((r) => ({ ...r, character_id: id }))));
+          putItems(id, (list) => [...list.filter((r) => !saved.some((n) => n.id === r.id)), ...saved]);
+          return true;
+        } catch (e) {
+          itemsFailed(e);
+          return false;
+        }
+      },
+    };
+  };
+
   const api: PartyApi = {
+    itemsOf,
     loading,
     members,
     rb: rulebook,
@@ -397,7 +478,18 @@ export const MemberControls: React.FC<{ m: Member }> = ({ m }) => (
   </div>
 );
 
-/** One character in a window of their own: everything, or only their pools, purse or perks */
+/** A character's inventory, for the DM to look through and change */
+export const MemberItems: React.FC<{ m: Member }> = ({ m }) => {
+  const party = useParty();
+  if (!party?.rb) return null;
+  return (
+    <ItemsProvider value={party.itemsOf(m.seat.characterId)}>
+      <InventoryList rb={party.rb} inventory={m.items} characterName={m.character.name} />
+    </ItemsProvider>
+  );
+};
+
+/** One character in a window of their own: everything, or only their pools, purse, inventory or perks */
 export const MemberApplet: React.FC<{ id: number; kind: CharacterKind }> = ({ id, kind }) => {
   const party = useParty();
   const tp = useDict().play;
@@ -409,6 +501,8 @@ export const MemberApplet: React.FC<{ id: number; kind: CharacterKind }> = ({ id
       return <MemberPools m={m} />;
     case "purse":
       return <MemberPurse m={m} />;
+    case "items":
+      return <MemberItems m={m} />;
     case "perks":
       return party.rb ? <PerksList rb={party.rb} build={m.build} /> : null;
     default:

@@ -17,7 +17,7 @@ import Segmented from "@/components/ui/segmented";
 import { Overline } from "@/components/ui/typography";
 import ItemIcon from "@/components/game/itemIcon";
 import { kindOf, KINDS } from "@/components/character/gear";
-import { usePlay } from "./playStore";
+import { useItems } from "./playStore";
 import { useRollLog } from "./rollLog";
 
 type Mode = "list" | "custom";
@@ -66,7 +66,7 @@ const AddItemDialog: React.FC<{ rb: Rulebook; characterName?: string; onClose: (
 }) => {
   const dict = useDict();
   const t = dict.play.addItem;
-  const play = usePlay();
+  const items = useItems();
   const [mode, setMode] = useState<Mode>("list");
   const [query, setQuery] = useState("");
   const [itemId, setItemId] = useState<string | null>(null);
@@ -109,7 +109,7 @@ const AddItemDialog: React.FC<{ rb: Rulebook; characterName?: string; onClose: (
       label = name.trim();
     }
     setSaving(true);
-    const ok = await play.addItems(rows);
+    const ok = await items.addItems(rows);
     setSaving(false);
     if (ok) {
       toast.success(t.added(quantity > 1 ? `${quantity}× ${label}` : label));

@@ -12,7 +12,7 @@ import { useDict } from "@/lib/i18n/client";
 import type { Tables } from "@/lib/types/database.types";
 import Button from "@/components/ui/button";
 import Modal from "@/components/ui/modal";
-import { usePlay } from "./playStore";
+import { useItems } from "./playStore";
 
 type Tone = "dark" | "paper";
 
@@ -50,10 +50,10 @@ export const MiniStepper: React.FC<{
 /** The item's note: a weapon's name, where it was found; empty removes it */
 const NoteDialog: React.FC<{ row: Tables<"character_items">; name: string; onClose: () => void }> = ({ row, name, onClose }) => {
   const t = useDict().play;
-  const play = usePlay();
+  const items = useItems();
   const [text, setText] = useState(row.note ?? "");
   const save = () => {
-    if (text.trim() !== (row.note ?? "")) play.setItemNote(row.id, text);
+    if (text.trim() !== (row.note ?? "")) items.setItemNote(row.id, text);
     onClose();
   };
   return (
@@ -97,11 +97,11 @@ export const ItemActions: React.FC<{ row: Tables<"character_items">; name: strin
   className,
 }) => {
   const t = useDict().play;
-  const play = usePlay();
+  const items = useItems();
   const [noting, setNoting] = useState(false);
   return (
     <span className={twMerge("inline-flex shrink-0 items-center gap-1 no-underline", className)}>
-      <MiniStepper value={row.quantity} onChange={(d) => play.adjust(row.id, d)} tone={tone} label={name} />
+      <MiniStepper value={row.quantity} onChange={(d) => items.adjust(row.id, d)} tone={tone} label={name} />
       <button type="button" className={iconButton(tone)} onClick={() => setNoting(true)} title={t.itemNote} aria-label={`${t.itemNote}: ${name}`}>
         <FaPen />
       </button>
@@ -109,7 +109,7 @@ export const ItemActions: React.FC<{ row: Tables<"character_items">; name: strin
       <button
         type="button"
         className={iconButton(tone, row.broken)}
-        onClick={() => play.toggleBroken(row.id)}
+        onClick={() => items.toggleBroken(row.id)}
         title={row.broken ? t.repairItem : t.breakItem}
         aria-label={`${row.broken ? t.repairItem : t.breakItem}: ${name}`}
         aria-pressed={row.broken}
@@ -119,7 +119,7 @@ export const ItemActions: React.FC<{ row: Tables<"character_items">; name: strin
       <button
         type="button"
         className={iconButton(tone, !row.carried)}
-        onClick={() => play.toggleCarried(row.id)}
+        onClick={() => items.toggleCarried(row.id)}
         title={t.leaveBehind}
         aria-label={`${t.leaveBehind}: ${name}`}
         aria-pressed={!row.carried}
@@ -129,7 +129,7 @@ export const ItemActions: React.FC<{ row: Tables<"character_items">; name: strin
       <button
         type="button"
         className={iconButton(tone)}
-        onClick={() => play.remove(row.id)}
+        onClick={() => items.remove(row.id)}
         title={t.removeItem}
         aria-label={`${t.removeItem}: ${name}`}
       >

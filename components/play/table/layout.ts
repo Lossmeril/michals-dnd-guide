@@ -24,9 +24,9 @@ export type FixedApplet = (typeof APPLETS)[number];
 
 /**
  * The DM's applets about one character, `<kind>:<character id>`: everything
- * the Situation lets them change, only the pools, only the purse, or the perks
+ * the Situation lets them change, only the pools, only the purse, the inventory, or the perks
  */
-export const CHARACTER_KINDS = ["char", "pools", "purse", "perks"] as const;
+export const CHARACTER_KINDS = ["char", "pools", "purse", "items", "perks"] as const;
 export type CharacterKind = (typeof CHARACTER_KINDS)[number];
 /** A note from anyone's journal in the campaign, `note:<note id>` */
 export type NoteApplet = `note:${number}`;
@@ -64,7 +64,7 @@ export const noteApplet = (id: AppletId): number | null => {
 
 /** A one-character applet's kind and character, or null for a fixed one */
 export const characterApplet = (id: AppletId): { kind: CharacterKind; characterId: number } | null => {
-  const m = /^(char|pools|purse|perks):(\d+)$/.exec(id);
+  const m = /^(char|pools|purse|items|perks):(\d+)$/.exec(id);
   return m ? { kind: m[1] as CharacterKind, characterId: Number(m[2]) } : null;
 };
 
@@ -111,6 +111,7 @@ const CHARACTER_SIZES: Record<CharacterKind, { w: number; h: number }> = {
   char: { w: 320, h: 520 },
   pools: { w: 300, h: 400 },
   purse: { w: 300, h: 170 },
+  items: { w: 360, h: 520 },
   perks: { w: 360, h: 520 },
 };
 
