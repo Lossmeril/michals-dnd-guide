@@ -525,6 +525,13 @@ export const equipmentPages = (rb: Rulebook, build: Build, inventory: Row[], dic
           <li key={w.id}>
             <div className="flex items-baseline gap-2">
               <span className="libre font-bold text-dnd-red">{w.name}</span>
+              {inventory
+                .filter((r) => r.item_id === w.id && r.carried && !r.broken && r.note)
+                .map((r) => (
+                  <span key={r.id} className="italic text-dnd-ink/70">
+                    ({r.note})
+                  </span>
+                ))}
               {w.damage && (
                 <span className="ml-auto tabular-nums">
                   {lang === "cs" ? w.damage.replace(/(\d)d(\d)/g, "$1k$2") : w.damage} {t.plusLevel}{w.damage_type ? ` ${damageTypeName(w.damage_type, lang)}` : ""}

@@ -16,6 +16,7 @@ import NumberStepper from "@/components/ui/numberStepper";
 import Segmented from "@/components/ui/segmented";
 import { Overline } from "@/components/ui/typography";
 import ItemIcon from "@/components/game/itemIcon";
+import { kindOf, KINDS } from "@/components/character/gear";
 import { usePlay } from "./playStore";
 import { useRollLog } from "./rollLog";
 
@@ -79,6 +80,15 @@ const AddItemDialog: React.FC<{ rb: Rulebook; characterName?: string; onClose: (
     const q = fold(query.trim());
     return q ? sorted.filter((i) => fold(i.name).includes(q)) : sorted;
   }, [sorted, query]);
+  // By kind like the inventory, bundles on their own; empty groups left out
+  const groups = [
+    ...KINDS.map((k) => ({
+      key: k as string,
+      label: { weapons: dict.cc.weapons, armour: dict.cc.armour, gear: dict.cc.gearTools, mounts: dict.cc.mounts }[k],
+      items: shown.filter((i) => bundleContents(i).length === 0 && kindOf(i) === k),
+    })),
+    { key: "bundles", label: t.bundles, items: shown.filter((i) => bundleContents(i).length > 0) },
+  ].filter((g) => g.items.length > 0);
   const picked = rb.items.find((i) => i.id === itemId);
   const canAdd = mode === "list" ? !!picked : name.trim().length > 0;
 
@@ -148,9 +158,13 @@ const AddItemDialog: React.FC<{ rb: Rulebook; characterName?: string; onClose: (
             aria-label={t.search}
             className={inputClass}
           />
-          <ul className="max-h-64 overflow-y-auto rounded-lg border border-line">
-            {shown.length === 0 && <li className="p-3 text-sm text-zinc-500">{t.noMatch}</li>}
-            {shown.map((item) => {
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-line">
+            {groups.length === 0 && <p className="p-3 text-sm text-zinc-500">{t.noMatch}</p>}
+            {groups.map((g) => (
+              <section key={g.key}>
+                <h4 className="sticky top-0 z-10 border-b border-line bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-zinc-400">{g.label}</h4>
+                <ul>
+                  {g.items.map((item) => {
               const pieces = bundleContents(item);
               const on = item.id === itemId;
               return (
@@ -160,7 +174,7 @@ const AddItemDialog: React.FC<{ rb: Rulebook; characterName?: string; onClose: (
                     onClick={() => setItemId(item.id)}
                     aria-pressed={on}
                     className={twMerge(
-                      "flex w-full items-center gap-2.5 rounded-none border-b border-line bg-transparent px-2.5 py-1.5 text-left font-normal text-zinc-200 last:border-b-0 hover:bg-zinc-800",
+                      "flex w-full items-center justify-start gap-2.5 rounded-none border-b border-line bg-transparent px-2.5 py-1.5 text-left font-normal text-zinc-200 last:border-b-0 hover:bg-zinc-800",
                       on && "bg-zinc-800 text-zinc-100 ring-1 ring-inset ring-dnd-red",
                     )}
                   >
@@ -177,7 +191,10 @@ const AddItemDialog: React.FC<{ rb: Rulebook; characterName?: string; onClose: (
                 </li>
               );
             })}
-          </ul>
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
       ) : (
         <label className="flex flex-col gap-1">

@@ -182,7 +182,7 @@ const usePlaySession = ({
     itemsRef.current = list;
     setItems(list);
     const saving = next
-      ? updateInventoryRow(id, { quantity: next.quantity, broken: next.broken, carried: next.carried })
+      ? updateInventoryRow(id, { quantity: next.quantity, broken: next.broken, carried: next.carried, note: next.note })
       : deleteInventoryRow(id);
     track("items", saving).catch((e) => {
       itemsRef.current = before;
@@ -583,6 +583,8 @@ const usePlaySession = ({
     /** Scar the item (it breaks), or mark it repaired */
     toggleBroken: (id: number) => changeItem(id, (r) => ({ ...r, broken: !r.broken })),
     toggleCarried: (id: number) => changeItem(id, (r) => ({ ...r, carried: !r.carried })),
+    /** A name or anything worth remembering, shown in brackets after the item */
+    setItemNote: (id: number, note: string) => changeItem(id, (r) => ({ ...r, note: note.trim() || null })),
     remove: (id: number) => changeItem(id, () => null),
     addItems,
     personality: story.personality,

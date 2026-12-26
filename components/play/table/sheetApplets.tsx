@@ -439,6 +439,8 @@ const Gear: React.FC<Sheet> = ({ rb, build, character }) => {
     dice.open(options[0].setup, { options });
   };
 
+  // A weapon's notes, e.g. its name, stand by its numbers too
+  const notesOf = (id: string) => inventory.flatMap((r) => (r.item_id === id && r.carried && !r.broken && r.note ? [r.note] : []));
   return (
     <div className="flex flex-col gap-2.5">
       <div>
@@ -480,6 +482,11 @@ const Gear: React.FC<Sheet> = ({ rb, build, character }) => {
                   />
                 )}
               </div>
+              {notesOf(w.id).map((n, i) => (
+                <p key={i} className="text-[11px] text-zinc-400 italic">
+                  {n}
+                </p>
+              ))}
               {w.properties && <p className="text-[11px] text-zinc-500">{propertiesText(w.properties, dict.lang)}</p>}
             </li>
           ))}
@@ -504,7 +511,10 @@ const Gear: React.FC<Sheet> = ({ rb, build, character }) => {
                 (r.broken || !r.carried || r.quantity === 0) && "text-zinc-500",
               )}
             >
-              <span className={twMerge("min-w-0 flex-1 truncate", r.broken && "line-through")}>{nameOf(r)}</span>
+              <span className="min-w-0 flex-1" title={r.note ?? undefined}>
+                <span className={twMerge("block truncate", r.broken && "line-through")}>{nameOf(r)}</span>
+                {r.note && <span className="block truncate text-[11px] text-zinc-400 italic">{r.note}</span>}
+              </span>
               <ItemActions row={r} name={nameOf(r)} />
             </li>
           ))}

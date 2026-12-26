@@ -98,9 +98,9 @@ export const deleteMap = async (map: MapRow) => {
 // The campaign's map ---------------------------------------------------------
 
 export const fetchShownMap = async (campaignId: number) => {
-  const { data, error } = await db().from("campaigns").select("map_id, map_moves").eq("id", campaignId).single();
+  const { data, error } = await db().from("campaigns").select("map_id, map_moves, map_hidden").eq("id", campaignId).single();
   if (error) throw error;
-  return { map: data.map_id ? await fetchMap(data.map_id) : null, moves: data.map_moves as MapMoves };
+  return { map: data.map_id ? await fetchMap(data.map_id) : null, moves: data.map_moves as MapMoves, hidden: data.map_hidden };
 };
 
 /** The DM: who may move tokens */
@@ -115,9 +115,9 @@ export const fetchMap = async (id: number) => {
   return data;
 };
 
-/** The DM shows a map at the table, or none */
-export const showMap = async (campaignId: number, mapId: number | null) => {
-  const { error } = await db().from("campaigns").update({ map_id: mapId }).eq("id", campaignId);
+/** The DM puts a map on the table, or none; hidden, only the DM sees it (to prepare it) */
+export const showMap = async (campaignId: number, mapId: number | null, hidden = false) => {
+  const { error } = await db().from("campaigns").update({ map_id: mapId, map_hidden: hidden }).eq("id", campaignId);
   if (error) throw error;
 };
 

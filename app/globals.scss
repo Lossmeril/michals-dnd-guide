@@ -159,6 +159,15 @@ html[data-mode="light"] {
 html:not([data-mode="light"]) {
   color-scheme: dark;
 }
+// A dark dialog opened from parchment (the journal) keeps the app's colours
+.dark-dialog {
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-dnd-red: var(--accent-d);
+}
+html[data-mode="light"] .dark-dialog {
+  --color-line: rgb(0 0 0 / 0.1);
+  --color-dnd-red: var(--accent-l);
+}
 // The picture behind everything: its own fixed layer, so scrolling never
 // repaints it (unlike background-attachment: fixed), and no live blur
 .app-backdrop {

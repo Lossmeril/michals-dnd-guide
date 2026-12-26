@@ -1,14 +1,17 @@
 "use client";
 
 // Small controls for things that change in play: a compact − n + counter, and
-// an item's actions (one more, one fewer, scar it, leave it behind, remove).
+// an item's actions (one more, one fewer, a note, scar it, leave it behind, remove).
 // The same controls sit in the dark panel and on the journal's parchment.
 
-import { FaMinus, FaPlus, FaTrashCan } from "react-icons/fa6";
+import { useState } from "react";
+import { FaMinus, FaPen, FaPlus, FaTrashCan } from "react-icons/fa6";
 import { GiBrokenShield, GiKnapsack } from "react-icons/gi";
 import { twMerge } from "tailwind-merge";
 import { useDict } from "@/lib/i18n/client";
 import type { Tables } from "@/lib/types/database.types";
+import Button from "@/components/ui/button";
+import Modal from "@/components/ui/modal";
 import { usePlay } from "./playStore";
 
 type Tone = "dark" | "paper";
@@ -44,7 +47,49 @@ export const MiniStepper: React.FC<{
   );
 };
 
-/** Quantity, scar, carried and remove for one inventory row */
+/** The item's note: a weapon's name, where it was found; empty removes it */
+const NoteDialog: React.FC<{ row: Tables<"character_items">; name: string; onClose: () => void }> = ({ row, name, onClose }) => {
+  const t = useDict().play;
+  const play = usePlay();
+  const [text, setText] = useState(row.note ?? "");
+  const save = () => {
+    if (text.trim() !== (row.note ?? "")) play.setItemNote(row.id, text);
+    onClose();
+  };
+  return (
+    <Modal
+      isOpen
+      size="sm"
+      tone="dark"
+      onClose={onClose}
+      title={name}
+      description={t.itemNoteHint}
+      footer={
+        <>
+          <Button variant="dark-ghost" onClick={onClose}>
+            {t.cancel}
+          </Button>
+          <Button variant="light" onClick={save}>
+            {t.itemNoteSave}
+          </Button>
+        </>
+      }
+    >
+      <input
+        autoFocus
+        value={text}
+        maxLength={200}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && save()}
+        placeholder={t.itemNotePlaceholder}
+        aria-label={t.itemNote}
+        className="h-9 w-full rounded-lg border border-line bg-zinc-950 px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-2 focus:outline-zinc-400"
+      />
+    </Modal>
+  );
+};
+
+/** Quantity, note, scar, carried and remove for one inventory row */
 export const ItemActions: React.FC<{ row: Tables<"character_items">; name: string; tone?: Tone; className?: string }> = ({
   row,
   name,
@@ -53,9 +98,14 @@ export const ItemActions: React.FC<{ row: Tables<"character_items">; name: strin
 }) => {
   const t = useDict().play;
   const play = usePlay();
+  const [noting, setNoting] = useState(false);
   return (
     <span className={twMerge("inline-flex shrink-0 items-center gap-1 no-underline", className)}>
       <MiniStepper value={row.quantity} onChange={(d) => play.adjust(row.id, d)} tone={tone} label={name} />
+      <button type="button" className={iconButton(tone)} onClick={() => setNoting(true)} title={t.itemNote} aria-label={`${t.itemNote}: ${name}`}>
+        <FaPen />
+      </button>
+      {noting && <NoteDialog row={row} name={name} onClose={() => setNoting(false)} />}
       <button
         type="button"
         className={iconButton(tone, row.broken)}

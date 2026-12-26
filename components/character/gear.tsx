@@ -79,7 +79,7 @@ export const ItemRow: React.FC<{
 };
 
 /** What's inside a bundle, as small names; broken pieces struck through */
-export const BundlePieces: React.FC<{ pieces: { name: string; quantity: number; broken?: boolean }[] }> = ({ pieces }) => {
+export const BundlePieces: React.FC<{ pieces: { name: string; quantity: number; broken?: boolean; note?: string | null }[] }> = ({ pieces }) => {
   const t = useDict().cc;
   if (pieces.length === 0) return null;
   return (
@@ -92,6 +92,7 @@ export const BundlePieces: React.FC<{ pieces: { name: string; quantity: number; 
             {p.quantity > 1 && `${p.quantity}× `}
             {p.name}
           </span>
+          {p.note && <span className="italic"> ({p.note})</span>}
         </span>
       ))}
     </p>
@@ -102,8 +103,8 @@ export const BundlePieces: React.FC<{ pieces: { name: string; quantity: number; 
 export const catalogueBundle = (items: Item[], item: Item | undefined) =>
   bundleContents(item).map((p) => ({ name: itemName(items, p.item), quantity: p.quantity }));
 
-type Kind = "weapons" | "armour" | "gear" | "mounts";
-const kindOf = (item: Item | undefined): Kind =>
+export type Kind = "weapons" | "armour" | "gear" | "mounts";
+export const kindOf = (item: Item | undefined): Kind =>
   !item
     ? "gear"
     : item.category === "mount"
@@ -113,7 +114,7 @@ const kindOf = (item: Item | undefined): Kind =>
         : item.kind === "armour"
           ? "armour"
           : "gear";
-const KINDS: Kind[] = ["weapons", "armour", "gear", "mounts"];
+export const KINDS: Kind[] = ["weapons", "armour", "gear", "mounts"];
 
 /** Armour rating, protection and burden, and encumbrance as tiles */
 export const ArmourStats: React.FC<{ totals: ArmourTotals; rating?: number }> = ({ totals, rating = totals.rating }) => {
@@ -146,7 +147,7 @@ export const Inventory: React.FC<{
         group.bundle ? (
           <ItemRow key={`b-${group.rows[0].id}`} item={byId(group.bundle)}>
             <BundlePieces
-              pieces={group.rows.map((r) => ({ name: nameOf(r), quantity: r.quantity, broken: r.broken }))}
+              pieces={group.rows.map((r) => ({ name: nameOf(r), quantity: r.quantity, broken: r.broken, note: r.note && l(r.note) }))}
             />
           </ItemRow>
         ) : (

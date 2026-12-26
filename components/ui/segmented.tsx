@@ -34,7 +34,7 @@ const Segmented = <T extends string>({
           aria-selected={on}
           onClick={() => onChange(o.value)}
           className={twMerge(
-            "h-7 flex-1 rounded-md px-3 py-0 text-xs font-medium transition-colors duration-150",
+            "h-7 flex-1 rounded-md px-3 py-0 whitespace-nowrap text-xs font-medium transition-colors duration-150",
             tone === "dark"
               ? on
                 ? "bg-zinc-100 text-zinc-900 hover:bg-zinc-100"

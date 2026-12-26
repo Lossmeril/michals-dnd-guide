@@ -100,7 +100,7 @@ export const setPurse = async (characterId: number, coinsCopper?: number, materi
 
 export const updateInventoryRow = async (
   id: number,
-  patch: Pick<TablesUpdate<"character_items">, "quantity" | "broken" | "carried">,
+  patch: Pick<TablesUpdate<"character_items">, "quantity" | "broken" | "carried" | "note">,
 ) => {
   const { error } = await (await db()).from("character_items").update(patch).eq("id", id);
   if (error) throw error;

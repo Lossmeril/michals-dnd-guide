@@ -29,6 +29,9 @@ import {
   FaTrash,
   FaXmark,
   FaSun,
+  FaAnglesLeft,
+  FaAnglesRight,
+  FaChessPawn,
 } from "react-icons/fa6";
 import { GiCampfire, GiCandleLight, GiFog, GiLanternFlame, GiStoneWall, GiTorch } from "react-icons/gi";
 import { twMerge } from "tailwind-merge";
@@ -80,6 +83,22 @@ const SIZES = [0.5, 1, 2, 3, 4];
 
 /** The fog as the table uses it; none until the DM turns it on for this map */
 type FogState = { enabled: boolean; vision: boolean; vision_radius: number; ops: FogOp[]; light: Lighting };
+const remembered = (key: string, fallback: boolean) => {
+  try {
+    const v = typeof window === "undefined" ? null : window.localStorage.getItem(key);
+    return v === null ? fallback : v === "1";
+  } catch {
+    return fallback;
+  }
+};
+const remember = (key: string, on: boolean) => {
+  try {
+    window.localStorage.setItem(key, on ? "1" : "0");
+  } catch {
+    // Private windows may refuse; it just isn't remembered
+  }
+};
+
 const NO_LIGHTING = readLighting(null);
 const fogOf = (row: Fog | null): FogState | null =>
   row && { enabled: row.enabled, vision: row.vision, vision_radius: row.vision_radius, ops: readFogOps(row.ops), light: readLighting(row.light) };
@@ -103,6 +122,8 @@ const MapTab: React.FC<{
   const [tokens, setTokens] = useState<Token[]>([]);
   // Who moves tokens, who I am and which characters are mine (for "own")
   const [moves, setMoves] = useState<MapMoves>("all");
+  // The DM is preparing the map: the players and the table screen see none
+  const [mapHidden, setMapHidden] = useState(false);
   const [me, setMe] = useState<string | null>(null);
   const [myName, setMyName] = useState("");
   const [mine, setMine] = useState<Set<number>>(new Set());
@@ -129,7 +150,9 @@ const MapTab: React.FC<{
   const [adding, setAdding] = useState(false);
   // A new token waiting for a click to say where it stands
   const [placing, setPlacing] = useState<Placing | null>(null);
-  const [showWalls, setShowWalls] = useState(false);
+  // Kept on this device; only read once the map is there, so never on the server
+  const [showWalls, setShowWalls] = useState(() => remembered("map-walls", true));
+  const [folded, setFolded] = useState(() => remembered("map-menu-folded", typeof window !== "undefined" && window.innerWidth < 768));
   // Fog: the state, the DM's panel, brush and see-through (the DM's own, never saved)
   const [fog, setFog] = useState<FogState | null>(null);
   const [fogPanel, setFogPanel] = useState(false);
@@ -231,7 +254,8 @@ const MapTab: React.FC<{
       .then((shown) => {
         if (!live) return;
         setMoves(shown.moves);
-        return load(shown.map);
+        setMapHidden(shown.hidden);
+        return load(shown.hidden && !isDm ? null : shown.map);
       })
       .catch((e) => live && toast.error(e instanceof Error ? `${t.loadFailed} ${e.message}` : t.loadFailed))
       .finally(() => live && setLoaded(true));
@@ -240,7 +264,11 @@ const MapTab: React.FC<{
     const refresh = () => {
       if (!live || document.visibilityState !== "visible") return;
       fetchShownMap(campaignId)
-        .then((shown) => (live ? load(shown.map) : undefined))
+        .then((shown) => {
+          if (!live) return;
+          setMapHidden(shown.hidden);
+          return load(shown.hidden && !isDm ? null : shown.map);
+        })
         .catch(() => {});
     };
     if (screen) document.addEventListener("visibilitychange", refresh);
@@ -250,9 +278,10 @@ const MapTab: React.FC<{
         supabase
           .channel(`map-${campaignId}`)
           .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${campaignId}` }, (e) => {
-            const row = e.new as { map_id: number | null; map_moves?: MapMoves };
+            const row = e.new as { map_id: number | null; map_moves?: MapMoves; map_hidden?: boolean };
             if (row.map_moves) setMoves(row.map_moves);
-            const id = row.map_id;
+            setMapHidden(!!row.map_hidden);
+            const id = row.map_hidden && !isDm ? null : row.map_id;
             if (id === (mapRef.current?.id ?? null)) return;
             (id ? fetchMap(id) : Promise.resolve(null)).then((m) => (live ? load(m) : undefined)).catch(() => {});
           })
@@ -364,10 +393,23 @@ const MapTab: React.FC<{
     }
   };
 
-  const show = async (m: MapRow | null) => {
+  /** One panel at a time: opens it, or closes it if it's open; without a name closes them all */
+  const openPanel = (name?: "fog" | "light" | "areas" | "reach") => {
+    setFogPanel(name === "fog" && !fogPanel);
+    setLightPanel(name === "light" && !lightPanel);
+    setTemplating(name === "areas" && !templating);
+    setReachPanel(name === "reach" && !reachPanel);
+    setPaint(null);
+    setLaying(null);
+    setPlacing(null);
+  };
+
+  const show = async (m: MapRow | null, hidden = false) => {
     try {
-      await showMap(campaignId, m?.id ?? null);
-      await load(m);
+      await showMap(campaignId, m?.id ?? null, hidden);
+      setMapHidden(hidden);
+      // The same map only shown or hidden: whatever is chosen or open stays
+      if (m?.id !== mapRef.current?.id) await load(m);
       setLibrary(false);
     } catch (e) {
       failed(e);
@@ -570,7 +612,7 @@ const MapTab: React.FC<{
     : null;
 
   return (
-    <div className="@container relative h-full w-full">
+    <div className="relative h-full w-full" style={map ? ({ "--map-menu": folded ? "2.75rem" : "11.5rem" } as React.CSSProperties) : undefined}>
       {map ? (
         <MapCanvas
           mapKey={map.id}
@@ -583,7 +625,7 @@ const MapTab: React.FC<{
           walls={walls}
           openings={openings}
           cutoffs={cutoffs}
-          onToggleOpening={isDm ? toggleOpening : undefined}
+          onToggleOpening={isDm && showWalls ? toggleOpening : undefined}
           showWalls={isDm && showWalls}
           tokens={canvasTokens}
           canMove={false}
@@ -634,7 +676,7 @@ const MapTab: React.FC<{
       ) : (
         loaded && (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <p className="max-w-sm text-sm text-zinc-400">{isDm ? t.noneDm : screen ? t.screen.none : t.none}</p>
+            <p className="max-w-sm text-sm text-zinc-400">{isDm ? t.noneDm : mapHidden ? t.preparing.players : screen ? t.screen.none : t.none}</p>
             {isDm && (
               <button type="button" onClick={() => setLibrary(true)} className="inline-flex h-9 items-center gap-2 rounded-lg bg-dnd-red px-4 text-sm font-semibold text-white hover:bg-dnd-red-dark">
                 <FaBookOpen /> {t.library}
@@ -644,94 +686,111 @@ const MapTab: React.FC<{
         )
       )}
 
-      {/* The DM's tools: icons alone where both toolbars wouldn't fit side by side, their names as tooltips */}
-      {isDm && map && (
-        <div className={twMerge("absolute top-3 left-3 flex flex-wrap gap-1", floating)}>
-          <button title={t.library} type="button" className={toolButton} onClick={() => setLibrary(true)}>
-            <FaBookOpen /> <span className="hidden @[88rem]:inline">{t.library}</span>
-          </button>
-          <button type="button" className={toolButton} onClick={() => setEditing(map)} title={t.editMap}>
-            <FaPen /> <span className="hidden @[88rem]:inline">{t.edit}</span>
-          </button>
-          <button title={t.addToken}
-            type="button"
-            className={twMerge(toolButton, (adding || placing) && "bg-zinc-800 text-zinc-100")}
-            onClick={() => {
-              setAdding(true);
-              setLaying(null);
-              setPlacing(null);
-              setFogPanel(false);
-              setPaint(null);
-              setTemplating(false);
-            }}
-            aria-expanded={adding}
-          >
-            <FaPlus /> <span className="hidden @[88rem]:inline">{t.addToken}</span>
-          </button>
-          <button title={t.showWalls} type="button" className={twMerge(toolButton, showWalls && "bg-zinc-800 text-amber-400")} aria-pressed={showWalls} onClick={() => setShowWalls(!showWalls)}>
-            <GiStoneWall /> <span className="hidden @[88rem]:inline">{t.showWalls}</span>
-          </button>
-          <button title={t.fog.title}
-            type="button"
-            className={twMerge(toolButton, (fogPanel || fogOn) && "bg-zinc-800 text-zinc-100")}
-            aria-expanded={fogPanel}
-            onClick={() => {
-              setFogPanel(!fogPanel);
-              setLightPanel(false);
-              setLaying(null);
-              setPlacing(null);
-              setTemplating(false);
-              if (fogPanel) setPaint(null);
-            }}
-          >
-            <GiFog /> <span className="hidden @[88rem]:inline">{t.fog.title}</span>
-          </button>
-          <button title={t.light.title}
-            type="button"
-            className={twMerge(toolButton, lightPanel && "bg-zinc-800", lighting.on && "text-amber-300")}
-            aria-expanded={lightPanel}
-            onClick={() => {
-              setLightPanel(!lightPanel);
-              setLaying(null);
-              setFogPanel(false);
-              setPaint(null);
-              setTemplating(false);
-            }}
-          >
-            <GiTorch /> <span className="hidden @[88rem]:inline">{t.light.title}</span>
-          </button>
-          <label className={twMerge(toolButton, "relative cursor-pointer", moves !== "all" && "text-amber-300")} title={t.moves.title}>
-            {moves === "none" ? <FaLock /> : moves === "own" ? <FaUserLock /> : <FaLockOpen />}
-            <span className="hidden @[88rem]:inline">{t.moves[moves]}</span>
-            <select
-              value={moves}
-              onChange={(e) => changeMoves(e.target.value as MapMoves)}
-              aria-label={t.moves.title}
-              className="absolute inset-0 cursor-pointer opacity-0"
-            >
-              {(["all", "own", "none"] as const).map((m) => (
-                <option key={m} value={m}>
-                  {t.moves[m]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <a href={`/campaigns/${campaignId}/play/screen`} target="_blank" rel="noopener" className={twMerge(toolButton, "no-underline")} title={t.screen.hint}>
-            <FaDisplay /> <span className="hidden @[88rem]:inline">{t.screen.title}</span>
-          </a>
-          {/* The DM's alone: players never get this button */}
-          {fogOn && (
-            <button
-              type="button"
-              className={twMerge(toolButton, seeThrough && "text-sky-300")}
-              aria-pressed={seeThrough}
-              onClick={() => setSeeThrough(!seeThrough)}
-              title={t.fog.seeThroughHint}
-            >
-              {seeThrough ? <FaEye /> : <FaEyeSlash />} <span className="hidden @[88rem]:inline">{t.fog.seeThrough}</span>
-            </button>
+      {map && !screen && (
+        <nav
+          aria-label={t.menu.title}
+          className={twMerge("absolute top-3 left-3 flex max-h-[calc(100%-1.5rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto", floating)}
+          style={{ width: "var(--map-menu)" }}
+        >
+          {isDm && (
+            <>
+              <MenuLabel folded={folded}>{t.menu.map}</MenuLabel>
+              <MenuItem folded={folded} icon={<FaBookOpen />} label={t.library} onClick={() => setLibrary(true)} />
+              <MenuItem folded={folded} icon={<FaPen />} label={t.menu.edit} onClick={() => setEditing(map)} />
+              <MenuItem
+                folded={folded}
+                icon={mapHidden ? <FaEyeSlash /> : <FaEye />}
+                label={mapHidden ? t.preparing.show : t.preparing.hide}
+                hint={mapHidden ? t.preparing.showHint : t.preparing.hideHint}
+                pressed={mapHidden}
+                className={mapHidden ? "bg-amber-400 text-zinc-950 hover:bg-amber-300 hover:text-zinc-950" : undefined}
+                onClick={() => show(map, !mapHidden)}
+              />
+              <MenuLabel folded={folded}>{t.menu.display}</MenuLabel>
+              <MenuItem folded={folded} icon={<GiFog />} label={t.fog.title} open={fogPanel} className={fogOn ? "text-sky-300" : undefined} onClick={() => openPanel("fog")} />
+              <MenuItem
+                folded={folded}
+                icon={<GiStoneWall />}
+                label={t.menu.walls}
+                hint={t.menu.wallsHint}
+                pressed={showWalls}
+                className={showWalls ? "text-sky-300" : undefined}
+                onClick={() => {
+                  remember("map-walls", !showWalls);
+                  setShowWalls(!showWalls);
+                }}
+              />
+              <MenuItem folded={folded} icon={<GiTorch />} label={t.light.title} open={lightPanel} className={lighting.on ? "text-sky-300" : undefined} onClick={() => openPanel("light")} />
+              <MenuItem
+                folded={folded}
+                icon={<FaChessPawn />}
+                label={t.menu.tokens}
+                hint={t.addToken}
+                open={adding || !!placing}
+                onClick={() => {
+                  openPanel();
+                  setAdding(true);
+                }}
+              />
+            </>
           )}
-        </div>
+          <MenuItem folded={folded} icon={<FaShapes />} label={t.templates.title} open={templating} onClick={() => openPanel("areas")} />
+          <MenuItem
+            folded={folded}
+            icon={<FaPersonWalking />}
+            label={t.reach.title}
+            hint={t.reach.hint}
+            open={reachPanel}
+            className={reachSet.walk || reachSet.run || reachSet.aim ? "text-sky-300" : undefined}
+            onClick={() => openPanel("reach")}
+          />
+          {isDm && (
+            <>
+              <MenuLabel folded={folded}>{t.menu.dm}</MenuLabel>
+              <label className={twMerge(menuItem, "relative cursor-pointer", folded && "justify-center px-0", moves !== "all" && "text-amber-300")} title={`${t.moves.title}: ${t.moves[moves]}`}>
+                <span className="w-4 shrink-0 text-center">{moves === "none" ? <FaLock className="mx-auto" /> : moves === "own" ? <FaUserLock className="mx-auto" /> : <FaLockOpen className="mx-auto" />}</span>
+                {!folded && <span className="truncate">{t.moves[moves]}</span>}
+                <select
+                  value={moves}
+                  onChange={(e) => changeMoves(e.target.value as MapMoves)}
+                  aria-label={t.moves.title}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                >
+                  {(["all", "own", "none"] as const).map((m) => (
+                    <option key={m} value={m}>
+                      {t.moves[m]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <a
+                href={`/campaigns/${campaignId}/play/screen`}
+                target="_blank"
+                rel="noopener"
+                className={twMerge(menuItem, "no-underline", folded && "justify-center px-0")}
+                title={t.screen.hint}
+                aria-label={t.screen.title}
+              >
+                <span className="w-4 shrink-0 text-center">
+                  <FaDisplay className="mx-auto" />
+                </span>
+                {!folded && <span className="truncate">{t.screen.title}</span>}
+              </a>
+            </>
+          )}
+          <div className="mt-1 border-t border-line pt-1">
+            <MenuItem
+              folded={folded}
+              icon={folded ? <FaAnglesRight /> : <FaAnglesLeft />}
+              label={folded ? t.menu.unfold : t.menu.fold}
+              className="text-zinc-500"
+              onClick={() => {
+                remember("map-menu-folded", !folded);
+                setFolded(!folded);
+              }}
+            />
+          </div>
+        </nav>
       )}
 
       {/* The fog, for the DM to paint */}
@@ -742,6 +801,8 @@ const MapTab: React.FC<{
           brush={brush}
           onPaint={setPaint}
           onBrush={setBrush}
+          seeThrough={seeThrough}
+          onSeeThrough={setSeeThrough}
           onChange={changeFog}
           onClose={() => {
             setFogPanel(false);
@@ -817,7 +878,7 @@ const MapTab: React.FC<{
         />
       )}
 
-      {/* Templates and reach, and zoom, for everyone */}
+      {/* Zoom, for everyone */}
       {map && (
         <div className={twMerge("absolute top-3 right-3 flex gap-1", floating, screen && "opacity-30 transition-opacity focus-within:opacity-100 hover:opacity-100")}>
           {!screen && !isDm && moves !== "all" && (
@@ -825,39 +886,6 @@ const MapTab: React.FC<{
               {moves === "none" ? <FaLock /> : <FaUserLock />}
               <span className="hidden lg:inline">{t.moves.playerNotice[moves]}</span>
             </span>
-          )}
-          {!screen && (
-            <>
-              <button
-                type="button"
-                className={twMerge(toolButton, templating && "bg-zinc-800 text-orange-300")}
-                aria-pressed={templating}
-                onClick={() => {
-                  setTemplating(!templating);
-                  setLightPanel(false);
-                  setLaying(null);
-                  setReachPanel(false);
-                  setPlacing(null);
-                  setFogPanel(false);
-                  setPaint(null);
-                }}
-                title={t.templates.title}
-              >
-                <FaShapes /> <span className="hidden sm:inline">{t.templates.title}</span>
-              </button>
-              <button
-                type="button"
-                className={twMerge(toolButton, (reachSet.walk || reachSet.run || reachSet.aim) && "text-sky-300", reachPanel && "bg-zinc-800")}
-                aria-expanded={reachPanel}
-                onClick={() => {
-                  setReachPanel(!reachPanel);
-                  setTemplating(false);
-                }}
-                title={t.reach.hint}
-              >
-                <FaPersonWalking /> <span className="hidden sm:inline">{t.reach.title}</span>
-              </button>
-            </>
           )}
           <button type="button" className={toolButton} onClick={() => canvas.current?.zoom(1 / 1.25)} title={t.zoomOut} aria-label={t.zoomOut}>
             <FaMagnifyingGlassMinus />
@@ -903,7 +931,7 @@ const MapTab: React.FC<{
 
       {/* The chosen token, for players: how far it goes */}
       {!isDm && chosen && !pickedTemplate && (
-        <div className="absolute bottom-3 left-3 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+        <div className="absolute right-3 bottom-3 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
           <div className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold text-zinc-100">{chosen.name}</span>
             <button type="button" onClick={() => setSelected(null)} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
@@ -927,7 +955,7 @@ const MapTab: React.FC<{
 
       {/* The chosen token, for the DM to change */}
       {isDm && chosen && !pickedTemplate && (
-        <div className="absolute bottom-3 left-3 flex w-72 flex-col gap-3 rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+        <div className="absolute right-3 bottom-3 flex w-72 flex-col gap-3 rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t.selected}</span>
             <button type="button" onClick={() => setSelected(null)} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
@@ -1034,6 +1062,7 @@ const MapTab: React.FC<{
           isOpen={library}
           onClose={() => setLibrary(false)}
           shownId={map?.id ?? null}
+          hidden={mapHidden}
           onShow={show}
           onEdit={(m) => {
             setLibrary(false);
@@ -1174,15 +1203,18 @@ const FogPanel: React.FC<{
   onPaint: (p: "reveal" | "hide" | null) => void;
   onBrush: (b: number) => void;
   onChange: (patch: Partial<FogState>) => void;
+  /** The DM's own view only */
+  seeThrough: boolean;
+  onSeeThrough: (on: boolean) => void;
   onClose: () => void;
-}> = ({ fog, paint, brush, onPaint, onBrush, onChange, onClose }) => {
+}> = ({ fog, paint, brush, onPaint, onBrush, onChange, seeThrough, onSeeThrough, onClose }) => {
   const t = useDict().play.map;
   const tf = t.fog;
   const on = !!fog?.enabled;
   const radius = fog?.vision_radius ?? 6;
   const label = "text-[11px] font-semibold uppercase tracking-wider text-zinc-500";
   return (
-    <div className="absolute top-16 left-3 flex max-h-[calc(100%-5rem)] w-80 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+    <div className={twMerge(besideMenu, "w-80 gap-4")}>
       <div className="flex items-center">
         <h3 className="text-sm font-semibold text-zinc-100">{tf.title}</h3>
         <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
@@ -1193,6 +1225,7 @@ const FogPanel: React.FC<{
 
       {on && fog && (
         <>
+          <Toggle checked={seeThrough} onChange={onSeeThrough} label={tf.seeThrough} hint={tf.seeThroughHint} />
           <section className="flex flex-col gap-2.5">
             <span className={label}>{tf.paint}</span>
             <div className="flex gap-1 rounded-xl border border-line bg-zinc-950/50 p-1">
@@ -1304,7 +1337,7 @@ const LightPanel: React.FC<{
   const setAll = (on: boolean) => onChange({ lights: light.lights.map((l) => (l.kind === "outside" ? l : { ...l, on })) });
   const small = "h-8 rounded-lg border border-line bg-transparent text-xs font-semibold text-zinc-300 hover:bg-zinc-800";
   return (
-    <div className="absolute top-16 left-3 flex max-h-[calc(100%-5rem)] w-80 flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+    <div className={twMerge(besideMenu, "w-80 gap-4")}>
       <div className="flex items-center">
         <h3 className="text-sm font-semibold text-zinc-100">{tl.title}</h3>
         <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
@@ -1367,6 +1400,42 @@ const LightPanel: React.FC<{
     </div>
   );
 };
+
+const menuItem = "flex h-8 w-full shrink-0 items-center justify-start gap-2 rounded-lg bg-transparent px-2.5 text-xs font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100";
+
+const MenuLabel: React.FC<{ folded: boolean; children: React.ReactNode }> = ({ folded, children }) =>
+  folded ? (
+    <span className="mx-2 my-1 h-px shrink-0 bg-line first:hidden" aria-hidden />
+  ) : (
+    <span className="px-2.5 pt-2 pb-0.5 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase first:pt-1">{children}</span>
+  );
+
+/** A line of the map's menu; folded, its icon alone with the name as a tooltip. `open` for a panel, `pressed` for a switch */
+const MenuItem: React.FC<{
+  folded: boolean;
+  icon: React.ReactNode;
+  label: string;
+  hint?: string;
+  open?: boolean;
+  pressed?: boolean;
+  className?: string;
+  onClick: () => void;
+}> = ({ folded, icon, label, hint, open, pressed, className, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={folded ? label : hint}
+    aria-label={label}
+    aria-expanded={open}
+    aria-pressed={pressed}
+    className={twMerge(menuItem, folded && "justify-center px-0", open && "bg-zinc-800 text-zinc-100", className)}
+  >
+    <span className="flex w-4 shrink-0 justify-center text-sm" aria-hidden>
+      {icon}
+    </span>
+    {!folded && <span className="truncate">{label}</span>}
+  </button>
+);
 
 /** A token chosen in the tray, and what to do once it's on the map */
 type Placing = { token: SceneToken; hidden: boolean; onPlaced?: () => void };
@@ -1513,7 +1582,11 @@ const AddTokens: React.FC<{
   );
 };
 
-const panelBox = "absolute bottom-3 left-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg";
+/** Beside the map's menu, where its panels open */
+const besideMenu =
+  "absolute top-3 left-[calc(var(--map-menu)+1.25rem)] z-10 flex max-h-[calc(100%-1.5rem)] w-72 max-w-[calc(100%-var(--map-menu)-2rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg";
+/** What's chosen on the map: bottom right, clear of the menu */
+const panelBox = "absolute right-3 bottom-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg";
 const sectionLabel = "text-[11px] font-semibold uppercase tracking-wider text-zinc-500";
 
 /** A number in squares, with − and + */
@@ -1565,7 +1638,7 @@ const ReachPanel: React.FC<{ value: ReachSettings; onChange: (v: ReachSettings) 
   const t = useDict().play.map;
   const r = t.reach;
   return (
-    <div className="absolute top-16 right-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+    <div className={besideMenu}>
       <div className="flex items-center">
         <h3 className="text-sm font-semibold text-zinc-100">{r.title}</h3>
         <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">
@@ -1620,7 +1693,7 @@ const TemplateTool: React.FC<{
   const t = useDict().play.map;
   const tt = t.templates;
   return (
-    <div className="absolute top-16 right-3 flex max-h-[calc(100%-5rem)] w-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-zinc-900/95 p-4 shadow-lg">
+    <div className={besideMenu}>
       <div className="flex items-center">
         <h3 className="text-sm font-semibold text-zinc-100">{tt.title}</h3>
         <button type="button" onClick={onClose} aria-label={t.close} className="ml-auto h-7 w-7 rounded-full bg-transparent p-0 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100">

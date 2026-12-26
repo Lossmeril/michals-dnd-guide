@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { FaFolder, FaFolderOpen, FaPen, FaPlus, FaTrash, FaUpload } from "react-icons/fa6";
+import { FaFolder, FaFolderOpen, FaPen, FaPlus, FaEyeSlash, FaTrash, FaUpload } from "react-icons/fa6";
 import { twMerge } from "tailwind-merge";
 import Button from "@/components/ui/button";
 import Modal from "@/components/ui/modal";
@@ -34,11 +34,14 @@ const MapLibrary: React.FC<{
   isOpen: boolean;
   onClose: () => void;
   shownId: number | null;
-  onShow: (map: MapRow | null) => void;
+  /** The map on the table is hidden from the players */
+  hidden: boolean;
+  /** Hidden: only for the DM, to prepare it */
+  onShow: (map: MapRow | null, hidden?: boolean) => void;
   onEdit: (map: MapRow) => void;
   /** Bumped when the editor saves, to read the library again */
   version: number;
-}> = ({ isOpen, onClose, shownId, onShow, onEdit, version }) => {
+}> = ({ isOpen, onClose, shownId, hidden, onShow, onEdit, version }) => {
   const dict = useDict();
   const t = dict.play.map;
   const [maps, setMaps] = useState<MapRow[] | null>(null);
@@ -227,7 +230,9 @@ const MapLibrary: React.FC<{
                 {/* eslint-disable-next-line @next/next/no-img-element -- a map's picture as its thumbnail */}
                 <img src={mapImage(m.image_path)} alt="" loading="lazy" className="h-full w-full object-cover" />
                 {m.id === shownId && (
-                  <span className="absolute top-2 left-2 rounded-full bg-dnd-red px-2 py-0.5 text-[11px] font-semibold text-white">{t.shown}</span>
+                  <span className={twMerge("absolute top-2 left-2 rounded-full px-2 py-0.5 text-[11px] font-semibold", hidden ? "bg-amber-400 text-zinc-950" : "bg-dnd-red text-white")}>
+                    {hidden ? t.preparing.badge : t.shown}
+                  </span>
                 )}
               </button>
               <div className="flex flex-col gap-2 p-2.5">
@@ -248,9 +253,14 @@ const MapLibrary: React.FC<{
                   ))}
                 </select>
                 <div className="flex gap-1.5">
-                  <Button variant={m.id === shownId ? "dark-ghost" : "light"} size="sm" className="flex-1" disabled={m.id === shownId} onClick={() => onShow(m)}>
-                    {m.id === shownId ? t.shown : t.show}
+                  <Button variant={m.id === shownId && !hidden ? "dark-ghost" : "light"} size="sm" className="flex-1" disabled={m.id === shownId && !hidden} onClick={() => onShow(m)}>
+                    {m.id === shownId && !hidden ? t.shown : t.show}
                   </Button>
+                  {!(m.id === shownId && hidden) && (
+                    <Button variant="dark-ghost" size="icon" onClick={() => onShow(m, true)} aria-label={t.preparing.prepare} title={t.preparing.prepare}>
+                      <FaEyeSlash />
+                    </Button>
+                  )}
                   <Button variant="dark-ghost" size="sm" onClick={() => onEdit(m)}>
                     {t.edit}
                   </Button>

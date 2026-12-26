@@ -289,6 +289,7 @@ export type Database = {
           dm: string | null
           id: number
           image_url: string | null
+          map_hidden: boolean
           map_id: number | null
           map_moves: string
           name: string | null
@@ -298,6 +299,7 @@ export type Database = {
           dm?: string | null
           id?: number
           image_url?: string | null
+          map_hidden?: boolean
           map_id?: number | null
           map_moves?: string
           name?: string | null
@@ -307,6 +309,7 @@ export type Database = {
           dm?: string | null
           id?: number
           image_url?: string | null
+          map_hidden?: boolean
           map_id?: number | null
           map_moves?: string
           name?: string | null
@@ -2102,6 +2105,7 @@ export type Database = {
       runs_entry_at: { Args: { eid: number; cid: number }; Returns: boolean }
       sees_character_knowledge: { Args: { cid: number }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
+      can_see_map: { Args: { p_campaign_id: number }; Returns: boolean }
       is_campaign_member: { Args: { cid: number }; Returns: boolean }
       my_role: {
         Args: never
