@@ -534,7 +534,7 @@ const StoryPage: React.FC<Props> = ({ rb, character, build, inventory, dict }) =
                     {group.rows.map((row, i) => (
                       <span key={row.id} className={row.broken ? "line-through text-dnd-ink/60" : ""}>
                         {i > 0 && ", "}
-                        {row.quantity > 1 && `${row.quantity}× `}
+                        {row.quantity !== 1 && `${row.quantity}× `}
                         {nameOf(row)}
                       </span>
                     ))}
@@ -543,7 +543,7 @@ const StoryPage: React.FC<Props> = ({ rb, character, build, inventory, dict }) =
               ) : (
                 group.rows.map((row) => (
                   <li key={row.id} className="flex gap-1 border-b border-dnd-ink/25 min-h-[5.5mm] items-center">
-                    <span className="w-[6mm] text-right font-bold">{row.quantity > 1 ? `${row.quantity}×` : ""}</span>
+                    <span className="w-[6mm] text-right font-bold">{row.quantity !== 1 ? `${row.quantity}×` : ""}</span>
                     <span className={row.broken ? "line-through text-dnd-ink/60" : ""}>{nameOf(row)}</span>
                     {row.broken && <span className="italic text-dnd-ink/60">{p.broken}</span>}
                     {!row.carried && <span className="italic text-dnd-ink/60">({p.leftBehind})</span>}

@@ -64,7 +64,7 @@ export const ItemRow: React.FC<{
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-zinc-100">
           <span className={twMerge("font-medium", broken && "line-through")}>
-            {quantity > 1 && <span className="tabular-nums text-zinc-400">{quantity}× </span>}
+            {quantity !== 1 && <span className="tabular-nums text-zinc-400">{quantity}× </span>}
             {name ?? item?.name ?? t.sheet.unknownItem}
           </span>
           {note && <span className="text-xs text-zinc-400">{note}</span>}
@@ -89,7 +89,7 @@ export const BundlePieces: React.FC<{ pieces: { name: string; quantity: number; 
         <span key={i}>
           {i > 0 && ", "}
           <span className={p.broken ? "line-through" : undefined}>
-            {p.quantity > 1 && `${p.quantity}× `}
+            {p.quantity !== 1 && `${p.quantity}× `}
             {p.name}
           </span>
           {p.note && <span className="italic"> ({p.note})</span>}
@@ -203,7 +203,7 @@ export const Inventory: React.FC<{
 export const wornTotals = (items: Item[], inventory: Tables<"character_items">[]) =>
   armourTotals(
     inventory
-      .filter((r) => r.carried && !r.broken)
+      .filter((r) => r.carried && !r.broken && r.quantity > 0)
       .map((r) => items.find((i) => i.id === r.item_id))
       .filter((i) => i !== undefined),
   );

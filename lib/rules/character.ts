@@ -751,10 +751,10 @@ export const BISON_SKIN = "bison-skin";
 export const characterArmour = (
   rb: Rulebook,
   build: Build,
-  inventory: Pick<Tables<"character_items">, "item_id" | "carried" | "broken">[],
+  inventory: Pick<Tables<"character_items">, "item_id" | "carried" | "broken" | "quantity">[],
 ) => {
   const carried = inventory
-    .filter((r) => r.carried && !r.broken)
+    .filter((r) => r.carried && !r.broken && r.quantity > 0)
     .map((r) => rb.items.find((i) => i.id === r.item_id))
     .filter((i) => i !== undefined);
   const totals = armourTotals(carried);
